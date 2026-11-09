@@ -9106,6 +9106,42 @@ describe('getContainerStats', () => {
     } as InternalContainerProvider);
   });
 
+  test('forwards each stats object to the callback with the engine name and id', async () => {
+    const callback = vi.fn();
+
+    await containerRegistry.getContainerStats('podman1', 'container1', callback);
+    firstStream.write(JSON.stringify({ cpu_stats: { online_cpus: 4 } }));
+
+    await vi.waitFor(() =>
+      expect(callback).toHaveBeenCalledWith({
+        engineName: 'podman',
+        engineId: 'podman1',
+        cpu_stats: { online_cpus: 4 },
+      }),
+    );
+  });
+
+  test.each([
+    { name: 'the engine is unknown', engineId: 'unknown', message: 'no engine matching this container' },
+    {
+      name: 'the engine has no api',
+      engineId: 'podman2',
+      message: 'no running provider for the matching container',
+    },
+  ])('rejects and tracks the error when $name', async ({ engineId, message }) => {
+    containerRegistry.addInternalProvider('podman2', {
+      name: 'podman',
+      id: 'podman2',
+      connection: { type: 'podman' },
+    } as InternalContainerProvider);
+
+    await expect(containerRegistry.getContainerStats(engineId, 'container1', vi.fn())).rejects.toThrow(message);
+
+    expect(telemetryTrackMock).toHaveBeenCalledWith('containerStats', {
+      error: expect.objectContaining({ message }),
+    });
+  });
+
   test('a failing stream does not unregister a stream started afterwards', async () => {
     const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {});
 
