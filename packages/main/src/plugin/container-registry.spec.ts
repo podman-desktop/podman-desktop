@@ -9119,6 +9119,16 @@ describe('getContainerStats', () => {
         cpu_stats: { online_cpus: 4 },
       }),
     );
+
+    firstStream.write(JSON.stringify({ cpu_stats: { online_cpus: 8 } }));
+
+    await vi.waitFor(() =>
+      expect(callback).toHaveBeenCalledWith({
+        engineName: 'podman',
+        engineId: 'podman1',
+        cpu_stats: { online_cpus: 8 },
+      }),
+    );
   });
 
   test.each([
@@ -9142,11 +9152,13 @@ describe('getContainerStats', () => {
     });
   });
 
-  test('a failing stream does not unregister a stream started afterwards', async () => {
+  test('a failing stream unregisters itself but not a stream started afterwards', async () => {
     const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const firstId = await containerRegistry.getContainerStats('podman1', 'container1', vi.fn());
     const secondId = await containerRegistry.getContainerStats('podman1', 'container2', vi.fn());
+
+    const firstDestroySpy = vi.spyOn(firstStream, 'destroy');
 
     // invalid JSON makes the parser of the first stream fail
     firstStream.write('}');
@@ -9154,9 +9166,13 @@ describe('getContainerStats', () => {
       expect(consoleErrorMock).toHaveBeenCalledWith('Error while grabbing stats', expect.anything()),
     );
     expect(secondStream.destroyed).toBeFalsy();
+    const destroyCallsAfterError = firstDestroySpy.mock.calls.length;
 
+    await containerRegistry.stopContainerStats(firstId);
     await containerRegistry.stopContainerStats(secondId);
 
+    // the failed stream is no longer registered, so stopping it does not destroy it again
+    expect(firstDestroySpy).toHaveBeenCalledTimes(destroyCallsAfterError);
     expect(secondId).not.toBe(firstId);
     expect(secondStream.destroyed).toBeTruthy();
   });
