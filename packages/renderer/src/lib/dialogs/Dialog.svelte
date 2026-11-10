@@ -12,6 +12,7 @@ interface Props {
   validation?: Snippet;
   buttons?: Snippet;
   initialButtonFocus?: InitialButtonFocus;
+  ignoreBackdropClick?: boolean;
   ignoreFocusOut?: boolean;
   closeDisabled?: boolean;
 }
@@ -24,6 +25,7 @@ let {
   validation,
   buttons,
   initialButtonFocus,
+  ignoreBackdropClick = false,
   ignoreFocusOut = false,
   closeDisabled = false,
 }: Props = $props();
@@ -46,7 +48,7 @@ function handleModalClose(): void {
   name={title}
   onclose={handleModalClose}
   focusContainer={shouldFocusContainer()}
-  ignoreFocusOut={ignoreFocusOut || closeDisabled}>
+  ignoreFocusOut={ignoreBackdropClick || ignoreFocusOut || closeDisabled}>
   <div class="flex items-center justify-between pl-4 pr-3 py-3 space-x-2 text-[var(--pd-modal-header-text)]">
     {@render icon?.()}
     <h1 class="grow text-lg font-bold">{title}</h1>
