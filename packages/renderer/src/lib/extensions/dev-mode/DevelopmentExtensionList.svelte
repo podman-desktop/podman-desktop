@@ -1,63 +1,25 @@
 <script lang="ts">
-import type { ExtensionDevelopmentFolderInfo, ExtensionInfo } from '@desktop-framework/api';
-import { ExtensionLoaderSettings } from '@desktop-framework/api';
-import { Button } from '@podman-desktop/ui-svelte';
-import { onDestroy, onMount } from 'svelte';
-import type { Unsubscriber } from 'svelte/store';
+import { Button, FilteredEmptyScreen } from '@podman-desktop/ui-svelte';
 
 import DevelopmentExtensionListTable from '/@/lib/extensions/dev-mode/table/ListTable.svelte';
-import { extensionDevelopmentFolders } from '/@/stores/extensionDevelopmentFolders';
-import { extensionInfos } from '/@/stores/extensions';
+import ExtensionIcon from '/@/lib/images/ExtensionIcon.svelte';
 
 import type { SelectableExtensionDevelopmentFolderInfoUI } from './development-folder-info-ui';
 import DevelopmentExtensionEmptyScreen from './DevelopmentExtensionEmptyScreen.svelte';
 
-let isDevelopmentModeEnabled = $state(false);
+interface Props {
+  isDevelopmentModeEnabled: boolean;
+  extensionFolders: SelectableExtensionDevelopmentFolderInfoUI[];
+  searchTerm?: string;
+  onResetFilter?: () => void;
+}
 
-const unsubscribers: Unsubscriber[] = [];
+let { isDevelopmentModeEnabled, extensionFolders, searchTerm = $bindable(''), onResetFilter }: Props = $props();
 
-let currentExtFolders: ExtensionDevelopmentFolderInfo[] = $state([]);
-let currentExtensionInfos: ExtensionInfo[] = $state([]);
-
-const selectableExtensionDevelopmentFolders: SelectableExtensionDevelopmentFolderInfoUI[] = $derived(
-  currentExtFolders.map(folder => {
-    // do we have a matching extension
-    const matchingExtension = currentExtensionInfos.find(ext => ext.path === folder.path);
-    let extension = undefined;
-    if (matchingExtension) {
-      extension = { name: matchingExtension.name, state: matchingExtension.state, id: matchingExtension.id };
-    }
-
-    return { ...folder, selected: false, name: folder.path, extension };
-  }),
-);
-
-onMount(async () => {
-  //
-  // Check if development mode is enabled
-  isDevelopmentModeEnabled =
-    (await window.getConfigurationValue(
-      `${ExtensionLoaderSettings.SectionName}.${ExtensionLoaderSettings.DevelopmentMode}`,
-    )) ?? false;
-
-  // subscribe to extension changes
-  unsubscribers.push(
-    extensionInfos.subscribe(value => {
-      currentExtensionInfos = value;
-    }),
-  );
-  unsubscribers.push(
-    extensionDevelopmentFolders.subscribe(value => {
-      currentExtFolders = value;
-    }),
-  );
-});
-
-onDestroy(() => {
-  for (const unsubscriber of unsubscribers) {
-    unsubscriber();
-  }
-});
+function resetFilter(): void {
+  searchTerm = '';
+  onResetFilter?.();
+}
 
 async function addLocalFolderExtension(): Promise<void> {
   // call the openDialog
@@ -95,13 +57,20 @@ async function addLocalFolderExtension(): Promise<void> {
         </div>
 
         <!-- List of extensions in development mode -->
-        {#if selectableExtensionDevelopmentFolders.length === 0}
-          <div class="italic">No extension for now</div>
-        {:else}
-          <div class="mr-5 -ml-5 mb-3">
-            <DevelopmentExtensionListTable extensionFolderUIInfos={selectableExtensionDevelopmentFolders} />
-          </div>
+        {#if extensionFolders.length === 0}
+          {#if searchTerm}
+            <FilteredEmptyScreen
+              icon={ExtensionIcon}
+              kind="extensions"
+              searchTerm={searchTerm}
+              on:resetFilter={resetFilter} />
+          {:else}
+            <div class="italic">No extension for now</div>
+          {/if}
         {/if}
+        <div class="mr-5 -ml-5 mb-3" hidden={extensionFolders.length === 0}>
+          <DevelopmentExtensionListTable extensionFolderUIInfos={extensionFolders} />
+        </div>
       </div>
     </div>
   </div>
