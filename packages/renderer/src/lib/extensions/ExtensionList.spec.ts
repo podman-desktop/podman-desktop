@@ -29,6 +29,7 @@ import { catalogExtensionInfos } from '/@/stores/catalog-extensions';
 import { extensionDevelopmentFolders } from '/@/stores/extensionDevelopmentFolders';
 import { extensionInfos } from '/@/stores/extensions';
 
+import { CatalogCategoryFilter } from './catalog-category-filter';
 import { CatalogInstallStatusFilter } from './catalog-install-status-filter';
 import ExtensionList from './ExtensionList.svelte';
 
@@ -36,6 +37,7 @@ function catalogLinks(): ReturnType<typeof within> {
   return within(screen.getByRole('region', { name: 'Catalog Extensions' }));
 }
 
+vi.mock(import('./catalog-category-filter'), { spy: true });
 vi.mock(import('./catalog-install-status-filter'), { spy: true });
 
 beforeEach(() => {
@@ -359,6 +361,268 @@ test('Catalog install status shares the sticky search row', async () => {
   const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
   expect(dropdown).toHaveTextContent('All statuses');
   expect(screen.getByRole('region', { name: 'search' })).toContainElement(dropdown);
+});
+
+test('Catalog category shares the sticky row and lists categories from the unfiltered catalog', async () => {
+  catalogExtensionInfos.set([
+    { ...aFakeExtension, categories: ['Kubernetes', 'Cloud'] },
+    { ...bFakeExtension, categories: ['Extension Packs', 'Cloud'] },
+    { ...bFakeExtension, id: 'unlisted', unlisted: true, categories: ['Hidden'] },
+  ]);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'no-match is:installed' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Category All categories' });
+  const row = screen.getByRole('region', { name: 'search' });
+  expect(row).toContainElement(dropdown);
+  await fireEvent.click(dropdown);
+  expect(
+    within(row)
+      .getAllByRole('button')
+      .map(button => button.textContent?.trim()),
+  ).toEqual([
+    '',
+    'Install status Installed',
+    'Category All categories',
+    'All categories',
+    'Cloud',
+    'Extension Packs',
+    'Kubernetes',
+  ]);
+  expect(screen.queryByRole('button', { name: 'Hidden' })).not.toBeInTheDocument();
+});
+
+test('selecting, changing and clearing category updates the query and results', async () => {
+  catalogExtensionInfos.set([
+    { ...aFakeExtension, categories: ['Cloud'] },
+    { ...bFakeExtension, categories: ['Extension Packs'] },
+  ]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Category All categories' });
+  const input = screen.getByRole('textbox', { name: 'search extensions' });
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'Cloud' }));
+  expect(input).toHaveValue('category:Cloud');
+  screen.getByRole('button', { name: 'Category Cloud' });
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
+  screen.getByText('Filtered out 1 items of 2');
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'Extension Packs' }));
+  expect(input).toHaveValue('category:"Extension Packs"');
+  screen.getByRole('button', { name: 'Category Extension Packs' });
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'All categories' }));
+  expect(input).toHaveValue('');
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+  screen.getByRole('button', { name: 'Category All categories' });
+});
+
+test('category reflects typed quoted tokens, unknown categories and clearing search', async () => {
+  catalogExtensionInfos.set([{ ...aFakeExtension, categories: ['Cloud', 'Extension Packs'] }]);
+  render(ExtensionList, { screen: 'catalog' });
+
+  const input = await screen.findByRole('textbox', { name: 'search extensions' });
+  for (const [query, label] of [
+    ['CATEGORY:cloud', 'Cloud'],
+    [`category:'Extension Packs' not:installed`, 'Extension Packs'],
+    ['category:"Unknown Category"', 'Select a category'],
+    ['-category:Cloud', 'All categories'],
+  ]) {
+    await fireEvent.input(input, { target: { value: query } });
+    screen.getByRole('button', { name: `Category ${label}` });
+  }
+  await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+  screen.getByRole('button', { name: 'Category All categories' });
+});
+
+test.each(['category:C', 'category:Clou'])(
+  'partial query %s does not become an option and selects only an exact metadata match',
+  async query => {
+    catalogExtensionInfos.set([{ ...aFakeExtension, categories: ['Cloud'] }]);
+    render(ExtensionList, { screen: 'catalog' });
+
+    const input = await screen.findByRole('textbox', { name: 'search extensions' });
+    await fireEvent.input(input, { target: { value: query } });
+    expect(input).toHaveValue(query);
+    await fireEvent.click(screen.getByRole('button', { name: 'Category Select a category' }));
+
+    const filters = within(screen.getByRole('group', { name: 'Catalog filters' }));
+    expect(filters.getAllByRole('button').map(button => button.textContent?.trim())).toEqual([
+      'Install status All statuses',
+      'Category Select a category',
+      'All categories',
+      'Cloud',
+    ]);
+    expect(filters.queryByRole('button', { name: 'Select a category' })).not.toBeInTheDocument();
+    await fireEvent.keyDown(filters.getByRole('button', { name: 'Category Select a category' }), { key: 'Escape' });
+
+    await fireEvent.input(input, { target: { value: 'category:cLoUd' } });
+    screen.getByRole('button', { name: 'Category Cloud' });
+    expect(input).toHaveValue('category:cLoUd');
+    catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  },
+);
+
+test('choosing or resetting an unmatched category preserves text, keyword and install status', async () => {
+  const searchTerm = 'Extension keyword:cli not:installed category:Cl';
+  catalogExtensionInfos.set([
+    { ...aFakeExtension, categories: ['Cloud'], keywords: ['cli'] },
+    { ...bFakeExtension, categories: ['Extension Packs'], keywords: ['cli'] },
+  ]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+
+  const input = await screen.findByRole('textbox', { name: 'search extensions' });
+  expect(input).toHaveValue(searchTerm);
+  expect(catalogLinks().queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+  expect(catalogLinks().queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Category Select a category' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Cloud' }));
+  expect(input).toHaveValue('Extension keyword:cli not:installed category:Cloud');
+  screen.getByRole('button', { name: 'Category Cloud' });
+  screen.getByRole('button', { name: 'Install status Not installed' });
+
+  await fireEvent.input(input, { target: { value: searchTerm } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Category Select a category' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'All categories' }));
+  expect(input).toHaveValue('Extension keyword:cli not:installed');
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+});
+
+test('a typed category selects and deselects as catalog metadata changes without rewriting the query', async () => {
+  const searchTerm = 'category:Cloud';
+  catalogExtensionInfos.set([]);
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+
+  await screen.findByRole('button', { name: 'Category Select a category' });
+  catalogExtensionInfos.set([{ ...aFakeExtension, categories: ['Cloud'] }]);
+  await screen.findByRole('button', { name: 'Category Cloud' });
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+
+  catalogExtensionInfos.set([]);
+  await screen.findByRole('button', { name: 'Category Select a category' });
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue(searchTerm);
+});
+
+test('category and install status preserve text and other filters while combining results', async () => {
+  catalogExtensionInfos.set([
+    { ...aFakeExtension, categories: ['Cloud', 'Extension Packs'], keywords: ['cli'] },
+    { ...bFakeExtension, categories: ['Extension Packs'], keywords: ['cli'] },
+  ]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'Extension keyword:cli category:Cloud' });
+
+  const input = await screen.findByRole('textbox', { name: 'search extensions' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Category Cloud' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Extension Packs' }));
+  expect(input).toHaveValue('Extension keyword:cli category:"Extension Packs"');
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Install status All statuses' }));
+  await fireEvent.click(
+    within(screen.getByRole('region', { name: 'search' })).getByRole('button', { name: 'Installed' }),
+  );
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
+  screen.getByRole('button', { name: 'Category Extension Packs' });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Install status Installed' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Not installed' }));
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Category Extension Packs' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'All categories' }));
+  expect(input).toHaveValue('Extension keyword:cli not:installed');
+  screen.getByRole('button', { name: 'Install status Not installed' });
+});
+
+test('category is Catalog-only and switching tabs retains existing query-reset behavior', async () => {
+  catalogExtensionInfos.set([aFakeExtension]);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'bar category:foo is:installed' });
+
+  await screen.findByRole('button', { name: 'Category foo' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
+  expect(screen.queryByRole('button', { name: /^Category / })).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue('bar');
+  await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
+  expect(screen.queryByRole('button', { name: /^Category / })).not.toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+  screen.getByRole('button', { name: 'Category All categories' });
+});
+
+test.each(['Cloud', 'A very long category name for cloud native development and extension tooling'])(
+  'category %s keeps its accessible name and supports keyboard selection',
+  async category => {
+    catalogExtensionInfos.set([{ ...aFakeExtension, categories: [category] }]);
+    render(ExtensionList, { screen: 'catalog' });
+
+    const dropdown = await screen.findByRole('button', { name: 'Category All categories' });
+    await fireEvent.keyDown(dropdown, { key: 'ArrowDown' });
+    await fireEvent.keyDown(dropdown, { key: 'ArrowDown' });
+    await fireEvent.keyDown(dropdown, { key: 'Enter' });
+    screen.getByRole('button', { name: `Category ${category}` });
+    expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue(
+      category === 'Cloud' ? 'category:Cloud' : `category:"${category}"`,
+    );
+  },
+);
+
+test('a category deep link can be cleared with an empty catalog', async () => {
+  catalogExtensionInfos.set([]);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'category:Unknown' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Category Select a category' });
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'All categories' }));
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue('');
+  screen.getByRole('button', { name: 'Category All categories' });
+});
+
+test.each([
+  { searchTerm: 'category:""', afterReset: '' },
+  { searchTerm: 'category:"" keyword:cli', afterReset: 'keyword:cli' },
+  { searchTerm: 'category:"" category:foo keyword:cli', afterReset: 'keyword:cli' },
+])('mounting Catalog preserves $searchTerm until an explicit category reset', async ({ searchTerm, afterReset }) => {
+  catalogExtensionInfos.set([
+    { ...aFakeExtension, keywords: ['cli'] },
+    { ...bFakeExtension, keywords: ['cli'] },
+  ]);
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+
+  const input = await screen.findByRole('textbox', { name: 'search extensions' });
+  expect(input).toHaveValue(searchTerm);
+  expect(catalogLinks().queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+  expect(catalogLinks().queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Category Select a category' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'All categories' }));
+
+  expect(input).toHaveValue(afterReset);
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+});
+
+test('a rejected category edit keeps the dropdown, query and results in sync', async () => {
+  const searchTerm = 'category:foo';
+  catalogExtensionInfos.set([aFakeExtension, { ...bFakeExtension, categories: ['Cloud'] }]);
+  vi.mocked(CatalogCategoryFilter.prototype.withCategory).mockReturnValue(searchTerm);
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+
+  const dropdown = await screen.findByRole('button', { name: 'Category foo' });
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'Cloud' }));
+  expect(vi.mocked(CatalogCategoryFilter.prototype.withCategory)).toHaveBeenCalledWith('category:cloud');
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue(searchTerm);
+  screen.getByRole('button', { name: 'Category foo' });
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
 });
 
 test('Installed search keeps its layout without the Catalog status control', async () => {
