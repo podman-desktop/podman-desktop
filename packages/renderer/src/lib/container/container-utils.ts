@@ -114,10 +114,6 @@ export class ContainerUtils {
     return publicPorts && publicPorts.length > 0;
   }
 
-  getOpeningUrl(containerInfo: ContainerInfo): string {
-    return this.getOpeningUrls(containerInfo)[0] ?? '';
-  }
-
   // one URL per published host port; a port bound on both IPv4 and IPv6 is listed once
   getOpeningUrls(containerInfo: ContainerInfo): string[] {
     return [...new Set(this.getPorts(containerInfo).map(port => `http://localhost:${port.PublicPort}`))];
@@ -164,7 +160,7 @@ export class ContainerUtils {
       portsAsString: this.getPortsAsString(containerInfo),
       displayPort: this.getDisplayPort(containerInfo),
       hasPublicPort: this.hasPublicPort(containerInfo),
-      openingUrl: this.getOpeningUrl(containerInfo),
+      openingUrls: this.getOpeningUrls(containerInfo),
       groupInfo: this.getContainerGroup(containerInfo),
       selected: false,
       created: containerInfo.Created,
