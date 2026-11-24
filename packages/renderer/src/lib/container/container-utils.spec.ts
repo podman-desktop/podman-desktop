@@ -96,7 +96,6 @@ test('should expect no opening URL when there are no public ports', async () => 
     Ports: [{ PrivatePort: 80 }],
   } as unknown as ContainerInfo;
   expect(containerUtils.getOpeningUrls(containerInfo)).toEqual([]);
-  expect(containerUtils.getOpeningUrl(containerInfo)).toBe('');
 });
 
 test('should expect one opening URL per public port', async () => {
@@ -105,7 +104,6 @@ test('should expect one opening URL per public port', async () => {
     Ports: [{ PublicPort: 8080 }, { PrivatePort: 22 }, { PublicPort: 9090 }],
   } as unknown as ContainerInfo;
   expect(containerUtils.getOpeningUrls(containerInfo)).toEqual(['http://localhost:8080', 'http://localhost:9090']);
-  expect(containerUtils.getOpeningUrl(containerInfo)).toBe('http://localhost:8080');
 });
 
 test('should expect a port bound on IPv4 and IPv6 to have a single opening URL', async () => {
@@ -119,7 +117,7 @@ test('should expect a port bound on IPv4 and IPv6 to have a single opening URL',
   expect(containerUtils.getOpeningUrls(containerInfo)).toEqual(['http://localhost:8080']);
 });
 
-test('should expect getContainerInfoUI to open the first public port', async () => {
+test('should expect getContainerInfoUI to list the public ports', async () => {
   const containerInfo = {
     Id: 'id123',
     Names: ['/web'],
@@ -137,7 +135,7 @@ test('should expect getContainerInfoUI to open the first public port', async () 
   const containerUI = containerUtils.getContainerInfoUI(containerInfo);
 
   expect(containerUI.hasPublicPort).toBe(true);
-  expect(containerUI.openingUrl).toBe('http://localhost:8080');
+  expect(containerUI.openingUrls).toStrictEqual(['http://localhost:8080', 'http://localhost:9090']);
 });
 
 test('should expect getContainerInfoUI to have no opening URL without public ports', async () => {
@@ -154,7 +152,7 @@ test('should expect getContainerInfoUI to have no opening URL without public por
   const containerUI = containerUtils.getContainerInfoUI(containerInfo);
 
   expect(containerUI.hasPublicPort).toBe(false);
-  expect(containerUI.openingUrl).toBe('');
+  expect(containerUI.openingUrls).toStrictEqual([]);
 });
 
 test('container group status should be running when all compose containers are running', async () => {

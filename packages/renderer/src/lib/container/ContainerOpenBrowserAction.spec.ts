@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ContainerGroupInfoTypeUI, type ContainerInfoUI } from './ContainerInfoUI';
@@ -41,7 +41,7 @@ function createContainer(overrides: Partial<ContainerInfoUI> = {}): ContainerInf
     portsAsString: '',
     displayPort: '',
     hasPublicPort: true,
-    openingUrl: 'http://localhost:8080',
+    openingUrls: ['http://localhost:8080'],
     groupInfo: {
       name: 'my-container',
       type: ContainerGroupInfoTypeUI.STANDALONE,
@@ -65,25 +65,27 @@ beforeEach(() => {
   vi.mocked(window.openExternal).mockResolvedValue(undefined);
 });
 
-test('Expect Open Browser to open openingUrl', async () => {
+test('Expect Open Browser to open the single opening URL', async () => {
   render(ContainerOpenBrowserAction, { container: createContainer(), dropdownMenu: false, detailed: false });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Open Browser' }));
 
   expect(window.openExternal).toHaveBeenCalledWith('http://localhost:8080');
+  expect(screen.queryByRole('group')).not.toBeInTheDocument();
 });
 
-test('Expect Open Browser to open openingUrl in the kebab menu', async () => {
+test('Expect Open Browser to open the single opening URL in the kebab menu', async () => {
   render(ContainerOpenBrowserAction, { container: createContainer(), dropdownMenu: true, detailed: false });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Open Browser' }));
 
   expect(window.openExternal).toHaveBeenCalledWith('http://localhost:8080');
+  expect(screen.queryByRole('group')).not.toBeInTheDocument();
 });
 
 test('Expect Open Browser to be disabled without published port', async () => {
   render(ContainerOpenBrowserAction, {
-    container: createContainer({ hasPublicPort: false, openingUrl: undefined }),
+    container: createContainer({ openingUrls: [], hasPublicPort: false }),
     dropdownMenu: false,
     detailed: false,
   });
@@ -119,4 +121,53 @@ test('Expect no Open Browser item in the kebab menu when the container is not ru
   });
 
   expect(screen.queryByRole('button', { name: 'Open Browser' })).not.toBeInTheDocument();
+});
+
+test('Expect kebab menu items to list the published ports under an Open Browser label', async () => {
+  render(ContainerOpenBrowserAction, {
+    container: createContainer({ openingUrls: ['http://localhost:8080', 'http://localhost:9090'] }),
+    dropdownMenu: true,
+    detailed: false,
+  });
+
+  const group = screen.getByRole('group', { name: 'Open Browser' });
+  expect(within(group).getByRole('button', { name: 'http://localhost:8080' })).toBeInTheDocument();
+  expect(within(group).getByRole('button', { name: 'http://localhost:9090' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Open Browser' })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('separator')).toHaveLength(2);
+
+  await fireEvent.click(within(group).getByRole('button', { name: 'http://localhost:9090' }));
+
+  expect(window.openExternal).toHaveBeenCalledWith('http://localhost:9090');
+});
+
+test('Expect details header Open Browser dropdown to list the published ports', async () => {
+  render(ContainerOpenBrowserAction, {
+    container: createContainer({ openingUrls: ['http://localhost:8080', 'http://localhost:9090'] }),
+    dropdownMenu: false,
+    detailed: true,
+  });
+
+  expect(screen.queryByRole('button', { name: 'http://localhost:8080' })).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Open Browser' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'http://localhost:8080' }));
+
+  expect(window.openExternal).toHaveBeenCalledWith('http://localhost:8080');
+});
+
+test('Expect no port list when the container is not running', async () => {
+  render(ContainerOpenBrowserAction, {
+    container: createContainer({
+      openingUrls: ['http://localhost:8080', 'http://localhost:9090'],
+      state: 'STOPPED',
+    }),
+    dropdownMenu: false,
+    detailed: true,
+  });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Open Browser' }));
+
+  expect(screen.queryByRole('button', { name: 'http://localhost:8080' })).not.toBeInTheDocument();
+  expect(window.openExternal).not.toHaveBeenCalled();
 });

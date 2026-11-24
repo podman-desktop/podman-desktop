@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { router } from 'tinro';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
@@ -262,4 +262,20 @@ test('Expect ContributionsAction component is created with a contextUI containin
       }),
     );
   });
+});
+
+test('Expect kebab menu to render the Open Browser port group of a multi-port container', async () => {
+  const multiPortContainer = {
+    id: 'container-id',
+    engineId: 'container-engine-id',
+    state: 'RUNNING',
+    hasPublicPort: true,
+    openingUrls: ['http://localhost:8080', 'http://localhost:9090'],
+  } as unknown as ContainerInfoUI;
+  render(ContainerActions, { container: multiPortContainer, dropdownMenu: true });
+
+  await fireEvent.click(screen.getByRole('button', { name: 'kebab menu' }));
+
+  const group = screen.getByRole('group', { name: 'Open Browser' });
+  expect(within(group).getAllByRole('button')).toHaveLength(2);
 });
