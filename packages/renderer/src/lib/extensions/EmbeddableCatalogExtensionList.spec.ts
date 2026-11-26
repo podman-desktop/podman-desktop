@@ -110,10 +110,10 @@ test('Check with defaults', async () => {
   expect(availableExtensions).toBeInTheDocument();
 
   // we should have two extensions as we have no filters
-  const extensionA = screen.getByRole('group', { name: 'A Extension' });
+  const extensionA = screen.getByRole('link', { name: /^A Extension\b/ });
   expect(extensionA).toBeInTheDocument();
 
-  const extensionB = screen.getByRole('group', { name: 'B Extension' });
+  const extensionB = screen.getByRole('link', { name: /^B Extension\b/ });
   expect(extensionB).toBeInTheDocument();
 });
 
@@ -128,11 +128,11 @@ test('Check with a specific category', async () => {
   expect(availableExtensions).toBeInTheDocument();
 
   // we should have one extensions as we have filter on category
-  const extensionA = screen.getByRole('group', { name: 'A Extension' });
+  const extensionA = screen.getByRole('link', { name: /^A Extension\b/ });
   expect(extensionA).toBeInTheDocument();
 
   // this one should not be there
-  const extensionB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionB).not.toBeInTheDocument();
 });
 
@@ -147,11 +147,11 @@ test('Check with a not displaying installed', async () => {
   expect(availableExtensions).toBeInTheDocument();
 
   // we should have one extension (A is installed and should not appear)
-  const extensionA = screen.queryByRole('group', { name: 'A Extension' });
+  const extensionA = screen.queryByRole('link', { name: /^A Extension\b/ });
   expect(extensionA).not.toBeInTheDocument();
 
   // this one should be there
-  const extensionB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionB).toBeInTheDocument();
 });
 
@@ -166,10 +166,10 @@ test('Check with specific keywords common to both extensions', async () => {
   expect(availableExtensions).toBeInTheDocument();
 
   // we should have both extensions
-  const extensionA = screen.getByRole('group', { name: 'A Extension' });
+  const extensionA = screen.getByRole('link', { name: /^A Extension\b/ });
   expect(extensionA).toBeInTheDocument();
 
-  const extensionB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionB).toBeInTheDocument();
 });
 
@@ -184,10 +184,10 @@ test('Check with a specific keyword set to one extensions only', async () => {
   expect(availableExtensions).toBeInTheDocument();
 
   // we should have extension A only
-  const extensionA = screen.getByRole('group', { name: 'A Extension' });
+  const extensionA = screen.getByRole('link', { name: /^A Extension\b/ });
   expect(extensionA).toBeInTheDocument();
 
-  const extensionB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionB).not.toBeInTheDocument();
 });
 
@@ -230,8 +230,8 @@ test('render nothing when catalog is disabled', async () => {
 
   await vi.waitFor(() => {
     expect(screen.queryByText('Available extensions')).not.toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'A Extension' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
   });
 });
 
