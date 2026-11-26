@@ -132,7 +132,7 @@ for (const { extensionLabel, extensionFullLabel, extensionName, extensionFullNam
       await extensionsPage.installExtensionFromOCIImage(ociImageUrl, 180_000);
       if (extensionName !== openshiftDockerExtension.extensionName) {
         await extensionsPage.openCatalogTab();
-        const extensionCatalog = new ExtensionCatalogCardPage(page, extensionName);
+        const extensionCatalog = new ExtensionCatalogCardPage(page, extensionName, { catalogId: extensionFullLabel });
         await playExpect(extensionCatalog.parent).toBeVisible();
         await playExpect.poll(async () => await extensionCatalog.isInstalled()).toBeTruthy();
       }
