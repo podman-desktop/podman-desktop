@@ -23,6 +23,7 @@ import { inject, injectable } from 'inversify';
 import { coerce, satisfies } from 'semver';
 
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
+import { ExtensionPlatformService } from '/@/plugin/extension/extension-platform.js';
 import product from '/@product.json' with { type: 'json' };
 
 import { ExtensionsCatalogSettings } from './extensions-catalog-settings.js';
@@ -46,6 +47,8 @@ export class ExtensionsCatalog {
     private apiSender: ApiSenderType,
     @inject(ExtensionApiVersion)
     private extensionApiVersion: ExtensionApiVersion,
+    @inject(ExtensionPlatformService)
+    private extensionPlatformService: ExtensionPlatformService,
   ) {}
 
   init(): void {
@@ -126,6 +129,10 @@ export class ExtensionsCatalog {
     return this.cachedCatalog;
   }
 
+  private isSupportedOnCurrentPlatform(extension: InternalCatalogExtensionJSON): boolean {
+    return this.extensionPlatformService.checkPlatform(extension) === undefined;
+  }
+
   // get the list of extensions
   async getExtensions(): Promise<CatalogExtension[]> {
     const catalogJSON = await this.getCatalogJson();
@@ -133,7 +140,10 @@ export class ExtensionsCatalog {
     const currentPodmanDesktopVersion = coerce(appVersion);
     if (catalogJSON?.extensions) {
       // we have a list of extensions
-      return catalogJSON.extensions.map(extension => {
+      const supportedExtensions = catalogJSON.extensions.filter(extension =>
+        this.isSupportedOnCurrentPlatform(extension),
+      );
+      return supportedExtensions.map(extension => {
         return {
           id: `${extension.publisher.publisherName}.${extension.extensionName}`,
           publisherName: extension.publisher.publisherName,
@@ -180,6 +190,9 @@ export class ExtensionsCatalog {
     if (catalogJSON?.extensions) {
       // we have a list of extensions
       catalogJSON.extensions.forEach(extension => {
+        if (!this.isSupportedOnCurrentPlatform(extension)) {
+          return;
+        }
         const notPreviewVersions = extension.versions.filter(v => v.preview !== true);
         if (notPreviewVersions.length > 0 && notPreviewVersions[0]) {
           // take the first version
