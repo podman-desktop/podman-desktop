@@ -28,6 +28,7 @@ const sortable = createSortable({
   get index() {
     return index;
   },
+  transition: null,
 });
 </script>
 

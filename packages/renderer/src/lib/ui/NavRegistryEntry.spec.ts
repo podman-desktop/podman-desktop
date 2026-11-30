@@ -24,7 +24,7 @@ import { createSortable } from '@dnd-kit/svelte/sortable';
 import { faPuzzlePiece } from '@fortawesome/free-solid-svg-icons';
 import { render, screen } from '@testing-library/svelte';
 import type { TinroRouteMeta } from 'tinro';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { assert, beforeEach, expect, test, vi } from 'vitest';
 
 import type { NavigationRegistryEntry } from '/@/stores/navigation/navigation-registry';
 
@@ -223,8 +223,9 @@ test('registers the entry as a sortable identified by its link', () => {
   render(NavRegistryEntry, { entry, meta: { url: '/test' } as TinroRouteMeta, expanded: false, index: 3 });
 
   const input = vi.mocked(createSortable).mock.lastCall?.[0];
-  expect(input).toBeDefined();
-  expect(input?.id).toBe('/mylink');
-  expect(input?.index).toBe(3);
+  assert(input);
+  expect(input.id).toBe('/mylink');
+  expect(input.index).toBe(3);
+  expect(input.transition).toBeNull();
   expect(screen.getByRole('link', { name: 'Item1' })).toBeInTheDocument();
 });
