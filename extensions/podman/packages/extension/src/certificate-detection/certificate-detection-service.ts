@@ -44,25 +44,25 @@ export interface CertificateDetectionConfig {
   followSymlinks: boolean;
 }
 
-export const DEFAULT_CONFIG: CertificateDetectionConfig = {
-  enableTelemetry: true,
-  scanTimeoutMs: 10000,
-  excludedExtensions: ['.pem', '.cer'],
-  validCertExtensions: ['.crt', '.cert', '.key'],
-  certDirectories: {
-    system: ['/etc/containers/certs.d'],
-    user: ['$HOME/.config/containers/certs.d'],
-  },
-  followSymlinks: false,
-};
-
 export class CertificateDetectionService {
+  protected static readonly DEFAULT_CONFIG: CertificateDetectionConfig = {
+    enableTelemetry: true,
+    scanTimeoutMs: 10000,
+    excludedExtensions: ['.pem', '.cer'],
+    validCertExtensions: ['.crt', '.cert', '.key'],
+    certDirectories: {
+      system: ['/etc/containers/certs.d'],
+      user: ['$HOME/.config/containers/certs.d'],
+    },
+    followSymlinks: false,
+  };
+
   private config: CertificateDetectionConfig;
   private readonly telemetryLogger?: extensionApi.TelemetryLogger;
 
   constructor(telemetryLogger?: extensionApi.TelemetryLogger, config?: Partial<CertificateDetectionConfig>) {
     this.telemetryLogger = telemetryLogger;
-    this.config = { ...DEFAULT_CONFIG, ...config };
+    this.config = { ...CertificateDetectionService.DEFAULT_CONFIG, ...config };
   }
 
   async detectCustomCertificates(): Promise<CertificateDetectionResult> {

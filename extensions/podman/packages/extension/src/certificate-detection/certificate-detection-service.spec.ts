@@ -24,16 +24,19 @@ import type { TelemetryLogger } from '@podman-desktop/api';
 import { env } from '@podman-desktop/api';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  type CertificateDetectionConfig,
-  CertificateDetectionService,
-  DEFAULT_CONFIG,
-} from './certificate-detection-service';
+import { type CertificateDetectionConfig, CertificateDetectionService } from './certificate-detection-service';
 
 vi.mock(import('node:fs/promises'));
 vi.mock(import('node:os'));
 
-const SYSTEM_CERTS_DIR = DEFAULT_CONFIG.certDirectories.system[0];
+// allows to read the protected default configuration
+class TestCertificateDetectionService extends CertificateDetectionService {
+  static getDefaultConfig(): CertificateDetectionConfig {
+    return CertificateDetectionService.DEFAULT_CONFIG;
+  }
+}
+
+const SYSTEM_CERTS_DIR = TestCertificateDetectionService.getDefaultConfig().certDirectories.system[0];
 
 const never = (): Promise<never> => new Promise<never>(() => {});
 
