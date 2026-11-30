@@ -16,7 +16,11 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 
@@ -110,4 +114,34 @@ describe('Should parse info from container files', () => {
       'ENOENT: no such file or directory',
     );
   });
+});
+
+describe('parseContainerFile', () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'containerfile-parser-'));
+  });
+
+  afterEach(async () => {
+    await rm(tmpDir, { recursive: true, force: true });
+  });
+
+  test('reads and parses an absolute path', async () => {
+    const containerfilePath = join(tmpDir, 'Containerfile');
+    await writeFile(containerfilePath, 'FROM alpine AS build\nFROM build AS final\n');
+
+    const info = await containerFileParser.parseContainerFile(containerfilePath);
+
+    expect(info).toEqual({ targets: ['build', 'final'] });
+  });
+
+  test.each(['Containerfile', './Containerfile', '../other/Containerfile', ''])(
+    'rejects the non-absolute path %j',
+    async containerfilePath => {
+      await expect(containerFileParser.parseContainerFile(containerfilePath)).rejects.toThrow(
+        'Containerfile path must be absolute',
+      );
+    },
+  );
 });
