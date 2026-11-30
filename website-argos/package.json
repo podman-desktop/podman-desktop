@@ -7,8 +7,8 @@
     "upload": "npx @argos-ci/cli upload --build-name website ./screenshots"
   },
   "devDependencies": {
-    "@argos-ci/cli": "^6.15.0",
-    "@argos-ci/playwright": "^7.10.2",
+    "@argos-ci/cli": "^6.16.0",
+    "@argos-ci/playwright": "^7.10.3",
     "@playwright/test": "1.65.1",
     "cheerio": "^1.2.0"
   }
