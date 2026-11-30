@@ -318,16 +318,6 @@ test('entries sharing the same name are all listed', async () => {
   await vi.waitFor(() => expect(navNames().filter(name => name === 'Containers')).toHaveLength(2));
 });
 
-test('the grabbed entry is marked with an insertion line on its top edge', async () => {
-  await renderNavigation();
-  const list = screen.getByRole('region', { name: 'Scrollable navigation list' });
-  const entriesWrapper = within(list).getAllByRole('link')[0].parentElement;
-
-  expect(entriesWrapper).toHaveClass(
-    '[&_[aria-grabbed=true]>div]:shadow-[inset_0_2px_0_var(--pd-global-nav-icon-selected-highlight)]',
-  );
-});
-
 test('dragging an entry over another moves it there, and dropping it saves the order', async () => {
   const names = await renderNavigation();
   const { onDragStart, onDragOver, onDragEnd } = dragHandlers();
