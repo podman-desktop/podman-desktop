@@ -52,7 +52,7 @@
     "markdownlint-cli2": "^0.24.2",
     "markdownlint-cli2-formatter-summarize": "^0.0.8",
     "msw": "^3.0.8",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
