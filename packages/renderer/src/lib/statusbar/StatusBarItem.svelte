@@ -13,6 +13,14 @@ function tooltipText(entry: StatusBarEntry): string {
   return entry.tooltip ?? '';
 }
 
+function accessibleName(entry: StatusBarEntry): string | undefined {
+  // an entry without text is icon-only: use its tooltip so the button keeps an accessible name
+  if (entry.text?.trim()) {
+    return entry.text;
+  }
+  return tooltipText(entry) || undefined;
+}
+
 function opacity(entry: StatusBarEntry): string {
   return entry.enabled ? 'opacity-100' : 'opacity-25';
 }
@@ -45,6 +53,7 @@ async function executeCommand(entry: StatusBarEntry): Promise<void> {
   class="{opacity(entry)} px-1 py-px flex h-full items-center {hoverBackground(entry)} {hoverCursor(
     entry,
   )} relative inline-block"
+  aria-label={accessibleName(entry)}
   title={tooltipText(entry)}>
   {#if iconClass(entry)}
     <span class={iconClass(entry)} aria-hidden="true" data-task-button="{tooltipText(entry)}"></span>

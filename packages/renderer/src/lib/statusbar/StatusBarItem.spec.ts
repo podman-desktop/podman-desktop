@@ -16,6 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import '@testing-library/jest-dom/vitest';
+
 import type { StatusBarEntry } from '@desktop-framework/api';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -84,6 +86,43 @@ test('expect dot rendered', () => {
 
   const dot = screen.getByRole('status');
   expect(dot).toBeDefined();
+});
+
+test('expect an icon-only entry to be named by its tooltip', () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    tooltip: 'Help',
+    activeIconClass: 'fa fa-question-circle',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+});
+
+test('expect a whitespace-only text to fall back to the tooltip as accessible name', () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    text: ' ',
+    tooltip: 'Help',
+    activeIconClass: 'fa fa-question-circle',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+});
+
+test('expect the entry text to be the accessible name when present', () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    text: 'v1.31.0',
+    tooltip: 'Using version v1.31.0',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  expect(screen.getByRole('button', { name: 'v1.31.0' })).toBeInTheDocument();
 });
 
 test('expect click on the item with command/args', async () => {
