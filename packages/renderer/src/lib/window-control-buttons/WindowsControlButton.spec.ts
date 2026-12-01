@@ -33,20 +33,23 @@ test('Check Maximize/Restore', async () => {
   const customButton = screen.getByRole('button', { name: 'Maximize' });
   expect(customButton).toBeInTheDocument();
 
-  // check the title of the button is 'Maximize'
+  // check the title and accessible name of the button are 'Maximize'
   expect(customButton).toHaveAttribute('title', 'Maximize');
+  expect(customButton).toHaveAccessibleName('Maximize');
 
   // click on the button
   await fireEvent.click(customButton);
 
-  // check the title of the button is 'Restore'
+  // check the title and accessible name of the button are 'Restore'
   expect(customButton).toHaveAttribute('title', 'Restore');
+  expect(customButton).toHaveAccessibleName('Restore');
 
   // click on the button
   await fireEvent.click(customButton);
 
-  // check the title of the button is 'Maximize'
+  // check the title and accessible name of the button are 'Maximize'
   expect(customButton).toHaveAttribute('title', 'Maximize');
+  expect(customButton).toHaveAccessibleName('Maximize');
 });
 
 test('Check Windows Maximize control button colors', async () => {
