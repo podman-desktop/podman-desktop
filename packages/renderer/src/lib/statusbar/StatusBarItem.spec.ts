@@ -19,7 +19,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import type { StatusBarEntry } from '@desktop-framework/api';
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
@@ -123,6 +123,36 @@ test('expect the entry text to be the accessible name when present', () => {
   render(StatusBarItem, { entry: statusBarEntry });
 
   expect(screen.getByRole('button', { name: 'v1.31.0' })).toBeInTheDocument();
+});
+
+test('expect the tooltip to be shown on hover instead of a native title', async () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    text: 'Podman',
+    tooltip: 'Podman status',
+    activeIconClass: '${podman}',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  const item = screen.getByRole('button');
+  expect(item).not.toHaveAttribute('title');
+
+  await fireEvent.mouseEnter(item);
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Podman status');
+});
+
+test('expect no tooltip when the entry has none', async () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    text: 'Podman',
+    activeIconClass: '${podman}',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  await fireEvent.mouseEnter(screen.getByRole('button'));
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 });
 
 test('expect click on the item with command/args', async () => {

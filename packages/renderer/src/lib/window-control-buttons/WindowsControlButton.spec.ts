@@ -32,23 +32,24 @@ test('Check Maximize/Restore', async () => {
 
   const customButton = screen.getByRole('button', { name: 'Maximize' });
   expect(customButton).toBeInTheDocument();
+  expect(customButton).not.toHaveAttribute('title');
 
-  // check the title and accessible name of the button are 'Maximize'
-  expect(customButton).toHaveAttribute('title', 'Maximize');
+  // check the tooltip and accessible name of the button are 'Maximize'
+  await fireEvent.mouseEnter(customButton);
+  const tooltip = screen.getByRole('tooltip');
+  expect(tooltip).toHaveTextContent('Maximize');
   expect(customButton).toHaveAccessibleName('Maximize');
 
-  // click on the button
+  // click on the button while still hovering it: the visible tooltip and the name switch to 'Restore'
   await fireEvent.click(customButton);
-
-  // check the title and accessible name of the button are 'Restore'
-  expect(customButton).toHaveAttribute('title', 'Restore');
+  expect(tooltip).toHaveTextContent('Restore');
   expect(customButton).toHaveAccessibleName('Restore');
+  // the tooltip repeats the accessible name, so it is not announced a second time
+  expect(customButton).not.toHaveAttribute('aria-describedby');
 
-  // click on the button
+  // click again: back to 'Maximize'
   await fireEvent.click(customButton);
-
-  // check the title and accessible name of the button are 'Maximize'
-  expect(customButton).toHaveAttribute('title', 'Maximize');
+  expect(tooltip).toHaveTextContent('Maximize');
   expect(customButton).toHaveAccessibleName('Maximize');
 });
 
