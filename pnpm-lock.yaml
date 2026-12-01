@@ -255,7 +255,7 @@ importers:
         version: 5.3.0(supports-color@8.1.1)
       isomorphic-ws:
         specifier: 5.0.0
-        version: 5.0.0(ws@8.23.0)
+        version: 5.0.0(ws@8.23.1)
       ssh2:
         specifier: 1.17.0
         version: 1.17.0
@@ -264,7 +264,7 @@ importers:
         version: 3.1.4
       ws:
         specifier: '>=8.20.1'
-        version: 8.23.0
+        version: 8.23.1
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.9
@@ -12661,8 +12661,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -15924,7 +15924,7 @@ snapshots:
       '@types/stream-buffers': 3.0.8
       form-data: 4.0.6
       hpagent: 1.2.0
-      isomorphic-ws: 5.0.0(ws@8.23.0)
+      isomorphic-ws: 5.0.0(ws@8.23.1)
       js-yaml: 5.5.0
       jsonpath-plus: 10.4.0
       openid-client: 6.8.7
@@ -15934,7 +15934,7 @@ snapshots:
       stream-buffers: 3.0.3
       tar-fs: 3.1.4
       undici: 8.12.3
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -21840,9 +21840,9 @@ snapshots:
 
   isobject@3.0.1: {}
 
-  isomorphic-ws@5.0.0(ws@8.23.0):
+  isomorphic-ws@5.0.0(ws@8.23.1):
     dependencies:
-      ws: 8.23.0
+      ws: 8.23.1
 
   jake@10.9.2:
     dependencies:
@@ -25164,7 +25164,7 @@ snapshots:
       recast: 0.23.11
       semver: 7.8.6
       use-sync-external-store: 1.6.0(react@18.2.0)
-      ws: 8.23.0
+      ws: 8.23.1
     optionalDependencies:
       '@types/react': 18.3.12
       prettier: 3.10.1
@@ -26319,7 +26319,7 @@ snapshots:
       serve-index: 1.9.2(supports-color@8.1.1)
       tinyglobby: 0.2.17
       webpack-dev-middleware: 8.3.0(webpack@5.105.0(@swc/core@1.16.2)(esbuild@0.28.2))
-      ws: 8.23.0
+      ws: 8.23.1
     optionalDependencies:
       webpack: 5.105.0(@swc/core@1.16.2)(esbuild@0.28.2)
     transitivePeerDependencies:
@@ -26503,7 +26503,7 @@ snapshots:
 
   ws@7.5.11: {}
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
