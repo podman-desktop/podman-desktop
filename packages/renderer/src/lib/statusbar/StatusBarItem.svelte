@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { StatusBarEntry } from '@desktop-framework/api';
+import { tooltip as tooltipAttachment } from '@podman-desktop/ui-svelte';
 
 import { iconClass } from './StatusBarItem';
 
@@ -54,7 +55,7 @@ async function executeCommand(entry: StatusBarEntry): Promise<void> {
     entry,
   )} relative inline-block"
   aria-label={accessibleName(entry)}
-  title={tooltipText(entry)}>
+  {@attach tooltipAttachment(() => tooltipText(entry))}>
   {#if iconClass(entry)}
     <span class={iconClass(entry)} aria-hidden="true" data-task-button="{tooltipText(entry)}"></span>
   {/if}
