@@ -32,7 +32,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "autoprefixer": "^10.7.0",
+    "autoprefixer": "^10.7.1",
     "cross-env": "10.1.0",
     "eslint-plugin-storybook": "10.6.9",
     "eslint-plugin-svelte": "^3.24.1",
