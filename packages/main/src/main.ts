@@ -27,6 +27,7 @@ import { DevIconBuilder } from '/@/app/dev-icon-builder.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
+import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { isLinux, isMac, isWindows, stoppedExtensions } from '/@/util.js';
@@ -79,6 +80,7 @@ export class Main implements IDisposable {
   constructor(app: ElectronApp) {
     this.app = app;
     this.app.name = product.name;
+    this.#container.bind<ElectronApp>(ElectronAppSymbol).toConstantValue(app);
     this.mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
     this.#protocolLauncher = new ProtocolLauncher(this.mainWindowDeferred);
     const identity = import.meta.env.DEV
