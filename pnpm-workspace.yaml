@@ -60,6 +60,7 @@ overrides:
   fast-uri: '>=4.1.5'
   '@babel/plugin-transform-modules-systemjs': '>=7.29.4'
   mermaid: '>=11.16.1'
+  ws@^7: ^7.5.14
   ws@^8: '>=8.20.1'
   concurrently>shell-quote: ^1.12.0
   dockerode>@grpc/grpc-js: ^1.14.5
