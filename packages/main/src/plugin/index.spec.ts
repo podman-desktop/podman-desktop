@@ -169,7 +169,7 @@ beforeEach(async () => {
   webContents.send = vi.fn();
 
   mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
-  pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, mainWindowDeferred);
+  pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, mainWindowDeferred, new InversifyContainer());
 
   vi.mocked(ipcMain.handle).mockImplementation((channel: string, listener: unknown) => {
     handlers.set(channel, listener);
@@ -286,6 +286,24 @@ test('Should drop the queued events when the window has been destroyed while the
   apiSender.send('bar', 'hello-again');
   expect(webContents.send).toHaveBeenCalledTimes(1);
   expect(webContents.send).toHaveBeenCalledWith('api-sender', 'bar', 'hello-again');
+});
+
+test('initExtensions resolves the services of the parent container', async () => {
+  const parent = new InversifyContainer();
+  const token = Symbol('parent-service');
+  parent.bind(token).toConstantValue('from-parent');
+  const childPluginSystem = new TestPluginSystem(
+    {} as unknown as TrayMenu,
+    Promise.withResolvers<BrowserWindow>(),
+    parent,
+  );
+
+  await childPluginSystem.initExtensions(new Emitter<ConfigurationRegistry>());
+
+  const container = onConfigurationInit.mock.lastCall?.[0];
+  assert(container);
+  expect(container.get(token)).toBe('from-parent');
+  expect(parent.isBound(ConfigurationRegistry)).toBe(false);
 });
 
 test('Check SecurityRestrictions on Links and user accept', async () => {
