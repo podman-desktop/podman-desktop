@@ -30,7 +30,7 @@
     "dompurify": "^3.5.0",
     "eslint-plugin-svelte": "^3.24.1",
     "filesize": "^11.0.35",
-    "humanize-duration": "^3.36.0",
+    "humanize-duration": "^3.36.1",
     "jsdom": "^31.0.1",
     "micromark": "^4.0.3",
     "micromark-extension-directive": "^4.0.0",
