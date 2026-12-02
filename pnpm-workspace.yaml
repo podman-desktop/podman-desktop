@@ -32,7 +32,7 @@ overrides:
   js-yaml@^4: ^4.3.2
   js-yaml@^5: ^5.4.1
   tmp-promise>tmp: ^0.2.7
-  tar: ^7.5.3
+  tar: ^8.0.0
   cheerio>undici: ^7.18.2
   undici@^6: ^6.29.1
   undici@^8: ^8.12.3
