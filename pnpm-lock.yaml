@@ -293,7 +293,7 @@ importers:
         version: 1.65.1
       '@podman-desktop/eslint-config':
         specifier: ^0.1.1
-        version: 0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.12.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))
+        version: 0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))
       '@tailwindcss/typography':
         specifier: ^0.5.20
         version: 0.5.20(tailwindcss@4.3.5)
@@ -1048,8 +1048,8 @@ importers:
         specifier: ^4.7.8
         version: 4.7.8(picomatch@4.0.7)(svelte@5.59.2(@typescript-eslint/types@8.70.0))(typescript@6.0.3)
       svelte-eslint-parser:
-        specifier: ^1.12.0
-        version: 1.12.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
+        specifier: ^1.13.0
+        version: 1.13.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
       svelte-fa:
         specifier: ^4.0.4
         version: 4.0.4(svelte@5.59.2(@typescript-eslint/types@8.70.0))
@@ -1145,8 +1145,8 @@ importers:
         specifier: ^4.7.8
         version: 4.7.8(picomatch@4.0.7)(svelte@5.59.2(@typescript-eslint/types@8.70.0))(typescript@6.0.3)
       svelte-eslint-parser:
-        specifier: ^1.12.0
-        version: 1.12.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
+        specifier: ^1.13.0
+        version: 1.13.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -6988,6 +6988,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
+    engines: {node: '>= 8'}
+
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
@@ -11797,9 +11801,9 @@ packages:
       svelte: ^4.0.0 || ^5.0.0-next.0
       typescript: ^5.0.0 || ^6.0.0
 
-  svelte-eslint-parser@1.12.0:
-    resolution: {integrity: sha512-E6CCEapmde0ixoWuPqIWhLkzsZirh3oc3AOsi22HPJI9QwkaOEDcFI+ZjiM25Gl/7cHX7MObZq/4hkgQGI7WIA==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0, pnpm: 12.21.0}
+  svelte-eslint-parser@1.13.0:
+    resolution: {integrity: sha512-ddSCCAsa+47Z4zp72x8gN2t/efBS5YJo4rbXvg6hqjIwGMyXCtShqILKF6WWXHtuPk2sHj8wWIJYie1eRb/5og==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0, pnpm: 12.23.0}
     peerDependencies:
       svelte: ^3.37.0 || ^4.0.0 || ^5.0.0
     peerDependenciesMeta:
@@ -15965,7 +15969,7 @@ snapshots:
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:
-      cross-spawn: 7.1.2
+      cross-spawn: 7.1.1
 
   '@malept/flatpak-bundler@0.4.0(supports-color@8.1.1)':
     dependencies:
@@ -16617,11 +16621,11 @@ snapshots:
       '@pnpm/network.ca-file': 1.0.2
       config-chain: 1.1.13
 
-  '@podman-desktop/eslint-config@0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.12.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))':
+  '@podman-desktop/eslint-config@0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))':
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
       svelte: 5.59.2(@typescript-eslint/types@8.74.0)
-      svelte-eslint-parser: 1.12.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
+      svelte-eslint-parser: 1.13.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       typescript-eslint: 8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
 
   '@polka/url@1.0.0-next.28': {}
@@ -18974,7 +18978,7 @@ snapshots:
       '@types/debug': 4.1.13
       builder-util-runtime: 9.7.0(supports-color@8.1.1)
       chalk: 4.1.2
-      cross-spawn: 7.1.2
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@8.1.1)
       fs-extra: 10.1.0
       http-proxy-agent: 7.0.2(supports-color@8.1.1)
@@ -19458,6 +19462,12 @@ snapshots:
     dependencies:
       '@epic-web/invariant': 1.0.0
       cross-spawn: 7.1.2
+
+  cross-spawn@7.1.1:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
 
   cross-spawn@7.1.2:
     dependencies:
@@ -20577,7 +20587,7 @@ snapshots:
       postcss-load-config: 3.1.4(postcss@8.5.34)
       postcss-safe-parser: 7.0.1(postcss@8.5.34)
       semver: 7.8.6
-      svelte-eslint-parser: 1.12.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
+      svelte-eslint-parser: 1.13.0(svelte@5.59.2(@typescript-eslint/types@8.70.0))
     optionalDependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.70.0)
     transitivePeerDependencies:
@@ -25375,7 +25385,7 @@ snapshots:
     transitivePeerDependencies:
       - picomatch
 
-  svelte-eslint-parser@1.12.0(svelte@5.59.2(@typescript-eslint/types@8.70.0)):
+  svelte-eslint-parser@1.13.0(svelte@5.59.2(@typescript-eslint/types@8.70.0)):
     dependencies:
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
@@ -25387,7 +25397,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.70.0)
 
-  svelte-eslint-parser@1.12.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)):
+  svelte-eslint-parser@1.13.0(svelte@5.59.2(@typescript-eslint/types@8.74.0)):
     dependencies:
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
