@@ -90,6 +90,24 @@ describe('button states', () => {
   });
 });
 
+describe('tooltips', () => {
+  test.each(['Back (hold for history)', 'Forward (hold for history)'])(
+    '%s button should show the tooltip on hover instead of a native title',
+    async label => {
+      navigationHistory.stack = [{ url: '/containers' }, { url: '/images' }, { url: '/pods' }];
+      navigationHistory.index = 1;
+
+      const { findByRole } = render(NavigationButtons);
+
+      const button = await findByRole('button', { name: label });
+      expect(button).not.toHaveAttribute('title');
+
+      await fireEvent.mouseEnter(button);
+      expect(await findByRole('tooltip')).toHaveTextContent(label);
+    },
+  );
+});
+
 describe('click navigation', () => {
   test('clicking back button should call goBack', async () => {
     navigationHistory.stack = [{ url: '/containers' }, { url: '/images' }];
