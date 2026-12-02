@@ -151,7 +151,8 @@ test('Expect details header Open Browser dropdown to list the published ports', 
   expect(screen.queryByRole('button', { name: 'http://localhost:8080' })).not.toBeInTheDocument();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Open Browser' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'http://localhost:8080' }));
+  const group = screen.getByRole('group', { name: 'Open Browser' });
+  await fireEvent.click(within(group).getByRole('button', { name: 'http://localhost:8080' }));
 
   expect(window.openExternal).toHaveBeenCalledWith('http://localhost:8080');
 });

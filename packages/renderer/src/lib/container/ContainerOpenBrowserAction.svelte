@@ -38,9 +38,11 @@ function openUrl(url: string | undefined): void {
     <DropdownMenu.Separator />
   {:else}
     <DropdownMenu title="Open Browser" icon={faExternalLinkSquareAlt} shownAsMenuActionItem={detailed}>
-      {#each openingUrls as url (url)}
-        <DropdownMenu.Item title={url} icon={faExternalLinkSquareAlt} onClick={(): void => openUrl(url)} />
-      {/each}
+      <DropdownMenu.Group label="Open Browser">
+        {#each openingUrls as url (url)}
+          <DropdownMenu.Item title={url} icon={faExternalLinkSquareAlt} onClick={(): void => openUrl(url)} />
+        {/each}
+      </DropdownMenu.Group>
     </DropdownMenu>
   {/if}
 {:else}
