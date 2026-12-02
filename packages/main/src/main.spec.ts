@@ -26,6 +26,7 @@ import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
+import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { isLinux, isMac, isWindows, stoppedExtensions } from '/@/util.js';
@@ -265,6 +266,16 @@ describe('plugin system', () => {
     await vi.waitFor(() =>
       expect(PluginSystem).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Container)),
     );
+  });
+
+  test('should bind the Electron app in the application container', async () => {
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledOnce());
+
+    const container = vi.mocked(PluginSystem).mock.calls[0]?.[2];
+    assert(container);
+    expect(container.get<ElectronApp>(ElectronAppSymbol)).toBe(ELECTRON_APP_MOCK);
   });
 
   test('should stop the extensions before quitting', async () => {
