@@ -16,11 +16,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { AppearanceSettings } from '@desktop-framework/api/appearance';
 import type { IConfigurationChangeEvent } from '@desktop-framework/api/configuration';
 import { nativeTheme } from 'electron';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { assert, beforeAll, expect, test, vi } from 'vitest';
 
 import { AppearanceInit } from './appearance-init.js';
 import { ConfigurationRegistry } from './configuration-registry.js';
@@ -165,7 +166,6 @@ test('should register a configuration', async () => {
   expect(configurationNode?.id).toBe('preferences.appearance');
   expect(configurationNode?.title).toBe('Appearance');
   expect(configurationNode?.properties).toBeDefined();
-  expect(Object.keys(configurationNode?.properties ?? {}).length).toBe(3);
   expect(configurationNode?.properties?.['preferences.zoomLevel']).toBeDefined();
   expect(configurationNode?.properties?.['preferences.zoomLevel']?.markdownDescription).toBeDefined();
   expect(configurationNode?.properties?.['preferences.zoomLevel']?.type).toBe('number');
@@ -178,4 +178,12 @@ test('should register a configuration', async () => {
   expect(configurationNode?.properties?.['preferences.navigationBarWidth']?.minimum).toBe(50);
   expect(configurationNode?.properties?.['preferences.navigationBarWidth']?.maximum).toBe(240);
   expect(configurationNode?.properties?.['preferences.navigationBarWidth']?.default).toBe(160);
+
+  const statusbarRedesign = configurationNode?.properties?.[STATUSBAR_REDESIGN_CONFIGURATION_KEY];
+  assert(statusbarRedesign);
+  expect(statusbarRedesign.displayName).toBe('Status Bar Redesign');
+  expect(statusbarRedesign.type).toBe('object');
+  expect(statusbarRedesign.default).toBe(false);
+  expect(statusbarRedesign.hidden).toBe(true);
+  expect(statusbarRedesign.experimental).toBeDefined();
 });

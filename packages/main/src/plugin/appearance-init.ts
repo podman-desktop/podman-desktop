@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
 import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { AppearanceSettings } from '@desktop-framework/api/appearance';
 import { type IConfigurationNode, IConfigurationRegistry } from '@desktop-framework/api/configuration';
@@ -60,6 +61,16 @@ export class AppearanceInit {
           minimum: 50,
           maximum: 240,
           default: 160,
+        },
+        [STATUSBAR_REDESIGN_CONFIGURATION_KEY]: {
+          displayName: 'Status Bar Redesign',
+          description: 'Display the redesigned status bar.',
+          type: 'object',
+          default: false,
+          hidden: true,
+          experimental: {
+            githubDiscussionLink: 'https://github.com/podman-desktop/podman-desktop/discussions/20430',
+          },
         },
       },
     };
