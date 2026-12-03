@@ -71,7 +71,6 @@ overrides:
   launch-editor: ^2.14.2
   webpack-dev-server: '>=5.2.6'
   '@babel/core': '>=7.29.6 <8.0.0'
-  websocket-driver: '>=0.7.5'
   svgo: '>=3.3.5 <4.0.0'
   body-parser: ^2.4.0
   builder-util-runtime: '>=9.7.0'
