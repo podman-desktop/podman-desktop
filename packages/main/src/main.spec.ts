@@ -28,6 +28,7 @@ import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
 import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
+import { MainWindowDeferred } from '/@/plugin/api.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { isLinux, isMac, isWindows, stoppedExtensions } from '/@/util.js';
 import product from '/@product.json' with { type: 'json' };
@@ -263,9 +264,7 @@ describe('plugin system', () => {
     new Main(ELECTRON_APP_MOCK).main([]);
     whenReady.resolve();
 
-    await vi.waitFor(() =>
-      expect(PluginSystem).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Container)),
-    );
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledWith(expect.anything(), expect.any(Container)));
   });
 
   test('should bind the Electron app in the application container', async () => {
@@ -273,9 +272,20 @@ describe('plugin system', () => {
     whenReady.resolve();
     await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledOnce());
 
-    const container = vi.mocked(PluginSystem).mock.calls[0]?.[2];
+    const container = vi.mocked(PluginSystem).mock.calls[0]?.[1];
     assert(container);
     expect(container.get<ElectronApp>(ElectronAppSymbol)).toBe(ELECTRON_APP_MOCK);
+  });
+
+  test('should share the main window deferred through the application container', async () => {
+    const main = new Main(ELECTRON_APP_MOCK);
+    main.main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledOnce());
+
+    const container = vi.mocked(PluginSystem).mock.calls[0]?.[1];
+    assert(container);
+    expect(container.get(MainWindowDeferred)).toBe(main.mainWindowDeferred);
   });
 
   test('should stop the extensions before quitting', async () => {
