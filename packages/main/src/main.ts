@@ -28,7 +28,7 @@ import { DevIconBuilder } from '/@/app/dev-icon-builder.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
-import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
+import { ElectronApp as ElectronAppSymbol, StartupSymbol } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -101,15 +101,10 @@ export class Main implements IDisposable {
    */
   main(argv: string[]): void {
     const additionalData: AdditionalData = { argv };
-
-    try {
-      this.init(additionalData);
-    } catch (err: unknown) {
-      console.error(`failed to init ${product.name}`, err);
-    }
+    this.init(additionalData).catch((err: unknown) => console.error(`failed to init ${product.name}`, err));
   }
 
-  protected init(additionalData: AdditionalData): void {
+  protected async init(additionalData: AdditionalData): Promise<void> {
     this.#plugins.forEach(plugin => {
       plugin.onBeforeReady?.();
     });
@@ -161,6 +156,11 @@ export class Main implements IDisposable {
     this.app.on('before-quit', this.onBeforeQuit.bind(this));
     this.app.on('will-quit', this.onWillQuit.bind(this));
     this.app.once('before-quit', this.onBeforeQuitStopExtensions.bind(this));
+
+    /**
+     * Instantiate the startup services, after the setup that must happen before the ready event
+     */
+    await this.#container.getAllAsync(StartupSymbol);
 
     /**
      * Register {@link Main#whenReady} for ready event
