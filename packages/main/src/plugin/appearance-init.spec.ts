@@ -161,7 +161,7 @@ test('should register a configuration', async () => {
   const appearanceInit = new AppearanceInit(configurationRegistry, apiSender);
   appearanceInit.init();
 
-  expect(configurationRegistry.registerConfigurations).toBeCalled();
+  expect(configurationRegistry.registerConfigurations).toHaveBeenCalled();
   const configurationNode = vi.mocked(configurationRegistry.registerConfigurations).mock.calls[0]?.[0][0];
   expect(configurationNode?.id).toBe('preferences.appearance');
   expect(configurationNode?.title).toBe('Appearance');
