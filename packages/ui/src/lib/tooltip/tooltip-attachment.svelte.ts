@@ -20,6 +20,7 @@ import type { Placement } from '@floating-ui/dom';
 import { mount, unmount } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
+import { hasVisibleFocus } from './focus-visible';
 import { addAriaDescribedBy, getTooltipAriaTarget, removeAriaDescribedBy } from './tooltip-aria';
 import { tooltipHidden } from './tooltip-store';
 import TooltipPopup, { nextTooltipId } from './TooltipPopup.svelte';
@@ -112,13 +113,6 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
       }
     }
 
-    // Only keyboard focus keeps the tooltip open: a mouse click also focuses a button, and the
-    // tooltip must not stick to it once the pointer leaves
-    function hasVisibleFocus(): boolean {
-      const focused = document.activeElement;
-      return focused instanceof HTMLElement && el.contains(focused) && focused.matches(':focus-visible');
-    }
-
     function handleMouseEnter(): void {
       isHovered = true;
       show();
@@ -126,7 +120,9 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
 
     function handleMouseLeave(): void {
       isHovered = false;
-      if (!hasVisibleFocus()) {
+      // Only keyboard focus keeps the tooltip open: a mouse click also focuses a button, and the
+      // tooltip must not stick to it once the pointer leaves
+      if (!hasVisibleFocus(el)) {
         hide();
       }
     }

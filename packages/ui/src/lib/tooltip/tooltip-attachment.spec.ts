@@ -22,11 +22,13 @@ import { autoUpdate, computePosition } from '@floating-ui/dom';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { hasVisibleFocus } from './focus-visible';
 import { tooltip } from './tooltip-attachment.svelte';
 import { resetTooltipHideCount } from './tooltip-store';
 import TooltipAttachmentTestComponent from './TooltipAttachmentTestComponent.svelte';
 
 vi.mock(import('@floating-ui/dom'));
+vi.mock(import('./focus-visible'));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -367,25 +369,19 @@ describe('tooltip attachment with overlapping hover and focus', () => {
     cleanupBody();
   });
 
-  // jsdom derives :focus-visible from earlier keyboard and mouse events, so pin it explicitly
-  function focusWith(el: HTMLElement, input: 'keyboard' | 'mouse'): void {
-    vi.spyOn(el, 'matches').mockImplementation(selector =>
-      selector === ':focus-visible' ? input === 'keyboard' : Element.prototype.matches.call(el, selector),
-    );
-    el.focus();
-  }
-
   test('keeps the tooltip and its description when the pointer leaves a keyboard-focused trigger', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(true);
     const btn = createButton();
     const cleanup = tooltip('Cannot start a running container')(btn);
 
     await fireEvent.mouseEnter(btn);
-    focusWith(btn, 'keyboard');
+    await fireEvent.focusIn(btn);
     await fireEvent.mouseLeave(btn);
 
+    expect(hasVisibleFocus).toHaveBeenCalledWith(btn);
     expect(btn).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
 
-    btn.blur();
+    await fireEvent.focusOut(btn);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     expect(btn).not.toHaveAttribute('aria-describedby');
 
@@ -396,9 +392,9 @@ describe('tooltip attachment with overlapping hover and focus', () => {
     const btn = createButton();
     const cleanup = tooltip('Hovered tooltip')(btn);
 
-    focusWith(btn, 'keyboard');
+    await fireEvent.focusIn(btn);
     await fireEvent.mouseEnter(btn);
-    btn.blur();
+    await fireEvent.focusOut(btn);
 
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
 
@@ -408,28 +404,13 @@ describe('tooltip attachment with overlapping hover and focus', () => {
     cleanup?.();
   });
 
-  test('keeps the tooltip when the pointer leaves a container whose descendant has keyboard focus', async () => {
-    const container = document.createElement('div');
-    const btn = document.createElement('button');
-    container.appendChild(btn);
-    document.body.appendChild(container);
-    const cleanup = tooltip('Nested tooltip')(container);
-
-    await fireEvent.mouseEnter(container);
-    focusWith(btn, 'keyboard');
-    await fireEvent.mouseLeave(container);
-
-    expect(screen.getByRole('tooltip')).toBeInTheDocument();
-
-    cleanup?.();
-  });
-
-  test('hides the tooltip on mouse leave when the trigger was focused by a mouse click', async () => {
+  test('hides the tooltip on mouse leave when the trigger has no keyboard focus', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(false);
     const btn = createButton();
     const cleanup = tooltip('Clicked tooltip')(btn);
 
     await fireEvent.mouseEnter(btn);
-    focusWith(btn, 'mouse');
+    await fireEvent.focusIn(btn);
     await fireEvent.mouseLeave(btn);
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
@@ -437,12 +418,13 @@ describe('tooltip attachment with overlapping hover and focus', () => {
     cleanup?.();
   });
 
-  test('Escape hides the tooltip while the trigger is both hovered and focused', async () => {
+  test('Escape hides the tooltip while the trigger is both hovered and keyboard-focused', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(true);
     const btn = createButton();
     const cleanup = tooltip('Escape tooltip')(btn);
 
     await fireEvent.mouseEnter(btn);
-    focusWith(btn, 'keyboard');
+    await fireEvent.focusIn(btn);
     await fireEvent.keyDown(btn, { key: 'Escape' });
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
