@@ -32,6 +32,8 @@ beforeEach(() => {
   document.body.appendChild(container);
 });
 
+// jsdom derives :focus-visible from earlier keyboard and mouse events and remembers the last element
+// that had visible focus, so a second keyboard-focus test in this file would depend on test order
 async function focusWithTab(el: HTMLElement): Promise<void> {
   await fireEvent.keyDown(document.body, { key: 'Tab' });
   el.focus();
