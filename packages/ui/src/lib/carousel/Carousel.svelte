@@ -8,8 +8,11 @@ interface Props<T> {
   cards: T[];
   cardWidth?: number;
   card: Snippet<[T]>;
+  // extend the carousel past both sides of its parent by --carousel-bleed, set by an ancestor; the first and
+  // last card stay aligned with the parent's edges and scroll through the extra space
+  bleed?: boolean;
 }
-let { cards, card, cardWidth = 360 }: Props<T> = $props();
+let { cards, card, cardWidth = 360, bleed = false }: Props<T> = $props();
 
 let resizeObserver: ResizeObserver;
 let cardsContainer: HTMLElement;
@@ -113,7 +116,7 @@ $effect(() => {
 });
 </script>
 
-<div class="flex flex-row items-center relative">
+<div class="flex flex-row items-center relative {bleed ? '-mx-(--carousel-bleed)' : ''}">
   <button
     id="left"
     onclick={scrollLeft}
@@ -139,7 +142,7 @@ $effect(() => {
     id="carousel-cards-{containerId}" 
     role="carousel-cards-{containerId}"
     aria-label="Carousel container"
-    class="flex grow overflow-hidden relative cursor-grab select-none"
+    class="flex grow overflow-hidden relative cursor-grab select-none {bleed ? 'px-(--carousel-bleed)' : ''}"
     class:cursor-grabbing={isDragging}
     onmousedown={handleMouseDown}
     onwheel={handleWheel}>
