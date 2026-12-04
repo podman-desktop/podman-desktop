@@ -9,7 +9,7 @@ description: >-
 
 # Storybook HMR Patch
 
-Apply a local patch to `storybook/vite.config.js` that adds a file watcher for `packages/ui/src/lib/`. When any UI component source file changes, the watcher automatically runs `pnpm --filter @podman-desktop/ui-svelte build` to rebuild `packages/ui/dist/`, invalidates Vite's module cache, and triggers a full reload. Without this patch, editing UI component source files has no effect in Storybook because the imports resolve through the package exports map to `dist/`.
+Apply a local patch to `storybook/vite.config.ts` that adds a file watcher for `packages/ui/src/lib/`. When any UI component source file changes, the watcher automatically runs `pnpm --filter @podman-desktop/ui-svelte build` to rebuild `packages/ui/dist/`, invalidates Vite's module cache, and triggers a full reload. Without this patch, editing UI component source files has no effect in Storybook because the imports resolve through the package exports map to `dist/`.
 
 This patch is intentionally kept local and must never be committed or pushed. The upstream project has declined to merge it.
 
@@ -38,7 +38,7 @@ After applying, restart Storybook (`pnpm --filter storybook dev`).
 ## Revert the patch
 
 ```bash
-/usr/bin/git checkout -- storybook/vite.config.js
+/usr/bin/git checkout -- storybook/vite.config.ts
 ```
 
 ## Before committing
@@ -47,11 +47,11 @@ Always revert the patch before committing or creating a PR. The patch should nev
 
 ## If the patch fails to apply
 
-The upstream `storybook/vite.config.js` has changed too much. Regenerate the patch:
+The upstream `storybook/vite.config.ts` has changed too much. Regenerate the patch:
 
-1. Read the current upstream `storybook/vite.config.js`
+1. Read the current upstream `storybook/vite.config.ts`
 2. Apply the same changes manually: replace the `colorRegistryWatcher` function with a generic `createFileWatcher` factory and add the `uiPackageWatcher` call
-3. Generate a new patch: `/usr/bin/git diff --no-color -- storybook/vite.config.js > .agents/skills/storybook-hmr/patches/storybook-hmr.patch`
+3. Generate a new patch: `/usr/bin/git diff --no-color -- storybook/vite.config.ts > .agents/skills/storybook-hmr/patches/storybook-hmr.patch`
 
 The key changes the patch makes:
 

@@ -45,7 +45,7 @@ When implementing extension features, you may need to look up API details:
 | Webview types (`WebviewPanel`, `Webview`, `WebviewOptions`)                               | Search for `interface WebviewPanel` in `extension-api.d.ts`                         |
 | Container create options (`Image`, `Cmd`, `HostConfig`, `PortBindings`, `ExposedPorts`)   | Search for `interface ContainerCreateOptions` in `extension-api.d.ts`               |
 | Existing built-in extensions as examples                                                  | `extensions/` directory (e.g. `extensions/registries/`, `extensions/kube-context/`) |
-| How extensions are published to OCI registries                                            | `website/docs/extensions/publish/index.md`                                          |
+| How extensions are published to OCI registries                                            | `website/docs/extensions/publish/index.mdx`                                         |
 
 ---
 
