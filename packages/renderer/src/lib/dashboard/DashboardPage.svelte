@@ -193,7 +193,7 @@ function handleDashboardToggle(itemId: string, enabled: boolean): void {
         class="flex flex-col w-full h-full overflow-auto px-6 @container bg-(--pd-content-bg) [--carousel-bleed:calc((100cqw+3rem-min(900px,100cqw))/2)]"
         role="region"
         aria-label="content">
-        <div class="mx-auto w-full max-w-[900px] flex flex-col pb-6">
+        <div class="mx-auto w-full max-w-[900px] flex flex-col pb-10">
           <DashboardHeader title="Dashboard" actions={layoutMenu} />
           <NotificationsBox />
           <div class="flex flex-col gap-10">

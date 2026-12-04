@@ -72,7 +72,7 @@ test('setting on: renders the column, the header row and the content region', as
   expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toHaveClass('font-extralight');
   expect(screen.getByRole('region', { name: 'content' })).toHaveClass('px-6', '@container');
   expect(screen.getByRole('region', { name: 'Dashboard' })).toBeInTheDocument();
-  expect(container.querySelector(COLUMN)).toHaveClass('pb-6');
+  expect(container.querySelector(COLUMN)).toHaveClass('pb-10');
 });
 
 test('switching the setting at runtime re-renders the layout', async () => {
