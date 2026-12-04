@@ -19,7 +19,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { tablePersistence } from '@podman-desktop/ui-svelte';
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { setupDashboardPageRegistry } from '/@/stores/dashboard/dashboard-page-registry.svelte';
@@ -72,7 +72,7 @@ test('setting on: renders the column, the header row and the content region', as
   expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toHaveClass('font-extralight');
   expect(screen.getByRole('region', { name: 'content' })).toHaveClass('px-6', '@container');
   expect(screen.getByRole('region', { name: 'Dashboard' })).toBeInTheDocument();
-  expect(container.querySelector(COLUMN)).toHaveClass('pb-6');
+  expect(container.querySelector(COLUMN)).toHaveClass('pb-10');
 });
 
 test('switching the setting at runtime re-renders the layout', async () => {
@@ -118,4 +118,14 @@ test('the page waits for the setting to resolve before rendering a layout', asyn
   resolveSetting(true);
   expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toHaveClass('font-extralight');
   expect(screen.getByRole('button', { name: 'Configure Dashboard Sections' })).toBeInTheDocument();
+});
+
+test('hide via the section close button removes the section', async () => {
+  setEnhanced(true);
+  render(DashboardPage);
+
+  const close = await screen.findByRole('button', { name: 'Hide Learning Center' });
+  await fireEvent.click(close);
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Learning Center' })).not.toBeInTheDocument());
 });

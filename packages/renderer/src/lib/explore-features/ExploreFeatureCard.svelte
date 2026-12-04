@@ -8,9 +8,15 @@ import { router } from 'tinro';
 interface Props {
   feature: ExploreFeature;
   closeFeature: (featureId: string) => void;
+  enhanced?: boolean;
 }
 
-let { feature, closeFeature }: Props = $props();
+let { feature, closeFeature, enhanced = false }: Props = $props();
+const background = $derived(
+  enhanced
+    ? 'bg-(--pd-content-card-inner-bg) hover:bg-(--pd-content-card-inner-hover-bg)'
+    : 'bg-(--pd-content-card-carousel-card-bg) hover:bg-(--pd-content-card-carousel-card-hover-bg)',
+);
 
 async function openLearnMore(): Promise<void> {
   if (feature.learnMore) await window.openExternal(feature.learnMore);
@@ -37,11 +43,11 @@ async function handleAction(): Promise<void> {
 </script>
 
 <div
-  class="flex flex-col flex-1 relative bg-[var(--pd-content-card-carousel-card-bg)] rounded-lg hover:bg-[var(--pd-content-card-carousel-card-hover-bg)] w-[360px] h-[400px]">
+  class="flex flex-col flex-1 relative {background} rounded-lg w-[360px] h-[400px]">
   <CloseButton onclick={closeCard} class="absolute right-2 top-2 text-[var(--pd-badge-text)]"/>
   {#if feature.img}
     <img src={feature.img} class="w-full max-h-[40%] object-cover rounded-t-sm pointer-events-none" alt={feature.id} />
-  {/if}  
+  {/if}
   <div class="p-4 flex flex-col h-full">
     <div class="pt-4 text-nowrap text-[var(--pd-content-card-carousel-card-header-text)] font-semibold">
       {feature.title}
