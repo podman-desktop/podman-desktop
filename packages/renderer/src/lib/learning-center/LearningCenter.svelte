@@ -22,7 +22,7 @@ onMount(async () => {
 </script>
 
 {#snippet card(guide: Guide)}
-  <GuideCard guide={guide} />
+  <GuideCard guide={guide} {enhanced} />
 {/snippet}
 
 <DashboardSection title="Learning Center" {enhanced} {onHide} expandedKey="learningCenter.expanded">

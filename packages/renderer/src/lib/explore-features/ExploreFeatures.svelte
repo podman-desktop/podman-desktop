@@ -38,7 +38,7 @@ function featureClosed(featureId: string): void {
 </script>
 
 {#snippet card(feature: ExploreFeature)}
-  <ExploreFeatureCard feature={feature} closeFeature={featureClosed} />
+  <ExploreFeatureCard feature={feature} closeFeature={featureClosed} {enhanced} />
 {/snippet}
 
 {#if features.length > 0}
