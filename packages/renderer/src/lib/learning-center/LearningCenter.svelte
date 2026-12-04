@@ -26,5 +26,5 @@ onMount(async () => {
 {/snippet}
 
 <DashboardSection title="Learning Center" {enhanced} {onHide} expandedKey="learningCenter.expanded">
-  <Carousel cards={guides} {card} />
+  <Carousel cards={guides} {card} bleed={enhanced} />
 </DashboardSection>
