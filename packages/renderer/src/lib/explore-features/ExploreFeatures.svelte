@@ -43,6 +43,6 @@ function featureClosed(featureId: string): void {
 
 {#if features.length > 0}
   <DashboardSection title="Explore Features" {enhanced} {onHide} expandedKey="exploreFeatures.expanded">
-    <Carousel cards={features} {card} />
+    <Carousel cards={features} {card} bleed={enhanced} />
   </DashboardSection>
 {/if}
