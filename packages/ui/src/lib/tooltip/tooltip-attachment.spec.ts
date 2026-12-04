@@ -22,11 +22,13 @@ import { autoUpdate, computePosition } from '@floating-ui/dom';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { hasVisibleFocus } from './focus-visible';
 import { tooltip } from './tooltip-attachment.svelte';
 import { resetTooltipHideCount } from './tooltip-store';
 import TooltipAttachmentTestComponent from './TooltipAttachmentTestComponent.svelte';
 
 vi.mock(import('@floating-ui/dom'));
+vi.mock(import('./focus-visible'));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -357,6 +359,76 @@ describe('tooltip attachment', () => {
 
     await fireEvent.focusOut(container, { relatedTarget: btn });
     expect(document.querySelector('[role="tooltip"]')).toBeInTheDocument();
+
+    cleanup?.();
+  });
+});
+
+describe('tooltip attachment with overlapping hover and focus', () => {
+  beforeEach(() => {
+    cleanupBody();
+  });
+
+  test('keeps the tooltip and its description when the pointer leaves a keyboard-focused trigger', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(true);
+    const btn = createButton();
+    const cleanup = tooltip('Cannot start a running container')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await fireEvent.focusIn(btn);
+    await fireEvent.mouseLeave(btn);
+
+    expect(hasVisibleFocus).toHaveBeenCalledWith(btn);
+    expect(btn).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+
+    await fireEvent.focusOut(btn);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(btn).not.toHaveAttribute('aria-describedby');
+
+    cleanup?.();
+  });
+
+  test('keeps the tooltip when focus leaves a hovered trigger', async () => {
+    const btn = createButton();
+    const cleanup = tooltip('Hovered tooltip')(btn);
+
+    await fireEvent.focusIn(btn);
+    await fireEvent.mouseEnter(btn);
+    await fireEvent.focusOut(btn);
+
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    await fireEvent.mouseLeave(btn);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    cleanup?.();
+  });
+
+  test('hides the tooltip on mouse leave when the trigger has no keyboard focus', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(false);
+    const btn = createButton();
+    const cleanup = tooltip('Clicked tooltip')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await fireEvent.focusIn(btn);
+    await fireEvent.mouseLeave(btn);
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    cleanup?.();
+  });
+
+  test('Escape hides the tooltip while the trigger is both hovered and keyboard-focused', async () => {
+    vi.mocked(hasVisibleFocus).mockReturnValue(true);
+    const btn = createButton();
+    const cleanup = tooltip('Escape tooltip')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await fireEvent.focusIn(btn);
+    await fireEvent.keyDown(btn, { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(btn).not.toHaveAttribute('aria-describedby');
 
     cleanup?.();
   });
