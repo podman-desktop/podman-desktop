@@ -96,6 +96,26 @@ test('Carousel does not show when there are 0 features to show', async () => {
   expect(title).not.toBeInTheDocument();
 });
 
+test('enhanced dashboard: no header when there are no features to show', async () => {
+  exploreFeaturesInfo.set([{ ...exploreFeatures[0], show: false }]);
+
+  const { container } = render(ExploreFeatures, { enhanced: true, onHide: vi.fn() });
+
+  // nothing at all renders (Svelte only leaves its comment anchor): no header, no hide button, no carousel
+  expect(container.children).toHaveLength(0);
+});
+
+test('enhanced dashboard: renders the section header with a hide button', async () => {
+  const onHide = vi.fn();
+  render(ExploreFeatures, { enhanced: true, onHide });
+
+  await waitFor(() => expect(screen.getByText(exploreFeatures[0].title)).toBeVisible());
+
+  expect(screen.getByRole('button', { name: 'Explore Features' })).toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Hide Explore Features' }));
+  expect(onHide).toHaveBeenCalled();
+});
+
 test('Clicking on ExploreFeatures title hides carousel with features', async () => {
   render(ExploreFeatures);
   await tick();
