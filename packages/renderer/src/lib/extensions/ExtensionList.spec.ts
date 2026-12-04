@@ -29,6 +29,10 @@ import { extensionInfos } from '/@/stores/extensions';
 import { CatalogInstallStatusFilter } from './catalog-install-status-filter';
 import ExtensionList from './ExtensionList.svelte';
 
+function catalogLinks(): ReturnType<typeof within> {
+  return within(screen.getByRole('region', { name: 'Catalog Extensions' }));
+}
+
 vi.mock(import('./catalog-install-status-filter'), { spy: true });
 
 beforeEach(() => {
@@ -114,7 +118,7 @@ test('Expect to see extensions', async () => {
   expect(myExtension1).toBeInTheDocument();
 
   // second extension should not be there as only in catalog (not installed)
-  const extensionIdB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionIdB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionIdB).not.toBeInTheDocument();
 
   // click on the catalog
@@ -122,8 +126,7 @@ test('Expect to see extensions', async () => {
   await fireEvent.click(catalogTab);
 
   // now the catalog extension should be there
-  const extensionIdBAfterSwitch = screen.getByRole('group', { name: 'B Extension' });
-  expect(extensionIdBAfterSwitch).toBeInTheDocument();
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
 });
 
 test('Expect to see empty screen on extension page only', async () => {
@@ -198,7 +201,7 @@ test('Search extension page searches also description', async () => {
   });
 
   // second extension should not be there as only in catalog (not installed) and doesn't have "bar" in the description
-  const extensionIdB = screen.queryByRole('group', { name: 'B Extension' });
+  const extensionIdB = screen.queryByRole('link', { name: /^B Extension\b/ });
   expect(extensionIdB).not.toBeInTheDocument();
 
   cleanup();
@@ -232,12 +235,11 @@ test('Search catalog page searches also description', async () => {
   await fireEvent.click(catalogTab);
 
   // Verify that the extension containing "bar" in the description is displayed
-  const myExtension1 = screen.getByRole('group', { name: 'A Extension' });
-  expect(myExtension1).toBeInTheDocument();
+  const catalog = catalogLinks();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
 
   // Verify that the other extension that doesn't contain "bar" is not displayed
-  const extensionIdB = screen.queryByRole('group', { name: 'B Extension' });
-  expect(extensionIdB).not.toBeInTheDocument();
+  expect(catalog.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
 });
 
 test('Expect to see local extensions tab content', async () => {
@@ -282,8 +284,7 @@ test('Switching tabs keeps only terms in search term', async () => {
 
   // Verify that the extension containing "bar" in the description is displayed (which is not in bar category and is installed)
   // meaning that `category:bar not:installed` has been removed from search term
-  const myExtension1 = screen.getByRole('group', { name: 'A Extension' });
-  expect(myExtension1).toBeInTheDocument();
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
 });
 
 test.each(['installed', 'catalog'] as const)(
@@ -374,27 +375,28 @@ test('Catalog install status choices filter results through the search input', a
   const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
   const searchInput = screen.getByRole('textbox', { name: 'search extensions' });
   const searchRow = within(screen.getByRole('region', { name: 'search' }));
-  screen.getByRole('group', { name: 'A Extension' });
-  screen.getByRole('group', { name: 'B Extension' });
+  const catalog = catalogLinks();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  catalog.getByRole('link', { name: /^B Extension\b/ });
 
   await fireEvent.click(dropdown);
   await fireEvent.click(searchRow.getByRole('button', { name: 'Installed' }));
   expect(searchInput).toHaveValue('is:installed');
-  screen.getByRole('group', { name: 'A Extension' });
-  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  expect(catalog.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
   screen.getByText('Filtered out 1 items of 2');
 
   await fireEvent.click(dropdown);
   await fireEvent.click(screen.getByRole('button', { name: 'Not installed' }));
   expect(searchInput).toHaveValue('not:installed');
-  expect(screen.queryByRole('group', { name: 'A Extension' })).not.toBeInTheDocument();
-  screen.getByRole('group', { name: 'B Extension' });
+  expect(catalog.queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+  catalog.getByRole('link', { name: /^B Extension\b/ });
 
   await fireEvent.click(dropdown);
   await fireEvent.click(screen.getByRole('button', { name: 'All statuses' }));
   expect(searchInput).toHaveValue('');
-  screen.getByRole('group', { name: 'A Extension' });
-  screen.getByRole('group', { name: 'B Extension' });
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  catalog.getByRole('link', { name: /^B Extension\b/ });
   expect(screen.queryByText('Filtered out 1 items of 2')).not.toBeInTheDocument();
 });
 
@@ -470,8 +472,9 @@ test('a rejected status edit keeps the dropdown and results in sync with the sea
   expect(vi.mocked(CatalogInstallStatusFilter.prototype.withStatus)).toHaveBeenCalledWith('not-installed');
   expect(searchInput).toHaveValue(searchTerm);
   searchRow.getByRole('button', { name: 'Install status Installed' });
-  screen.getByRole('group', { name: 'A Extension' });
-  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+  const catalog = catalogLinks();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  expect(catalog.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
 });
 
 test('Installed search remains below the tabs when optional extension features are disabled', async () => {
@@ -547,8 +550,9 @@ test('Typing and clearing catalog search updates results and the filtered count'
   const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
   await fireEvent.input(searchInput, { target: { value: 'bar' } });
 
-  screen.getByRole('group', { name: 'A Extension' });
-  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+  const catalog = catalogLinks();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  expect(catalog.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
   const filteredCount = screen.getByText('Filtered out 1 items of 2');
   expect(filteredCount).toHaveAttribute('role', 'status');
   expect(screen.getByRole('region', { name: 'search' })).toContainElement(filteredCount);
@@ -558,8 +562,8 @@ test('Typing and clearing catalog search updates results and the filtered count'
   await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
 
   expect(searchInput).toHaveValue('');
-  screen.getByRole('group', { name: 'A Extension' });
-  screen.getByRole('group', { name: 'B Extension' });
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  catalog.getByRole('link', { name: /^B Extension\b/ });
   expect(screen.queryByText('Filtered out 1 items of 2')).not.toBeInTheDocument();
 });
 
@@ -594,8 +598,9 @@ test('Switching tabs preserves search text between installed, catalog and local 
   await fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
 
   expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue('bar');
-  screen.getByRole('group', { name: 'A Extension' });
-  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+  const catalog = catalogLinks();
+  catalog.getByRole('link', { name: /^A Extension\b/ });
+  expect(catalog.queryByRole('link', { name: /^B Extension\b/ })).not.toBeInTheDocument();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
 
