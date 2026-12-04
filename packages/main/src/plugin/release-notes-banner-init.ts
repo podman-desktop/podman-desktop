@@ -34,6 +34,11 @@ export class ReleaseNotesBannerInit {
           default: 'show',
           hidden: true,
         },
+        [`releaseNotesBanner.expanded`]: {
+          type: 'boolean',
+          default: true,
+          hidden: true,
+        },
       },
     };
 

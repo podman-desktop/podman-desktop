@@ -28,6 +28,11 @@ import { updateAvailable } from '/@/stores/update-store';
 
 import ReleaseNotesBox from './ReleaseNotesBox.svelte';
 
+vi.mock(import('svelte/transition'), () => ({
+  slide: (): { delay: number; duration: number } => ({ delay: 0, duration: 0 }),
+  fade: (): { delay: number; duration: number } => ({ delay: 0, duration: 0 }),
+}));
+
 const podmanDesktopUpdateAvailableMock = vi.fn();
 const getPodmanDesktopVersionMock = vi.fn();
 const openExternalMock = vi.fn();
@@ -259,4 +264,38 @@ test('enhanced layout uses rounded-lg for the unavailable notes card', async () 
   const card = message.closest('.p-5');
   expect(card).toHaveClass('rounded-lg');
   expect(card).not.toHaveClass('rounded-md');
+});
+
+test('enhanced layout shows the Release Notes section title above the card', async () => {
+  getConfigurationValueMock.mockImplementation(async (key: string) =>
+    key === 'releaseNotesBanner.expanded' ? true : 'show',
+  );
+  render(ReleaseNotesBox, { enhanced: true });
+
+  await screen.findByText(responseJSON.title);
+  expect(screen.getByRole('button', { name: 'Release Notes' })).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('region', { name: 'Release Notes' })).toHaveTextContent(responseJSON.title);
+});
+
+test('legacy layout has no section title', async () => {
+  render(ReleaseNotesBox);
+
+  await screen.findByText(responseJSON.title);
+  expect(screen.queryByRole('button', { name: 'Release Notes' })).not.toBeInTheDocument();
+});
+
+test('enhanced layout shows no section title when there are no notes', async () => {
+  podmanDesktopGetReleaseNotesMock.mockResolvedValue({ releaseNotesAvailable: false });
+  render(ReleaseNotesBox, { enhanced: true });
+
+  await waitFor(() => expect(podmanDesktopGetReleaseNotesMock).toBeCalled());
+  expect(screen.queryByRole('button', { name: 'Release Notes' })).not.toBeInTheDocument();
+});
+
+test('enhanced layout: the section hide button calls onHide', async () => {
+  const onHide = vi.fn();
+  render(ReleaseNotesBox, { enhanced: true, onHide });
+
+  await fireEvent.click(await screen.findByRole('button', { name: 'Hide Release Notes' }));
+  expect(onHide).toHaveBeenCalled();
 });
