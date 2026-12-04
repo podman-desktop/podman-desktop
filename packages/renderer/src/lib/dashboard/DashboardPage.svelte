@@ -199,7 +199,7 @@ function handleDashboardToggle(itemId: string, enabled: boolean): void {
           <div class="flex flex-col gap-10">
             {#each sortedDashboardRegistry as dashboardRegistryItem (dashboardRegistryItem.id)}
               {@const Component = dashboardRegistryItem.component}
-              <Component enhanced />
+              <Component enhanced onHide={(): void => handleDashboardToggle(dashboardRegistryItem.id, false)} />
             {/each}
           </div>
         </div>

@@ -94,7 +94,7 @@ export class DashboardPage extends BasePage {
 
     // Enhanced Dashboard - Health Monitoring
     this.systemOverviewButton = page.getByRole('button', { name: 'System Overview', exact: true });
-    this.systemOverview = this.systemOverviewButton.locator('..').getByRole('region');
+    this.systemOverview = this.systemOverviewButton.locator('../..').getByRole('region');
     this.setUpPodmanButton = this.systemOverview.getByRole('button', { name: 'Set up Podman' });
     this.errorDetailsButton = this.systemOverview.getByRole('button', { name: 'See Details in Resources' });
     this.statusButton = this.systemOverview.getByRole('button', { name: 'System Overview - Overall status' }); //'Some systems are stopped', 'All systems operational', 'Starting up...', 'Error detected'
