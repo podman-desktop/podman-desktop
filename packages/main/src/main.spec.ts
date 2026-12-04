@@ -26,7 +26,7 @@ import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
-import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
+import { ElectronApp as ElectronAppSymbol, StartupSymbol } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -124,6 +124,27 @@ test('security restriction should be initialized', async () => {
   code.main([]);
 
   expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce();
+});
+
+test('startup services should be instantiated', async () => {
+  const getAllAsync = vi.spyOn(Container.prototype, 'getAllAsync');
+
+  const code = new Main(ELECTRON_APP_MOCK);
+  code.main([]);
+
+  expect(getAllAsync).toHaveBeenCalledWith(StartupSymbol);
+});
+
+test('startup services failure should be logged', async () => {
+  const error = new Error('startup failure');
+  vi.spyOn(Container.prototype, 'getAllAsync').mockRejectedValue(error);
+  console.error = vi.fn();
+
+  const code = new Main(ELECTRON_APP_MOCK);
+  code.main([]);
+
+  await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(`failed to init ${product.name}`, error));
+  expect(ELECTRON_APP_MOCK.whenReady).not.toHaveBeenCalled();
 });
 
 test('on windows setAppUserModelId should be called', async () => {
