@@ -22,8 +22,11 @@ import type { ProviderConnectionStatus } from '@podman-desktop/api';
 import type { ConnectConfig } from 'ssh2';
 import { Client } from 'ssh2';
 
+import { SshHostKeyVerifier } from './ssh-known-hosts';
+
 export class PodmanRemoteSshTunnel {
   #sshConfig: ConnectConfig;
+  #hostKeyVerifier = new SshHostKeyVerifier();
 
   #client: Client | undefined;
 
@@ -55,6 +58,7 @@ export class PodmanRemoteSshTunnel {
       username: this.username,
       // Allow extensions like direct-streamlocal@openssh.com to be attempted on non-OpenSSH-identifying servers
       strictVendor: false,
+      hostVerifier: (key: Buffer, verify: (valid: boolean) => void): void => this.verifyHostKey(key, verify),
     };
     if (this.privateKey) {
       this.#sshConfig.privateKey = this.privateKey;
@@ -71,6 +75,17 @@ export class PodmanRemoteSshTunnel {
     this.#connected = new Promise<boolean>((resolve, _reject) => {
       this.#resolveConnected = resolve;
     });
+  }
+
+  protected verifyHostKey(key: Buffer, verify: (valid: boolean) => void): void {
+    this.#hostKeyVerifier.verify(this.host, this.port, key).then(
+      () => verify(true),
+      (error: unknown) => {
+        console.error('SSH host key verification failed:', error);
+        this.#resolveConnected(false);
+        verify(false);
+      },
+    );
   }
 
   protected getSshConfig(): ConnectConfig {
