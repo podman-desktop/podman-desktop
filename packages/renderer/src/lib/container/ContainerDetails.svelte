@@ -1,7 +1,7 @@
 <script lang="ts">
 import '@xterm/xterm/css/xterm.css';
 
-import { ErrorMessage, Link, StatusIcon, Tab } from '@podman-desktop/ui-svelte';
+import { ErrorMessage, Link, Spinner, StatusIcon, Tab } from '@podman-desktop/ui-svelte';
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
 import { router } from 'tinro';
 
@@ -129,4 +129,8 @@ $effect(() => {
       {/if}
     {/snippet}
   </DetailsPage>
+{:else}
+  <div class="flex h-full w-full justify-center items-center text-[var(--pd-content-text)]">
+    <Spinner label="Loading container" />
+  </div>
 {/if}
