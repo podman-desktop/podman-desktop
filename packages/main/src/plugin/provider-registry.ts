@@ -745,6 +745,7 @@ export class ProviderRegistry {
         },
         canStart: false,
         canStop: false,
+        canRestart: false,
         canEdit: false,
         canDelete: false,
         shellAccess: !!connection.shellAccess,
@@ -766,6 +767,7 @@ export class ProviderRegistry {
         },
         canStart: false,
         canStop: false,
+        canRestart: false,
         canEdit: false,
         canDelete: false,
       };
@@ -777,6 +779,7 @@ export class ProviderRegistry {
         error,
         canStart: false,
         canStop: false,
+        canRestart: false,
         canEdit: false,
         canDelete: false,
       };
@@ -801,6 +804,7 @@ export class ProviderRegistry {
       providerConnection.lifecycleMethods = lifecycleMethods;
       providerConnection.canStart = !!connection.lifecycle.start;
       providerConnection.canStop = !!connection.lifecycle.stop;
+      providerConnection.canRestart = !!connection.lifecycle.restart;
       providerConnection.canEdit = !!connection.lifecycle.edit;
       providerConnection.canDelete = !!connection.lifecycle.delete;
     }

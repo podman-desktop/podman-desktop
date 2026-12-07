@@ -467,6 +467,7 @@ test('expect isProviderContainerConnection returns true with a ProviderContainer
     lifecycleMethods: undefined,
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -485,6 +486,7 @@ test('expect isProviderContainerConnection returns false with a ProviderKubernet
     lifecycleMethods: undefined,
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1043,6 +1045,7 @@ describe('should send events when starting a container connection', async () => 
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -1166,6 +1169,7 @@ test('should send events when starting a Kubernetes connection', async () => {
     endpoint: { apiURL: 'endpoint' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1220,6 +1224,7 @@ test('should send events when starting a VM connection', async () => {
     name: 'connection',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1273,6 +1278,7 @@ test('should persist error in connectionErrors map when start fails', async () =
     endpoint: { socketPath: '/endpoint1.sock' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1337,6 +1343,7 @@ test('should clear error from connectionErrors map when start succeeds', async (
     endpoint: { apiURL: 'endpoint' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1395,6 +1402,7 @@ describe('when auto-starting a container connection', async () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -1577,6 +1585,7 @@ test('should send events when stopping a container connection', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1652,6 +1661,7 @@ test('should send events when container connection status change', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1735,6 +1745,7 @@ test('should send events when stopping a Kubernetes connection', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1789,6 +1800,7 @@ test('should send events when stopping a VM connection', async () => {
     name: 'connection',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1892,6 +1904,7 @@ test('should retrieve context of container provider', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1951,6 +1964,7 @@ test('should retrieve context of kubernetes provider', async () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'stopped',
@@ -2011,6 +2025,7 @@ test('should retrieve context of VM provider', async () => {
       name: 'connection',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'stopped',
@@ -2883,6 +2898,7 @@ describe('shellInProviderConnection', () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -2980,6 +2996,7 @@ describe('shellInProviderConnection', () => {
       name: 'connection',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -3190,6 +3207,32 @@ test('getConnectionFactories should return the connection factories', async () =
   });
 });
 
+test('should not set canRestart when the connection does not implement restart', () => {
+  const provider = providerRegistry.createProvider('id', 'name', {
+    id: 'internal',
+    name: 'internal',
+    status: 'installed',
+  });
+  provider.registerContainerProviderConnection({
+    name: 'connection',
+    displayName: 'connection',
+    type: 'podman',
+    lifecycle: {
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
+    endpoint: {
+      socketPath: '/endpoint1.sock',
+    },
+    status: () => 'started',
+  });
+
+  const [providerInfo] = providerRegistry.getProviderInfos();
+
+  expect(providerInfo?.containerConnections[0]?.canStart).toBe(true);
+  expect(providerInfo?.containerConnections[0]?.canRestart).toBe(false);
+});
+
 describe('restartProviderConnection', () => {
   const restartMock = vi.fn();
   const startMock = vi.fn();
@@ -3212,6 +3255,7 @@ describe('restartProviderConnection', () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -3239,6 +3283,12 @@ describe('restartProviderConnection', () => {
     const [providerInfo] = providerRegistry.getProviderInfos();
 
     expect(providerInfo?.containerConnections[0]?.lifecycleMethods).toEqual(['start', 'stop', 'restart']);
+  });
+
+  test('should set canRestart when the connection implements restart', () => {
+    const [providerInfo] = providerRegistry.getProviderInfos();
+
+    expect(providerInfo?.containerConnections[0]?.canRestart).toBe(true);
   });
 
   test('should call restart and send stopped, starting then started events for a container connection', async () => {
@@ -3325,6 +3375,7 @@ describe('restartProviderConnection', () => {
       endpoint: { apiURL: 'endpoint' },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',

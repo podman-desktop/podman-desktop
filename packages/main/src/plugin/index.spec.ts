@@ -1625,6 +1625,7 @@ describe('container-provider-registry:playKube', () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
   };

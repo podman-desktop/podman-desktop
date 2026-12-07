@@ -76,6 +76,7 @@ function setup(): void {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     type: 'podman',

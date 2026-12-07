@@ -1449,6 +1449,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1537,6 +1538,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1627,6 +1629,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1734,6 +1737,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1842,6 +1846,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1926,6 +1931,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -5238,6 +5244,7 @@ test('check createPod uses running podman connection if ProviderContainerConnect
     type: 'podman',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
   };
