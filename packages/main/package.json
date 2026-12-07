@@ -50,7 +50,7 @@
     "electron-util": "^1.0.0",
     "express": "^5.3.0",
     "fzstd": "^0.1.1",
-    "get-tsconfig": "^4.14.3",
+    "get-tsconfig": "^4.14.4",
     "getos": "^3.2.1",
     "hpagent": "^1.2.0",
     "inversify": "^8.3.0",
