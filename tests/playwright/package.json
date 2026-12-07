@@ -25,7 +25,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "^24",
-    "electron": "45.5.0",
+    "electron": "45.6.1",
     "typescript": "^6.0.3",
     "unplugin-dts": "1.1.2",
     "vite": "^8.4.0",
