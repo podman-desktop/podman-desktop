@@ -292,8 +292,8 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
       '@podman-desktop/eslint-config':
-        specifier: ^0.1.1
-        version: 0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))
+        specifier: ^0.1.2
+        version: 0.1.2(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))
       '@tailwindcss/typography':
         specifier: ^0.5.20
         version: 0.5.20(tailwindcss@4.3.5)
@@ -4246,8 +4246,8 @@ packages:
     resolution: {integrity: sha512-//0sR/cow/s4ICQaYoAobOl4aU8cjU6x/V24V7XkKotb9+O+3zySIYp146vpaobYHnxa4pZX8NkV54Z5AwbDKA==}
     engines: {node: '>=12'}
 
-  '@podman-desktop/eslint-config@0.1.1':
-    resolution: {integrity: sha512-GsrO9zfd1eb98QKnFsAevA5LK0Tp7uVqt4WJMSn1h39cFZOehsFayH6jkkA1eve6bfL76q9fTo0nO5u4S5q9NA==}
+  '@podman-desktop/eslint-config@0.1.2':
+    resolution: {integrity: sha512-Vxw1Ag4ddRL8BGeoC/WlBwnTCNeAdZZrMlfo0Fdpl/qTe28ApvtPxiUlygoMuVZ49mfttVZR/+hJWadMJ4dLAA==}
     peerDependencies:
       eslint: '>=10'
       svelte: ^5.59.1
@@ -16721,7 +16721,7 @@ snapshots:
       '@pnpm/network.ca-file': 1.0.2
       config-chain: 1.1.13
 
-  '@podman-desktop/eslint-config@0.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))':
+  '@podman-desktop/eslint-config@0.1.2(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(svelte-eslint-parser@1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))':
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)
       svelte: 5.60.2(@typescript-eslint/types@8.74.0)
