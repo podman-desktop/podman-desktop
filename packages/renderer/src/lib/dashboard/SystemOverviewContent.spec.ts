@@ -70,6 +70,7 @@ const containerConnection: ProviderContainerConnectionInfo = {
   type: 'podman',
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
 };
@@ -81,6 +82,7 @@ const kubernetesConnection: ProviderKubernetesConnectionInfo = {
   endpoint: { apiURL: 'https://127.0.0.1:8443' },
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
 };

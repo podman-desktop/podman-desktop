@@ -50,6 +50,7 @@ const kubernetesConnection: ProviderKubernetesConnectionInfo = {
   status: 'started',
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
 };

@@ -34,6 +34,7 @@ const MULTI_CONNECTIONS: ProviderContainerConnectionInfo[] = Array.from({ length
   status: 'started',
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
   type: 'podman',

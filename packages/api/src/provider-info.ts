@@ -43,6 +43,8 @@ export interface ProviderContainerConnectionInfo {
   canStart: boolean;
   // can stop the connection
   canStop: boolean;
+  // can restart the connection in a single operation
+  canRestart: boolean;
   // can edit the connection
   canEdit: boolean;
   // can delete the connection
@@ -69,6 +71,8 @@ export interface ProviderKubernetesConnectionInfo {
   canStart: boolean;
   // can stop the connection
   canStop: boolean;
+  // can restart the connection in a single operation
+  canRestart: boolean;
   // can edit the connection
   canEdit: boolean;
   // can delete the connection
@@ -85,6 +89,8 @@ export interface ProviderVmConnectionInfo {
   canStart: boolean;
   // can stop the connection
   canStop: boolean;
+  // can restart the connection in a single operation
+  canRestart: boolean;
   // can edit the connection
   canEdit: boolean;
   // can delete the connection

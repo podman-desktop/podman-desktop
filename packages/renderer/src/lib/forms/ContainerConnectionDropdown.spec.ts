@@ -38,6 +38,7 @@ const CONTAINER_CONNECTION_INFO: ProviderContainerConnectionInfo = {
   status: 'started',
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
   type: 'podman',

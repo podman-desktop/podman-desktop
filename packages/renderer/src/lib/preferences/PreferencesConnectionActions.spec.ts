@@ -67,6 +67,7 @@ const containerConnection: ProviderContainerConnectionInfo = {
   lifecycleMethods: ['start', 'stop', 'delete'],
   canStart: true,
   canStop: true,
+  canRestart: false,
   canEdit: false,
   canDelete: true,
   type: 'podman',
@@ -82,6 +83,7 @@ const kubernetesConnection: ProviderKubernetesConnectionInfo = {
   lifecycleMethods: ['start', 'stop', 'delete'],
   canStart: true,
   canStop: true,
+  canRestart: false,
   canEdit: false,
   canDelete: true,
 };

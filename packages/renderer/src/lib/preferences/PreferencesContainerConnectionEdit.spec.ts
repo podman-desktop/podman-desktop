@@ -78,6 +78,7 @@ function createProvider(connectionStatus: 'started' | 'stopped', connectionName 
         type: 'podman',
         canStart: false,
         canStop: false,
+        canRestart: false,
         canEdit: true,
         canDelete: false,
       },

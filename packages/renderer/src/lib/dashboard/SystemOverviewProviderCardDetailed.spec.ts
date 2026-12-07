@@ -68,6 +68,7 @@ const containerConnection: ProviderContainerConnectionInfo = {
   type: 'podman',
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
 };
