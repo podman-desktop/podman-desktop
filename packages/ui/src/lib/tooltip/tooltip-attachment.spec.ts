@@ -57,6 +57,19 @@ function cleanupBody(): void {
   document.body.innerHTML = '';
 }
 
+// jsdom derives :focus-visible from the events preceding focus(): a key press makes it match, a mouse press does not
+async function focusWithKeyboard(el: HTMLElement): Promise<void> {
+  await fireEvent.keyDown(document.body, { key: 'Tab' });
+  el.focus();
+  await fireEvent.keyUp(el, { key: 'Tab' });
+}
+
+async function focusWithMouse(el: HTMLElement): Promise<void> {
+  await fireEvent.mouseDown(el);
+  el.focus();
+  await fireEvent.mouseUp(el);
+}
+
 describe('tooltip attachment', () => {
   beforeEach(() => {
     cleanupBody();
@@ -357,6 +370,73 @@ describe('tooltip attachment', () => {
 
     await fireEvent.focusOut(container, { relatedTarget: btn });
     expect(document.querySelector('[role="tooltip"]')).toBeInTheDocument();
+
+    cleanup?.();
+  });
+});
+
+describe('tooltip attachment with overlapping hover and focus', () => {
+  beforeEach(() => {
+    cleanupBody();
+  });
+
+  test('keeps the tooltip and its description when the pointer leaves a keyboard-focused trigger', async () => {
+    const btn = createButton();
+    const cleanup = tooltip('Cannot start a running container')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await focusWithKeyboard(btn);
+    await fireEvent.mouseLeave(btn);
+
+    expect(btn).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+
+    btn.blur();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(btn).not.toHaveAttribute('aria-describedby');
+
+    cleanup?.();
+  });
+
+  test('keeps the tooltip when focus leaves a hovered trigger', async () => {
+    const btn = createButton();
+    const cleanup = tooltip('Hovered tooltip')(btn);
+
+    await fireEvent.focusIn(btn);
+    await fireEvent.mouseEnter(btn);
+    await fireEvent.focusOut(btn);
+
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    await fireEvent.mouseLeave(btn);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    cleanup?.();
+  });
+
+  test('hides the tooltip on mouse leave when the trigger has no keyboard focus', async () => {
+    const btn = createButton();
+    const cleanup = tooltip('Clicked tooltip')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await focusWithMouse(btn);
+    await fireEvent.mouseLeave(btn);
+
+    expect(document.activeElement).toBe(btn);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    cleanup?.();
+  });
+
+  test('Escape hides the tooltip while the trigger is both hovered and keyboard-focused', async () => {
+    const btn = createButton();
+    const cleanup = tooltip('Escape tooltip')(btn);
+
+    await fireEvent.mouseEnter(btn);
+    await focusWithKeyboard(btn);
+    await fireEvent.keyDown(btn, { key: 'Escape' });
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(btn).not.toHaveAttribute('aria-describedby');
 
     cleanup?.();
   });
