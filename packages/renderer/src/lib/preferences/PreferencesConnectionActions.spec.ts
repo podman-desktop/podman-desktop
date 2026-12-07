@@ -105,6 +105,8 @@ beforeEach(() => {
   vi.resetAllMocks();
 
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: undefined });
+  vi.mocked(window.restartProviderConnectionLifecycle).mockResolvedValue(undefined);
+  vi.mocked(window.stopProviderConnectionLifecycle).mockResolvedValue(undefined);
 });
 
 test('if container connection has start lifecycle method, start button has to be visible', () => {
@@ -257,4 +259,84 @@ test('if kubernetes connection has start and stop lifecycle methods, restart but
   expect(stopButton).toBeInTheDocument();
   const restartButton = screen.getByRole('button', { name: 'Restart' });
   expect(restartButton).toBeInTheDocument();
+});
+
+describe('restart', () => {
+  test('restart button should call window.restartProviderConnectionLifecycle when the connection exposes restart', async () => {
+    const restartableConnection: ProviderContainerConnectionInfo = {
+      ...containerConnection,
+      lifecycleMethods: ['start', 'stop', 'restart', 'delete'],
+    };
+    const addToQueue = vi.fn();
+
+    const { getByRole } = render(PreferencesConnectionActions, {
+      connectionStatus,
+      provider: containerProviderInfo,
+      connection: restartableConnection,
+      updateConnectionStatus,
+      addConnectionToRestartingQueue: addToQueue,
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Restart' }));
+
+    await vi.waitFor(() => {
+      expect(window.restartProviderConnectionLifecycle).toHaveBeenCalledExactlyOnceWith(
+        containerProviderInfo.internalId,
+        restartableConnection,
+        expect.any(Symbol),
+        expect.any(Function),
+      );
+    });
+    expect(window.stopProviderConnectionLifecycle).not.toHaveBeenCalled();
+    expect(addToQueue).not.toHaveBeenCalled();
+  });
+
+  test('restart button should stop the connection and queue its start when the connection does not expose restart', async () => {
+    const addToQueue = vi.fn();
+
+    const { getByRole } = render(PreferencesConnectionActions, {
+      connectionStatus,
+      provider: containerProviderInfo,
+      connection: containerConnection,
+      updateConnectionStatus,
+      addConnectionToRestartingQueue: addToQueue,
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Restart' }));
+
+    await vi.waitFor(() => {
+      expect(addToQueue).toHaveBeenCalledExactlyOnceWith({
+        container: containerConnection.name,
+        provider: containerProviderInfo.internalId,
+        loggerHandlerKey: expect.any(Symbol),
+      });
+    });
+    expect(window.stopProviderConnectionLifecycle).toHaveBeenCalledExactlyOnceWith(
+      containerProviderInfo.internalId,
+      containerConnection,
+      expect.any(Symbol),
+      expect.any(Function),
+    );
+    expect(window.restartProviderConnectionLifecycle).not.toHaveBeenCalled();
+  });
+
+  test('restart button should be visible when the connection exposes restart without start and stop', () => {
+    const restartOnlyConnection: ProviderContainerConnectionInfo = {
+      ...containerConnection,
+      lifecycleMethods: ['restart'],
+      canStart: false,
+      canStop: false,
+    };
+
+    render(PreferencesConnectionActions, {
+      connectionStatus,
+      provider: containerProviderInfo,
+      connection: restartOnlyConnection,
+      updateConnectionStatus,
+      addConnectionToRestartingQueue,
+    });
+
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+  });
 });

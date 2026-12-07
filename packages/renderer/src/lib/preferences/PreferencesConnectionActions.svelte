@@ -69,6 +69,21 @@ async function restartConnectionProvider(
   if (providerConnectionInfo.status === 'started') {
     updateConnectionStatus(provider, providerConnectionInfo, 'restart');
     const loggerHandlerKey = registerConnectionCallback(getLoggerHandler(provider, providerConnectionInfo));
+    if (providerConnectionInfo.lifecycleMethods?.includes('restart')) {
+      // the provider restarts the connection in a single operation
+      try {
+        await window.restartProviderConnectionLifecycle(
+          provider.internalId,
+          $state.snapshot(providerConnectionInfo),
+          loggerHandlerKey,
+          eventCollect,
+        );
+      } catch (e) {
+        // the error is already reported through the logger handler
+        console.error(`Error restarting connection ${providerConnectionInfo.name}`, e);
+      }
+      return;
+    }
     await window.stopProviderConnectionLifecycle(
       provider.internalId,
       $state.snapshot(providerConnectionInfo),
@@ -165,7 +180,7 @@ function getLoggerHandler(provider: ProviderInfo, containerConnectionInfo: Provi
               state={connectionStatus} />
           </div>
         {/if}
-        {#if connection.canStart && connection.canStop}
+        {#if (connection.canStart && connection.canStop) || connection.lifecycleMethods?.includes('restart')}
           <LoadingIconButton
             clickAction={(): Promise<void> => restartConnectionProvider(provider, connection)}
             action="restart"
