@@ -299,3 +299,35 @@ test('Expect a failed action to write through to the store element', async () =>
   expect(inStore.actionError).toBe('cannot bind port');
   expect(inStore.state).toBe('ERROR');
 });
+
+test('Expect loading spinner while the container is not yet in the store', async () => {
+  router.goto('/');
+  containersInfos.set([]);
+
+  render(ContainerDetails, { containerID: 'myContainer' });
+
+  expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+  expect(screen.queryByText('Summary')).not.toBeInTheDocument();
+});
+
+test('Expect details page to replace loading spinner once the container is in the store', async () => {
+  router.goto('/');
+  containersInfos.set([]);
+
+  vi.mocked(window.getContainerInspect).mockResolvedValue({
+    Config: {
+      Tty: false,
+    },
+  } as unknown as ContainerInspectInfo);
+
+  render(ContainerDetails, { containerID: 'myContainer' });
+
+  expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+
+  containersInfos.set([myContainerUI]);
+
+  await vi.waitFor(() => {
+    expect(screen.getByText('Summary')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading container' })).not.toBeInTheDocument();
+  });
+});
