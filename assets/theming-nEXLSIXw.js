@@ -1,0 +1,1 @@
+import"./iframe-DTXTjaVw.js";import{Dt as e,Ut as t}from"./DocsRenderer-JROSPFPF-koE1tXlE.js";e();export{t as color};
