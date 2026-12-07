@@ -180,7 +180,7 @@
     "lint-staged": "^17.6.3",
     "minimist": "^1.2.8",
     "msw": "^3.0.8",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.0",
