@@ -319,8 +319,8 @@ importers:
         specifier: 0.7.1
         version: 0.7.1
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
       electron-builder:
         specifier: ^26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@8.1.1)
@@ -759,8 +759,8 @@ importers:
         specifier: ^5.0.1
         version: 5.0.1(supports-color@8.1.1)
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
       electron-context-menu:
         specifier: 5.1.0
         version: 5.1.0
@@ -886,8 +886,8 @@ importers:
         specifier: workspace:*
         version: link:../api
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
     devDependencies:
       '@podman-desktop/api':
         specifier: workspace:*
@@ -902,8 +902,8 @@ importers:
         specifier: workspace:*
         version: link:../api
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
     devDependencies:
       '@docker/extension-api-client-types':
         specifier: 0.4.2
@@ -921,8 +921,8 @@ importers:
         specifier: workspace:*
         version: link:../webview-api
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0)
@@ -1281,8 +1281,8 @@ importers:
         specifier: ^24
         version: 24.19.4
       electron:
-        specifier: 45.5.0
-        version: 45.5.0(supports-color@8.1.1)
+        specifier: 45.6.1
+        version: 45.6.1(supports-color@8.1.1)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -7629,8 +7629,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@45.5.0:
-    resolution: {integrity: sha512-rBQ0Czu1Qrtrs6Fygq7Qtfcgkhpt79SylMkaFb1AhtXItdxh0Wq3ERQoPfBYECYf+FxptAiXKCZ7p+H/39CWIA==}
+  electron@45.6.1:
+    resolution: {integrity: sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -20203,7 +20203,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.5.0(supports-color@8.1.1):
+  electron@45.6.1(supports-color@8.1.1):
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0(supports-color@8.1.1)

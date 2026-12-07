@@ -7,7 +7,7 @@
   "devDependencies": {
     "@desktop-framework/api": "workspace:*",
     "@podman-desktop/webview-api": "workspace:*",
-    "electron": "45.5.0",
+    "electron": "45.6.1",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   }
