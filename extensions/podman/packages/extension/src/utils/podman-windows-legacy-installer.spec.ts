@@ -19,7 +19,7 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
 import * as extensionApi from '@podman-desktop/api';
@@ -408,7 +408,7 @@ describe('uninstall', () => {
   });
 
   test.skipIf(process.platform !== 'win32')('preserves argument values through a Windows batch file', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'podman-uninstall-argv-'));
+    const directory = await mkdtemp(join(tmpdir(), 'podman uninstall argv-'));
     try {
       const script = join(directory, 'record.cjs');
       const batch = join(directory, 'command.bat');
@@ -425,8 +425,8 @@ describe('uninstall', () => {
       await writeFile(batch, `@echo off\r\n${[command, ...(args ?? [])].join(' ')}\r\n`);
       const { stdout } = await promisify(execFile)(
         join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe'),
-        ['/d', '/v:off', '/s', '/c', `"${batch}"`],
-        { encoding: 'utf8', windowsHide: true },
+        ['/d', '/v:off', '/s', '/c', basename(batch)],
+        { cwd: directory, encoding: 'utf8', windowsHide: true },
       );
       expect(JSON.parse(stdout)).toEqual([
         'say "hello world" & echo unexpected',
