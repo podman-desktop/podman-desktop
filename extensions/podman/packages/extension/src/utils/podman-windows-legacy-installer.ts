@@ -101,7 +101,7 @@ export class PodmanWindowsLegacyInstaller implements Disposable {
           const [executable, args] = this.parseUninstallCommand(uninstallString);
           await processAPI.exec(
             `"${executable}"`,
-            args.map(arg => `"${arg.replace(/(\\*)"/g, '$1$1""').replace(/\\+$/, match => match + match)}"`),
+            args.map(arg => this.quoteArgument(arg)),
             {
               logger: {
                 error: console.error,
@@ -124,7 +124,8 @@ export class PodmanWindowsLegacyInstaller implements Disposable {
   }
 
   /**
-   * Parse Windows quotes and backslashes before splitting on unquoted spaces or tabs.
+   * Preserve quoted option values, e.g. /log "C:\log files\u.log", and escaped quotes.
+   * string-argv alone does not handle Windows backslashes before quotes.
    * Reject incomplete quoting, line breaks, and invalid executable names.
    */
   protected parseUninstallCommand(uninstallString: string): [executable: string, args: string[]] {
@@ -164,6 +165,10 @@ export class PodmanWindowsLegacyInstaller implements Disposable {
       throw new Error('malformed uninstall command: embedded quotes in executable');
     }
     return [executable, args];
+  }
+
+  protected quoteArgument(arg: string): string {
+    return `"${arg.replace(/(\\*)"/g, '$1$1""').replace(/\\+$/, match => match + match)}"`;
   }
 
   /**

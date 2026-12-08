@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import * as extensionApi from '@podman-desktop/api';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Registry, RegistryItem } from 'winreg';
 import WinReg from 'winreg';
 
@@ -42,6 +42,10 @@ vi.mock(import('winreg'));
 class TestPodmanWindowsLegacyInstaller extends PodmanWindowsLegacyInstaller {
   public override parseUninstallCommand(uninstallString: string): [executable: string, args: string[]] {
     return super.parseUninstallCommand(uninstallString);
+  }
+
+  public override quoteArgument(arg: string): string {
+    return super.quoteArgument(arg);
   }
 }
 
@@ -273,6 +277,27 @@ describe('parseUninstallCommand', () => {
   });
 });
 
+describe('quoteArgument', () => {
+  let installer: TestPodmanWindowsLegacyInstaller;
+
+  beforeEach(() => {
+    installer = new TestPodmanWindowsLegacyInstaller(TELEMETRY_LOGGER_MOCK);
+  });
+
+  test.each([
+    { name: 'an empty argument', input: '', expected: '""' },
+    { name: 'a flag', input: '/quiet', expected: '"/quiet"' },
+    { name: 'a path containing spaces', input: 'C:\\log files\\u.log', expected: '"C:\\log files\\u.log"' },
+    { name: 'a command separator', input: 'a & b', expected: '"a & b"' },
+    { name: 'literal quotes', input: 'say "hello"', expected: '"say ""hello"""' },
+    { name: 'a backslash before a quote', input: String.raw`a\"b`, expected: String.raw`"a\\""b"` },
+    { name: 'a trailing backslash', input: 'C:\\log files\\', expected: '"C:\\log files\\\\"' },
+    { name: 'two trailing backslashes', input: 'C:\\log files\\\\', expected: '"C:\\log files\\\\\\\\"' },
+  ])('quotes $name', ({ input, expected }) => {
+    expect(installer.quoteArgument(input)).toBe(expected);
+  });
+});
+
 describe('uninstall', () => {
   // A WiX Burn bundle writes QuietUninstallString as a quoted exe path followed by flags.
   const UNINSTALL_EXE_MOCK = 'C:\\ProgramData\\Package Cache\\{a1b2c3d4}\\podman-5.0.0-setup.exe';
@@ -394,7 +419,9 @@ describe('uninstall', () => {
 
       await podmanWindowsLegacyInstaller.uninstall();
 
-      const [command, args] = vi.mocked(extensionApi.process.exec).mock.calls[0]!;
+      const call = vi.mocked(extensionApi.process.exec).mock.calls[0];
+      assert(call);
+      const [command, args] = call;
       await writeFile(batch, `@echo off\r\n${[command, ...(args ?? [])].join(' ')}\r\n`);
       const { stdout } = await promisify(execFile)(
         join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe'),
