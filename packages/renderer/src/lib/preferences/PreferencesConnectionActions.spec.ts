@@ -266,6 +266,7 @@ describe('restart', () => {
     const restartableConnection: ProviderContainerConnectionInfo = {
       ...containerConnection,
       lifecycleMethods: ['start', 'stop', 'restart', 'delete'],
+      canRestart: true,
     };
     const addToQueue = vi.fn();
 
@@ -324,6 +325,7 @@ describe('restart', () => {
     const restartOnlyConnection: ProviderContainerConnectionInfo = {
       ...containerConnection,
       lifecycleMethods: ['restart'],
+      canRestart: true,
       canStart: false,
       canStop: false,
     };
