@@ -30,7 +30,7 @@
     "@types/tar-fs": "^2.0.4",
     "@types/validator": "^13.15.11",
     "@types/winreg": "^1.2.36",
-    "msw": "^3.0.8",
+    "msw": "^3.0.9",
     "vitest": "^5.1.2"
   },
   "dependencies": {
