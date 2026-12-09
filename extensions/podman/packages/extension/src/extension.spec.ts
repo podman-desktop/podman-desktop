@@ -23,7 +23,7 @@ import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import * as http from 'node:http';
-import { arch } from 'node:os';
+import { arch, userInfo } from 'node:os';
 import path from 'node:path';
 
 import type { Configuration, ContainerEngineInfo, ContainerProviderConnection } from '@podman-desktop/api';
@@ -50,6 +50,7 @@ import {
   WSL_HYPERV_ENABLED_KEY,
 } from '/@/constants';
 import { KrunkitHelper } from '/@/helpers/krunkit-helper';
+import { LinuxSocketWaiter } from '/@/helpers/linux-socket-waiter';
 import { PodmanBinaryLocationHelper } from '/@/helpers/podman-binary-location-helper';
 import { PodmanInfoHelper } from '/@/helpers/podman-info-helper';
 import { QemuHelper } from '/@/helpers/qemu-helper';
@@ -215,6 +216,9 @@ const ROSETTA_PROVISIONER_MOCK: RosettaProvisioner = {
   enableRosettaInMachine: vi.fn(),
   provisionAndRestartForRosetta: vi.fn(),
 } as unknown as RosettaProvisioner;
+const LINUX_SOCKET_WAITER_MOCK: LinuxSocketWaiter = {
+  waitForSocket: vi.fn(),
+} as unknown as LinuxSocketWaiter;
 const SOCKET_COMPATIBILITY_MOCK: SocketCompatibility = {
   isEnabled: vi.fn(),
   enable: vi.fn(),
@@ -286,6 +290,7 @@ beforeEach(async () => {
   });
 
   vi.mocked(PODMAN_BINARY_MOCK.getBinaryInfo).mockResolvedValue(undefined);
+  vi.mocked(LINUX_SOCKET_WAITER_MOCK.waitForSocket).mockResolvedValue(true);
 
   // each init() returns a new container, with its own ExtensionNotifications singleton
   function createContainer(): InversifyContainer {
@@ -303,6 +308,8 @@ beforeEach(async () => {
           return PODMAN_PROVIDER_MOCK;
         case RosettaProvisioner:
           return ROSETTA_PROVISIONER_MOCK;
+        case LinuxSocketWaiter:
+          return LINUX_SOCKET_WAITER_MOCK;
         case PodmanMachineLifecycle:
           return new PodmanMachineLifecycle();
         case SocketCompatibility:
@@ -369,6 +376,7 @@ vi.mock(import('node:os'), async () => {
     release: vi.fn(),
     platform: vi.fn(),
     arch: vi.fn(),
+    userInfo: vi.fn(),
   };
 });
 
@@ -395,6 +403,14 @@ beforeEach(() => {
   console.warn = consoleWarnMock;
   console.trace = consoleTraceMock;
   vi.mocked(extensionApi.configuration.getConfiguration).mockReturnValue(config);
+  // fixed Linux user, the real uid is -1 on Windows
+  vi.mocked(userInfo).mockReturnValue({
+    username: 'user',
+    uid: 1000,
+    gid: 1000,
+    shell: '/bin/bash',
+    homedir: '/home/user',
+  });
   vi.mocked(extensionApi.env).isMac = false;
   vi.mocked(extensionApi.env).isLinux = false;
   vi.mocked(extensionApi.env).isWindows = false;
@@ -2982,6 +2998,27 @@ describe('registerOnboardingMachineExistsCommand', () => {
 
     // check called with podman machine exists being false as there is no machine
     expect(extensionApi.context.setValue).toBeCalledWith('podmanMachineExists', false, 'onboarding');
+  });
+});
+
+describe('start on Linux', () => {
+  beforeEach(() => {
+    vi.mocked(extensionApi.env).isLinux = true;
+    vi.mocked(extensionApi.env).isWindows = false;
+    vi.mocked(extensionApi.env).isMac = false;
+    // only pretend the Linux socket exists.
+    // The containers.conf file must not exist, otherwise reading it would hang on the mocked fs callback
+    vi.mocked(fs.existsSync).mockImplementation((path: fs.PathLike) => path.toString().endsWith('/podman/podman.sock'));
+  });
+
+  test('starts podman system service and waits for its socket', async () => {
+    await extension.activate(getContextMock());
+
+    // the start() function is not awaited by activate()
+    await vi.waitFor(() => {
+      expect(LINUX_SOCKET_WAITER_MOCK.waitForSocket).toHaveBeenCalledWith('/run/user/1000/podman/podman.sock');
+    });
+    expect(spawn).toHaveBeenCalledWith('podman', ['system', 'service', '--time=0']);
   });
 });
 

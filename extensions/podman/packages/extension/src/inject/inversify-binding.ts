@@ -38,6 +38,7 @@ import { PodmanCleanupMacOS } from '/@/cleanup/podman-cleanup-macos';
 import { PodmanCleanupWindows } from '/@/cleanup/podman-cleanup-windows';
 import { DarwinSocketCompatibility } from '/@/compatibility-mode/darwin-socket-compatibility';
 import { SocketCompatibility } from '/@/compatibility-mode/socket-compatibility';
+import { LinuxSocketWaiter } from '/@/helpers/linux-socket-waiter';
 import { WslHelper } from '/@/helpers/wsl-helper';
 import { Installer } from '/@/installer/installer';
 import { MacOSInstaller } from '/@/installer/mac-os-installer';
@@ -95,6 +96,7 @@ export class InversifyBinding {
     this.#inversifyContainer.bind(PodmanDesktopElevatedCheck).toSelf().inSingletonScope();
     this.#inversifyContainer.bind(PodmanProvider).toSelf().inSingletonScope();
     this.#inversifyContainer.bind(RosettaProvisioner).toSelf().inSingletonScope();
+    this.#inversifyContainer.bind(LinuxSocketWaiter).toSelf().inSingletonScope();
     this.#inversifyContainer.bind(ExtensionNotifications).toSelf().inSingletonScope();
 
     if (envAPI.isWindows) {

@@ -62,6 +62,7 @@ import { MacKrunkitPodmanMachineCreationCheck, MacPodmanInstallCheck } from './c
 import { PodmanCleanupMacOS } from './cleanup/podman-cleanup-macos';
 import { PodmanCleanupWindows } from './cleanup/podman-cleanup-windows';
 import { KrunkitHelper } from './helpers/krunkit-helper';
+import { LinuxSocketWaiter } from './helpers/linux-socket-waiter';
 import { PodmanBinaryLocationHelper } from './helpers/podman-binary-location-helper';
 import { PodmanInfoHelper } from './helpers/podman-info-helper';
 import { QemuHelper } from './helpers/qemu-helper';
@@ -121,6 +122,7 @@ let telemetryLogger: extensionApi.TelemetryLogger;
 let winPlatform: WinPlatform;
 let podmanBinary: PodmanBinary;
 let rosettaProvisioner: RosettaProvisioner;
+let linuxSocketWaiter: LinuxSocketWaiter;
 let podmanMachineLifecycle: PodmanMachineLifecycle;
 let socketCompatibility: SocketCompatibility | undefined;
 
@@ -1442,6 +1444,7 @@ export async function initInversify(
   winPlatform = inversifyContainer.get(WinPlatform);
   podmanBinary = inversifyContainer.get(PodmanBinary);
   rosettaProvisioner = inversifyContainer.get(RosettaProvisioner);
+  linuxSocketWaiter = inversifyContainer.get(LinuxSocketWaiter);
   podmanMachineLifecycle = inversifyContainer.get(PodmanMachineLifecycle);
   socketCompatibility = inversifyContainer.get(SocketCompatibility, { optional: true });
   extensionNotifications = inversifyContainer.get(ExtensionNotifications);
@@ -1691,22 +1694,7 @@ export async function start(
       console.error('Failed to spawn process.', err);
     });
 
-    // check for up to 5s to see if the socket is being made available
-    const socketPath = getLinuxSocketPath();
-    let socketFound = false;
-    for (let i = 0; i < 50; i++) {
-      if (fs.existsSync(socketPath)) {
-        socketFound = true;
-        break;
-      }
-      await timeout(100);
-    }
-    if (!socketFound) {
-      console.error(
-        'Podman extension:',
-        `Could not find the socket at ${socketPath} after 5s. The command podman system service --time=0 did not work to start the podman socket.`,
-      );
-    }
+    await linuxSocketWaiter.waitForSocket(getLinuxSocketPath());
 
     provider.updateStatus('ready');
     const disposable = extensionApi.Disposable.create(() => {
