@@ -160,7 +160,7 @@ import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron/main';
 import { Container } from 'inversify';
 
-import { IPCHandle, IPCMainOn } from '/@/plugin/api.js';
+import { ExtensionSystemReady, IPCHandle, IPCMainOn } from '/@/plugin/api.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -3659,6 +3659,7 @@ export class PluginSystem {
 
   markAsReady(): void {
     this.isReady = true;
+    this.parentContainer.get<PromiseWithResolvers<void>>(ExtensionSystemReady).resolve();
   }
 
   getLogHandler(channel: string, loggerId: string): LoggerWithEnd {

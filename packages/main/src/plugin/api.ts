@@ -33,3 +33,8 @@ export type IPCMainOn = (
 ) => void;
 
 export const MainWindowDeferred = Symbol.for('MainWindowDeferred');
+
+/**
+ * Resolved once the extension system is initialized and its IPC handlers are registered.
+ */
+export const ExtensionSystemReady = Symbol.for('ExtensionSystemReady');

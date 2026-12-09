@@ -37,7 +37,7 @@ import { Container as InversifyContainer } from 'inversify';
 import type { MockInstance } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { Updater } from '/@/plugin/updater.js';
 import { securityRestrictionCurrentHandler } from '/@/security-restrictions-handler.js';
@@ -153,6 +153,7 @@ class TestPluginSystem extends PluginSystem {
 
 let inversifyContainer: InversifyContainer;
 let mainWindowDeferred: PromiseWithResolvers<BrowserWindow>;
+let extensionSystemReady: PromiseWithResolvers<void>;
 let handlers: Map<string, unknown>;
 let emitter: EventEmitter;
 let webContents: WebContents;
@@ -172,6 +173,8 @@ beforeEach(async () => {
   mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
   const applicationContainer = new InversifyContainer();
   applicationContainer.bind(MainWindowDeferred).toConstantValue(mainWindowDeferred);
+  extensionSystemReady = Promise.withResolvers<void>();
+  applicationContainer.bind(ExtensionSystemReady).toConstantValue(extensionSystemReady);
   pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, applicationContainer);
 
   vi.mocked(ipcMain.handle).mockImplementation((channel: string, listener: unknown) => {
@@ -291,11 +294,16 @@ test('Should drop the queued events when the window has been destroyed while the
   expect(webContents.send).toHaveBeenCalledWith('api-sender', 'bar', 'hello-again');
 });
 
+test('initExtensions resolves ExtensionSystemReady', async () => {
+  await expect(extensionSystemReady.promise).resolves.toBeUndefined();
+});
+
 test('initExtensions resolves the services of the parent container', async () => {
   const parent = new InversifyContainer();
   const token = Symbol('parent-service');
   parent.bind(token).toConstantValue('from-parent');
   parent.bind(MainWindowDeferred).toConstantValue(Promise.withResolvers<BrowserWindow>());
+  parent.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
   const childPluginSystem = new TestPluginSystem({} as unknown as TrayMenu, parent);
 
   await childPluginSystem.initExtensions(new Emitter<ConfigurationRegistry>());

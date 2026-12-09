@@ -22,12 +22,13 @@ import { ContainerModule } from 'inversify';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { StartupService } from '/@/inject/symbol.js';
-import { MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 
 const module = new ContainerModule(options => {
   options
     .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
     .toConstantValue(Promise.withResolvers<BrowserWindow>());
+  options.bind<PromiseWithResolvers<void>>(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
 
   options.bind<SecurityRestrictions>(SecurityRestrictions).toSelf().inSingletonScope();
   options.bind(StartupService).toService(SecurityRestrictions);
