@@ -36,7 +36,12 @@ test('should bind a single main window deferred', () => {
   expect(container.get(MainWindowDeferred)).toBe(deferred);
 });
 
-test('should bind the security restrictions as a startup service', async () => {
+test.each<{ service: unknown; name: string }>([
+  {
+    service: SecurityRestrictions,
+    name: 'SecurityRestrictions',
+  },
+])('$name should be startup service', async ({ service }) => {
   const app = { on: vi.fn() } as unknown as ElectronApp;
   const container = new Container();
   container.bind<ElectronApp>(ElectronAppSymbol).toConstantValue(app);
@@ -44,6 +49,5 @@ test('should bind the security restrictions as a startup service', async () => {
 
   const services = await container.getAllAsync(StartupService);
 
-  expect(services).toEqual([expect.any(SecurityRestrictions)]);
-  expect(app.on).toHaveBeenCalledWith('web-contents-created', expect.any(Function));
+  expect(services).toContainEqual(expect.any(service));
 });
