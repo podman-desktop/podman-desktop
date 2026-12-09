@@ -146,18 +146,10 @@ async function updateImage(): Promise<void> {
 function confirmUpdateImage(): void {
   // The message box renders Markdown with directives enabled, so an unescaped ':3.10' or ':5000' is dropped.
   const imageRef = `${image.name}:${image.tag}`.replaceAll(':', '\\:');
-  withConfirmation(
-    (...errors: unknown[]) => {
-      // Confirmation passes no arguments; rejection passes one, even if undefined.
-      if (errors.length > 0) {
-        console.error('Image update confirmation failed', errors[0]);
-        return;
-      }
-      return updateImage();
-    },
-    `update all tags of image ${imageRef} to latest build`,
-    { title: 'Update Image?', buttonLabel: 'Update' },
-  );
+  withConfirmation(updateImage, `update all tags of image ${imageRef} to latest build`, {
+    title: 'Update Image?',
+    buttonLabel: 'Update',
+  });
 }
 
 function isUpdateCandidate(imageInfo: ImageInfoUI): boolean {

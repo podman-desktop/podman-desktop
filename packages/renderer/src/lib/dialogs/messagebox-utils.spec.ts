@@ -48,17 +48,60 @@ test('expect withConfirmation not to call callback if result not OK', async () =
   });
 });
 
-test('expect withConfirmation to propagate error', async () => {
+test('expect withConfirmation not to call callback and to log the error if the dialog fails', async () => {
   const error = new Error('Dummy error');
   vi.mocked(window.showMessageBox).mockRejectedValue(error);
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
 
   const callback = vi.fn();
   withConfirmation(callback, 'Destroy world', { title: 'Destroy World?' });
 
   await vi.waitFor(() => {
-    expect(window.showMessageBox).toHaveBeenCalledOnce();
-    expect(callback).toHaveBeenCalledWith(error);
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Confirmation dialog failed, not able to Destroy world', error);
   });
+  expect(window.showMessageBox).toHaveBeenCalledOnce();
+  expect(callback).not.toHaveBeenCalled();
+});
+
+test('expect withConfirmation not to call callback if the dialog fails without an error', async () => {
+  vi.mocked(window.showMessageBox).mockRejectedValue(undefined);
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+  const callback = vi.fn();
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?' });
+
+  await vi.waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
+  expect(callback).not.toHaveBeenCalled();
+});
+
+test('expect withConfirmation to report a dialog failure to onError instead of the console', async () => {
+  const error = new Error('Dummy error');
+  vi.mocked(window.showMessageBox).mockRejectedValue(error);
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+  const callback = vi.fn();
+  const onError = vi.fn();
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?', onError });
+
+  await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+  expect(callback).not.toHaveBeenCalled();
+  expect(consoleErrorSpy).not.toHaveBeenCalled();
+});
+
+test('expect withConfirmation not to call onError if the user confirms or cancels', async () => {
+  const callback = vi.fn();
+  const onError = vi.fn();
+
+  vi.mocked(window.showMessageBox).mockResolvedValueOnce({ response: 'Continue' });
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?', onError });
+  await vi.waitFor(() => expect(callback).toHaveBeenCalledOnce());
+
+  vi.mocked(window.showMessageBox).mockResolvedValueOnce({ response: 'Cancel' });
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?', onError });
+  await vi.waitFor(() => expect(window.showMessageBox).toHaveBeenCalledTimes(2));
+
+  expect(callback).toHaveBeenCalledOnce();
+  expect(onError).not.toHaveBeenCalled();
 });
 
 test('expect withConfirmation to use default variant', async () => {

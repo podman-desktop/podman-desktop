@@ -492,7 +492,12 @@ describe('update', () => {
       render(ImageActions, { onPushImage: vi.fn(), onRenameImage: vi.fn(), image });
       await fireEvent.click(screen.getByRole('button', { name: 'Update Image' }));
 
-      await waitFor(() => expect(consoleErrorSpy).toHaveBeenCalledWith('Image update confirmation failed', error));
+      await waitFor(() =>
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          'Confirmation dialog failed, not able to update all tags of image image-name\\:1.0 to latest build',
+          error,
+        ),
+      );
       expect(ImageUtils.prototype.updateImages).not.toHaveBeenCalled();
       expect(image.status).toBe('UNUSED');
       expect(image.selected).toBe(true);
