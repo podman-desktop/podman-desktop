@@ -19,7 +19,7 @@
 import type { ProviderInfo } from '@desktop-framework/api';
 import { describe, expect, test } from 'vitest';
 
-import { ProviderStatus } from './provider';
+import { ProviderConnections, ProviderStatus } from './provider';
 
 const BASE_PROVIDER = {
   id: 'provider1',
@@ -76,5 +76,47 @@ describe('ProviderStatus', () => {
 
   test('falls back to the provider status without any connection', () => {
     expect(new ProviderStatus(BASE_PROVIDER).resolve()).toBe('ready');
+  });
+});
+
+describe('ProviderConnections', () => {
+  test.each([
+    {
+      containerConnections: [{ status: 'ready' }],
+      kubernetesConnections: [],
+      vmConnections: [],
+      expected: true,
+      description: 'container connection counts',
+    },
+    {
+      containerConnections: [],
+      kubernetesConnections: [{ status: 'ready' }],
+      vmConnections: [],
+      expected: true,
+      description: 'kubernetes connection counts',
+    },
+    {
+      containerConnections: [],
+      kubernetesConnections: [],
+      vmConnections: [{ status: 'ready' }],
+      expected: true,
+      description: 'vm connection counts',
+    },
+    {
+      containerConnections: [],
+      kubernetesConnections: [],
+      vmConnections: [],
+      expected: false,
+      description: 'no connections',
+    },
+  ])('$description', ({ containerConnections, kubernetesConnections, vmConnections, expected }) => {
+    const provider = {
+      ...BASE_PROVIDER,
+      containerConnections,
+      kubernetesConnections,
+      vmConnections,
+    } as unknown as ProviderInfo;
+
+    expect(new ProviderConnections(provider).hasConnections()).toBe(expected);
   });
 });

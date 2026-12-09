@@ -20,6 +20,7 @@ import '@testing-library/jest-dom/vitest';
 import type { ProviderInfo } from '@desktop-framework/api';
 import type { ProviderStatus } from '@desktop-framework/extension-api';
 import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
@@ -39,15 +40,16 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test('class props should be propagated to button', async () => {
-  const { findByRole } = render(ProviderButton, {
+test('clicking the button calls onclick', async () => {
+  const onclick = vi.fn();
+  render(ProviderButton, {
     provider: PROVIDER_MOCK,
-    onclick: vi.fn(),
-    class: 'potatoes',
+    onclick,
   });
 
-  const widget = await findByRole('button', { name: 'provider1' });
-  expect(widget).toHaveClass('potatoes');
+  await userEvent.click(screen.getByRole('button', { name: 'provider1' }));
+
+  expect(onclick).toHaveBeenCalledOnce();
 });
 
 test('provider with an imageClass should render it', async () => {
@@ -65,7 +67,6 @@ test('provider with an imageClass should render it', async () => {
   const { findByRole } = render(ProviderButton, {
     provider,
     onclick: vi.fn(),
-    class: 'potatoes',
   });
 
   const icon = await findByRole('img');
@@ -81,20 +82,6 @@ test('provider with an image should render it', async () => {
   const icon = await screen.findByAltText(PROVIDER_MOCK.name);
   expect(icon).toBeVisible();
   expect(icon).toHaveAttribute('src', PROVIDER_MOCK.images.icon);
-});
-
-test('left slot should be rendered if defined', async () => {
-  const left = vi.fn();
-  render(ProviderButton, {
-    provider: PROVIDER_MOCK,
-    onclick: vi.fn(),
-    class: 'potatoes',
-    left,
-  });
-
-  await vi.waitFor(() => {
-    expect(left).toHaveBeenCalled();
-  });
 });
 
 test('expect a connection status indicator to be rendered when a provider icon is provided', () => {

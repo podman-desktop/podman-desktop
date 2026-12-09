@@ -8,19 +8,10 @@ import ProviderConnectionStatus from './ProviderConnectionStatus.svelte';
 
 interface Props {
   entry: ProviderInfo;
-  command?: () => void;
-  disableTooltip?: boolean;
-  class?: string;
   tooltipTopRight?: boolean;
 }
 
-let {
-  entry,
-  command = (): void => router.goto(`/preferences/resources?focus=${entry.id}`),
-  disableTooltip = false,
-  class: className,
-  tooltipTopRight = false,
-}: Props = $props();
+let { entry, tooltipTopRight = false }: Props = $props();
 
 let connections = $derived.by(() => {
   if (entry.containerConnections.length > 0) {
@@ -33,29 +24,27 @@ let connections = $derived.by(() => {
     return [entry];
   }
 });
+
+function openResources(): void {
+  router.goto(`/preferences/resources?focus=${entry.id}`);
+}
 </script>
 
 <Tooltip top={!tooltipTopRight} topRight={tooltipTopRight}>
   {#snippet tipSnippet()}
-    <div hidden={disableTooltip}>
-      <div class="flex flex-col">
-        {#if entry.updateInfo?.version}
-          <div class="flex flex-row h-fit pb-1">
-            Update available
-          </div>
-        {/if}
-        {#each connections as connection (connection.name)}
-          <div class="flex flex-row items-center h-fit">
-            <ProviderConnectionStatus status={connection.status} class="mr-1"/>
-            : {connection.name}
-          </div>
-        {/each}
-      </div>
+    <div class="flex flex-col">
+      {#if entry.updateInfo?.version}
+        <div class="flex flex-row h-fit pb-1">
+          Update available
+        </div>
+      {/if}
+      {#each connections as connection (connection.name)}
+        <div class="flex flex-row items-center h-fit">
+          <ProviderConnectionStatus status={connection.status} class="mr-1"/>
+          : {connection.name}
+        </div>
+      {/each}
     </div>
   {/snippet}
-  <ProviderButton
-    class={className}
-    provider={entry}
-    onclick={command}
-  />
+  <ProviderButton provider={entry} onclick={openResources} />
 </Tooltip>

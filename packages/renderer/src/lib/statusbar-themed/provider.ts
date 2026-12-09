@@ -19,6 +19,22 @@
 import type { ProviderInfo } from '@desktop-framework/api';
 
 /**
+ * Decides whether a provider is worth showing in the status bar:
+ * only providers with at least one connection are useful there.
+ */
+export class ProviderConnections {
+  constructor(private provider: ProviderInfo) {}
+
+  hasConnections(): boolean {
+    return (
+      this.provider.containerConnections.length > 0 ||
+      this.provider.kubernetesConnections.length > 0 ||
+      this.provider.vmConnections.length > 0
+    );
+  }
+}
+
+/**
  * Derives the display status of a provider: pending update wins,
  * then the first connection of any kind, then the provider status itself.
  */

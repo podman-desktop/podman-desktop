@@ -67,22 +67,7 @@ test('Provider widget takes user to /preferences/resources on click by default',
   expect(widget).toBeInTheDocument();
 
   await userEvent.click(widget);
-  expect(router.goto).toBeCalledWith(`/preferences/resources?focus=${providerMock.id}`);
-});
-
-test('Expect the prop command to be used when it is passed with the entry', async () => {
-  render(ProviderWidget, {
-    entry: providerMock,
-    command: () => {
-      router.goto('/some/page');
-    },
-  });
-
-  const widget = screen.getByRole('button', { name: 'provider1' });
-  expect(widget).toBeInTheDocument();
-
-  await userEvent.click(widget);
-  expect(router.goto).toBeCalledWith('/some/page');
+  expect(router.goto).toHaveBeenCalledWith(`/preferences/resources?focus=${providerMock.id}`);
 });
 
 test('Expect tooltip to include container provider connections', async () => {
@@ -140,16 +125,6 @@ test('Expect tooltip to include VM provider connections', async () => {
   expect(screen.getByText(': connection 1')).toBeInTheDocument();
   expect(screen.getByText(': connection 2')).toBeInTheDocument();
   expect(screen.getByText(': connection 3')).toBeInTheDocument();
-});
-
-test('class props should be propagated to button', async () => {
-  const { getByRole } = render(ProviderWidget, {
-    entry: providerMock,
-    class: 'potatoes',
-  });
-
-  const widget = getByRole('button', { name: 'provider1' });
-  expect(widget).toHaveClass('potatoes');
 });
 
 test('Expect tooltip to show Update available text if the provider has an update', async () => {
