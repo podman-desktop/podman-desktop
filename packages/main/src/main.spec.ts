@@ -55,7 +55,12 @@ vi.mock(import('./system/startup-install.js'));
 vi.mock(import('./plugin/util/read-tray-setting.js'));
 vi.mock(import('./tray-menu.js'));
 vi.mock(import('./tray-animate-dev-icon.js'));
-vi.mock(import('/@/app/security-restrictions.js'));
+// keep the real class so the container can construct it, only stub its listener registration
+vi.mock(import('/@/app/security-restrictions.js'), async importOriginal => {
+  const mod = await importOriginal();
+  mod.SecurityRestrictions.prototype.init = vi.fn();
+  return mod;
+});
 vi.mock(import('electron-context-menu'), () => ({
   default: vi.fn(),
 }));
@@ -128,7 +133,7 @@ test('security restriction should be initialized', async () => {
   const code = new Main(ELECTRON_APP_MOCK);
   code.main([]);
 
-  expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce());
 });
 
 test('startup services should be instantiated', async () => {

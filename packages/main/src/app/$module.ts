@@ -19,12 +19,17 @@
 import type { BrowserWindow } from 'electron';
 import { ContainerModule } from 'inversify';
 
+import { SecurityRestrictions } from '/@/app/security-restrictions.js';
+import { StartupService } from '/@/inject/symbol.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 
 const module = new ContainerModule(options => {
   options
     .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
     .toConstantValue(Promise.withResolvers<BrowserWindow>());
+
+  options.bind<SecurityRestrictions>(SecurityRestrictions).toSelf().inSingletonScope();
+  options.bind(StartupService).toService(SecurityRestrictions);
 });
 
 export { module };
