@@ -19,7 +19,6 @@
 /**
  * @module preload
  */
-import { EventEmitter } from 'node:events';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
@@ -49,7 +48,6 @@ import type {
   GitHubIssue,
   HistoryInfo,
   IconInfo,
-  IDisposable,
   ImageCheckerInfo,
   ImageFilesInfo,
   ImageFilesystemLayersUI,
@@ -112,7 +110,6 @@ import type {
   WebviewInfo,
   WelcomeMessages,
 } from '@desktop-framework/api';
-import type { ApiSenderChannelMap } from '@desktop-framework/api/api-sender';
 import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { AuthenticationProviderInfo } from '@desktop-framework/api/authentication';
 import {
@@ -298,9 +295,6 @@ export class PluginSystem {
   // ready when all extensions have been started
   private isExtensionsStarted = false;
 
-  // notified when UI is dom-ready
-  private uiReady = false;
-
   // true if the application is quitting
   protected isQuitting = false;
 
@@ -330,20 +324,6 @@ export class PluginSystem {
    */
   getWebContentsSender(): MainWindowWebContentsSender {
     return this.findMainWindow()?.webContents ?? PluginSystem.DESTROYED_WEB_CONTENTS_SENDER;
-  }
-
-  /**
-   * Sender for the callers resolving it once and keeping the reference, like the api sender.
-   * Falling back to a sender doing nothing here would leave such a caller unable to ever reach the
-   * UI, so the missing window is reported instead.
-   * @throws when there is no window to send to
-   */
-  getRequiredWebContentsSender(): MainWindowWebContentsSender {
-    const window = this.findMainWindow();
-    if (!window) {
-      throw new Error('Unable to find the main window');
-    }
-    return window.webContents;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -436,63 +416,6 @@ export class PluginSystem {
     logTypes.forEach(logType => this.redirectConsole(logType));
   }
 
-  getApiSender(webContents: MainWindowWebContentsSender): ApiSenderType {
-    const queuedEvents: { channel: string; data: unknown[] }[] = [];
-
-    const flushQueuedEvents = (): void => {
-      // flush queued events ?
-      if (this.uiReady && this.isReady && queuedEvents.length > 0) {
-        // the window may have been destroyed while the events were queued, drop them instead of failing
-        if (webContents.isDestroyed()) {
-          queuedEvents.length = 0;
-          return;
-        }
-        console.log(`Delayed startup, flushing ${queuedEvents.length} events`);
-        queuedEvents.forEach(({ channel, data }) => {
-          webContents.send('api-sender', channel, ...data);
-        });
-        queuedEvents.length = 0;
-      }
-    };
-
-    webContents.on('dom-ready', () => {
-      console.log('PluginSystem: received dom-ready event from the UI');
-      this.uiReady = true;
-      flushQueuedEvents();
-    });
-
-    const eventEmitter = new EventEmitter();
-    return {
-      send: <K extends keyof ApiSenderChannelMap>(
-        channel: K,
-        ...data: ApiSenderChannelMap[K] extends never ? [] : [data: ApiSenderChannelMap[K]]
-      ): void => {
-        // send only when the UI is ready
-        if (this.uiReady && this.isReady) {
-          flushQueuedEvents();
-          if (!webContents.isDestroyed()) {
-            webContents.send('api-sender', channel, ...data);
-          }
-        } else {
-          // add to the queue
-          queuedEvents.push({ channel, data });
-        }
-        eventEmitter.emit(channel, ...data);
-      },
-      receive: <K extends keyof ApiSenderChannelMap>(
-        channel: K,
-        func: ApiSenderChannelMap[K] extends never ? () => void : (data: ApiSenderChannelMap[K]) => void,
-      ): IDisposable => {
-        eventEmitter.on(channel, func);
-        return {
-          dispose: (): void => {
-            eventEmitter.removeListener(channel, func);
-          },
-        };
-      },
-    };
-  }
-
   async setupSecurityRestrictionsOnLinks(messageBox: MessageBox): Promise<void> {
     // external URLs should be validated by the user
     securityRestrictionCurrentHandler.handler = async (url: string): Promise<boolean> => {
@@ -547,7 +470,6 @@ export class PluginSystem {
     const notifications: NotificationCardOptions[] = [];
 
     this.isReady = false;
-    this.uiReady = false;
     this.ipcHandle('extension-system:isReady', async (): Promise<boolean> => {
       return this.isReady;
     });
@@ -559,11 +481,9 @@ export class PluginSystem {
     // redirect main process logs to the extension loader
     this.redirectLogging();
 
-    // init api sender
-    const apiSender = this.getApiSender(this.getRequiredWebContentsSender());
     // child of the application container: it can resolve the application services, not the other way around
     const container = new Container({ parent: this.parentContainer });
-    container.bind<ApiSenderType>(ApiSenderType).toConstantValue(apiSender);
+    const apiSender = container.get<ApiSenderType>(ApiSenderType);
     container.bind<IPCHandle>(IPCHandle).toConstantValue(this.ipcHandle);
     container.bind<IPCMainOn>(IPCMainOn).toConstantValue(this.ipcMainOn);
     container.bind<TrayMenu>(TrayMenu).toConstantValue(this.trayMenu);
