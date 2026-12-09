@@ -23,7 +23,6 @@ import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vites
 
 import { module as appModule } from '/@/app/$module.js';
 import type { AppPlugin } from '/@/app/app-plugin.js';
-import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
@@ -44,6 +43,7 @@ import { TrayMenu } from './tray-menu.js';
 // mocking inversify
 vi.mock(import('/@/app/$module.js'));
 vi.mock(import('/@/app/security-restrictions.js'));
+vi.mock(import('/@/app/default-protocol-client.js'));
 
 vi.mock(import('/@/app/app-identity-plugin.js'));
 vi.mock(import('/@/app/dev-icon-builder.js'));
@@ -64,7 +64,6 @@ vi.mock(import('electron-context-menu'), () => ({
 }));
 
 // App Plugin
-vi.mock(import('/@/app/default-protocol-client.js'));
 vi.mock(import('/@/app/window-plugin.js'));
 vi.mock(import('/@product.json'));
 
@@ -422,7 +421,7 @@ describe('ElectronApp#on window-all-closed', () => {
 });
 
 describe('AppPlugin', () => {
-  const plugins: Array<AppPlugin> = [DefaultProtocolClient.prototype, WindowPlugin.prototype];
+  const plugins: Array<AppPlugin> = [WindowPlugin.prototype];
 
   let promiseWithResolvers: PromiseWithResolvers<void>;
 

@@ -19,6 +19,7 @@
 import type { BrowserWindow } from 'electron';
 import { ContainerModule } from 'inversify';
 
+import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { StartupService } from '/@/inject/symbol.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
@@ -30,6 +31,9 @@ const module = new ContainerModule(options => {
 
   options.bind<SecurityRestrictions>(SecurityRestrictions).toSelf().inSingletonScope();
   options.bind(StartupService).toService(SecurityRestrictions);
+
+  options.bind<DefaultProtocolClient>(DefaultProtocolClient).toSelf().inSingletonScope();
+  options.bind(StartupService).toService(DefaultProtocolClient);
 });
 
 export { module };

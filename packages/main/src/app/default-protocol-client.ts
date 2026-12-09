@@ -17,18 +17,25 @@
  ***********************************************************************/
 
 import type { App as ElectronApp } from 'electron';
+import { inject, injectable, postConstruct } from 'inversify';
 
-import type { AppPlugin } from '/@/app/app-plugin.js';
+import { ElectronApp as ElectronAppSymbol } from '/@/inject/symbol.js';
 import { isWindows } from '/@/util.js';
 import product from '/@product.json' with { type: 'json' };
 
 /**
  * Configures the application as the default protocol client for handling {@link product.urlProtocol} (e.g. 'podman-desktop') protocol links.
  */
-export class DefaultProtocolClient implements AppPlugin {
-  constructor(private readonly app: ElectronApp) {}
+@injectable()
+export class DefaultProtocolClient {
+  constructor(@inject(ElectronAppSymbol) private readonly app: ElectronApp) {}
 
-  async onReady(): Promise<void> {
+  @postConstruct()
+  init(): void {
+    this.app.whenReady().then(this.onReady.bind(this)).catch(console.error);
+  }
+
+  protected onReady(): void {
     if (!import.meta.env.PROD) return;
 
     if (isWindows()) {
@@ -37,6 +44,4 @@ export class DefaultProtocolClient implements AppPlugin {
       this.app.setAsDefaultProtocolClient(product.urlProtocol);
     }
   }
-
-  dispose(): void {}
 }
