@@ -25,6 +25,7 @@ import { PodmanCleanupMacOS } from '/@/cleanup/podman-cleanup-macos';
 import { PodmanCleanupWindows } from '/@/cleanup/podman-cleanup-windows';
 import { DarwinSocketCompatibility } from '/@/compatibility-mode/darwin-socket-compatibility';
 import { SocketCompatibility } from '/@/compatibility-mode/socket-compatibility';
+import { LinuxSocketWaiter } from '/@/helpers/linux-socket-waiter';
 import { WslHelper } from '/@/helpers/wsl-helper';
 import { Installer } from '/@/installer/installer';
 import { MacOSInstaller } from '/@/installer/mac-os-installer';
@@ -71,6 +72,14 @@ describe('inversifyBinding', () => {
 
     const value = container.get(RosettaProvisioner);
     expect(value).toBeInstanceOf(RosettaProvisioner);
+  });
+
+  test('should bind LinuxSocketWaiter as a singleton', async () => {
+    const container: InversifyContainer = await inversifyBinding.init();
+
+    const first = container.get(LinuxSocketWaiter);
+    expect(first).toBeInstanceOf(LinuxSocketWaiter);
+    expect(container.get(LinuxSocketWaiter)).toBe(first);
   });
 
   test('should bind WslHelper as a singleton', async () => {
