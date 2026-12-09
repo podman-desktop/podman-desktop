@@ -40,7 +40,7 @@ test('renders the actions snippet in the additionalActions group', () => {
 test('header row is padded and the title uses the extra-light 27px style', () => {
   render(DashboardHeaderTest);
 
-  expect(screen.getByRole('region', { name: 'header' })).toHaveClass('pt-2.25', 'pb-2');
+  expect(screen.getByRole('region', { name: 'header' })).toHaveClass('py-7', '@max-[940px]:py-3.5');
   const title = screen.getByRole('heading', { level: 1 });
   expect(title).toHaveClass('font-extralight', 'text-[27px]', 'tracking-[0.03em]', 'select-none');
 });

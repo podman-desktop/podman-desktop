@@ -38,7 +38,7 @@ vi.mock(import('/@/lib/explore-features/ExploreFeatures.svelte'));
 vi.mock(import('/@/lib/dashboard/SystemOverview.svelte'));
 vi.mock(import('/@/lib/dashboard/ProvidersSection.svelte'));
 // LearningCenter stays real: its card title tells the page has rendered its sections
-const COLUMN = '.max-w-\\[900px\\]';
+const COLUMN = '.\\[--dash-pad\\:2\\.5rem\\]';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -70,9 +70,13 @@ test('setting on: renders the column, the header row and the content region', as
 
   await waitFor(() => expect(container.querySelector(COLUMN)).not.toBeNull());
   expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toHaveClass('font-extralight');
-  expect(screen.getByRole('region', { name: 'content' })).toHaveClass('px-6', '@container');
+  expect(screen.getByRole('region', { name: 'content' })).toHaveClass('@container');
   expect(screen.getByRole('region', { name: 'Dashboard' })).toBeInTheDocument();
-  expect(container.querySelector(COLUMN)).toHaveClass('pb-10');
+  expect(container.querySelector(COLUMN)).toHaveClass(
+    'pb-10',
+    '@max-[940px]:pb-5',
+    '@max-[940px]:[--dash-pad:1.25rem]',
+  );
 });
 
 test('switching the setting at runtime re-renders the layout', async () => {

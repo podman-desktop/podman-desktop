@@ -190,13 +190,14 @@ function handleDashboardToggle(itemId: string, enabled: boolean): void {
   {#if isEnhancedDashboard()}
     <div class="flex flex-col w-full h-full" role="region" aria-label="Dashboard">
       <div
-        class="flex flex-col w-full h-full overflow-auto px-6 @container bg-(--pd-content-bg) [--carousel-bleed:calc((100cqw+3rem-min(900px,100cqw))/2)]"
+        class="flex flex-col w-full h-full overflow-auto @container bg-(--pd-content-bg)"
         role="region"
         aria-label="content">
-        <div class="mx-auto w-full max-w-[900px] flex flex-col pb-10">
+        <div
+          class="mx-auto flex flex-col pb-10 @max-[940px]:pb-5 [--dash-pad:2.5rem] @max-[940px]:[--dash-pad:1.25rem] w-[min(900px,100cqw-2*var(--dash-pad))] [--carousel-bleed:calc((100cqw-min(900px,100cqw-2*var(--dash-pad)))/2)]">
           <DashboardHeader title="Dashboard" actions={layoutMenu} />
           <NotificationsBox />
-          <div class="flex flex-col gap-10">
+          <div class="flex flex-col gap-10 @max-[940px]:gap-5">
             {#each sortedDashboardRegistry as dashboardRegistryItem (dashboardRegistryItem.id)}
               {@const Component = dashboardRegistryItem.component}
               <Component enhanced onHide={(): void => handleDashboardToggle(dashboardRegistryItem.id, false)} />
