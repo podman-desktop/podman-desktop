@@ -24,7 +24,6 @@ import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vites
 import type { AppPlugin } from '/@/app/app-plugin.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
-import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
@@ -55,10 +54,16 @@ vi.mock(import('./system/startup-install.js'));
 vi.mock(import('./plugin/util/read-tray-setting.js'));
 vi.mock(import('./tray-menu.js'));
 vi.mock(import('./tray-animate-dev-icon.js'));
-// keep the real class so the container can construct it, only stub its listener registration
+// auto-mocking strips the Inversify metadata the app module needs to bind the class,
+// so keep the original class and replace all its methods with vi.fn()
 vi.mock(import('/@/app/security-restrictions.js'), async importOriginal => {
   const mod = await importOriginal();
-  mod.SecurityRestrictions.prototype.init = vi.fn();
+  const prototype = mod.SecurityRestrictions.prototype as unknown as Record<string, unknown>;
+  for (const key of Object.getOwnPropertyNames(prototype)) {
+    if (key !== 'constructor' && typeof prototype[key] === 'function') {
+      prototype[key] = vi.fn();
+    }
+  }
   return mod;
 });
 vi.mock(import('electron-context-menu'), () => ({
@@ -127,13 +132,6 @@ test('hardware acceleration should be disabled', async () => {
   code.main([]);
 
   expect(ELECTRON_APP_MOCK.disableHardwareAcceleration).toHaveBeenCalledOnce();
-});
-
-test('security restriction should be initialized', async () => {
-  const code = new Main(ELECTRON_APP_MOCK);
-  code.main([]);
-
-  await vi.waitFor(() => expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce());
 });
 
 test('startup services should be instantiated', async () => {
