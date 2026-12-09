@@ -37,7 +37,7 @@ import { Container as InversifyContainer } from 'inversify';
 import type { MockInstance } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { Updater } from '/@/plugin/updater.js';
 import { securityRestrictionCurrentHandler } from '/@/security-restrictions-handler.js';
@@ -172,6 +172,7 @@ beforeEach(async () => {
   mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
   const applicationContainer = new InversifyContainer();
   applicationContainer.bind(MainWindowDeferred).toConstantValue(mainWindowDeferred);
+  applicationContainer.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
   pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, applicationContainer);
 
   vi.mocked(ipcMain.handle).mockImplementation((channel: string, listener: unknown) => {
@@ -249,46 +250,74 @@ test('apply macOS preferences before the registry event', async () => {
   expect(container.get(ManagedConfiguration)).toBe(container.get(MacManagedConfiguration));
 });
 
-test('Should queue events until we are ready', async () => {
-  const apiSender = pluginSystem.getApiSender(webContents);
-  expect(apiSender).toBeDefined();
+describe('api sender', () => {
+  let extensionSystemReady: PromiseWithResolvers<void>;
+  let notReadyPluginSystem: TestPluginSystem;
+  // own web contents: the global one is also listened to by the plugin system of the global beforeEach
+  let emitter: EventEmitter;
+  let webContents: WebContents;
 
-  // try to send data
-  apiSender.send('foo', 'hello-world');
+  beforeEach(() => {
+    emitter = new EventEmitter();
+    webContents = emitter as unknown as WebContents;
+    webContents.isDestroyed = vi.fn();
+    webContents.send = vi.fn();
 
-  // data should not be sent because it is not yet ready
-  expect(webContents.send).not.toBeCalled();
+    // the plugin system of the global beforeEach is already ready: use one whose extension system is not
+    extensionSystemReady = Promise.withResolvers<void>();
+    const applicationContainer = new InversifyContainer();
+    applicationContainer.bind(ExtensionSystemReady).toConstantValue(extensionSystemReady);
+    notReadyPluginSystem = new TestPluginSystem({} as unknown as TrayMenu, applicationContainer);
+  });
 
-  // ready on server side
-  pluginSystem.markAsReady();
+  test('Should queue events until we are ready', async () => {
+    const apiSender = notReadyPluginSystem.getApiSender(webContents);
+    expect(apiSender).toBeDefined();
 
-  // notify the app is loaded on client side
-  emitter.emit('dom-ready');
+    // try to send data
+    apiSender.send('foo', 'hello-world');
 
-  // data should be sent when flushing queue
-  expect(webContents.send).toBeCalledWith('api-sender', 'foo', 'hello-world');
-});
+    // notify the app is loaded on client side
+    emitter.emit('dom-ready');
 
-test('Should drop the queued events when the window has been destroyed while they were queued', async () => {
-  const apiSender = pluginSystem.getApiSender(webContents);
-  pluginSystem.markAsReady();
+    // data should not be sent because the extension system is not yet ready
+    expect(webContents.send).not.toBeCalled();
 
-  // the UI has not reported being ready yet, so the event is queued
-  apiSender.send('foo', 'hello-world');
-  expect(webContents.send).not.toHaveBeenCalled();
+    // ready on server side
+    notReadyPluginSystem.markAsReady();
 
-  // the user closes the window while the event is still queued
-  vi.mocked(webContents.isDestroyed).mockReturnValue(true);
+    // data should be sent when flushing queue
+    await vi.waitFor(() => expect(webContents.send).toBeCalledWith('api-sender', 'foo', 'hello-world'));
+  });
 
-  // flushing the queue must drop the events instead of sending to the destroyed window
-  expect(() => emitter.emit('dom-ready')).not.toThrow();
-  expect(webContents.send).not.toHaveBeenCalled();
+  test('markAsReady resolves ExtensionSystemReady', async () => {
+    notReadyPluginSystem.markAsReady();
 
-  // and the events are not kept around to be flushed again later
-  vi.mocked(webContents.isDestroyed).mockReturnValue(false);
-  apiSender.send('bar', 'hello-again');
-  expect(webContents.send).toHaveBeenCalledTimes(1);
-  expect(webContents.send).toHaveBeenCalledWith('api-sender', 'bar', 'hello-again');
+    await expect(extensionSystemReady.promise).resolves.toBeUndefined();
+  });
+
+  test('Should drop the queued events when the window has been destroyed while they were queued', async () => {
+    const apiSender = notReadyPluginSystem.getApiSender(webContents);
+    notReadyPluginSystem.markAsReady();
+    await extensionSystemReady.promise;
+
+    // the UI has not reported being ready yet, so the event is queued
+    apiSender.send('foo', 'hello-world');
+    expect(webContents.send).not.toHaveBeenCalled();
+
+    // the user closes the window while the event is still queued
+    vi.mocked(webContents.isDestroyed).mockReturnValue(true);
+
+    // flushing the queue must drop the events instead of sending to the destroyed window
+    expect(() => emitter.emit('dom-ready')).not.toThrow();
+    expect(webContents.send).not.toHaveBeenCalled();
+
+    // and the events are not kept around to be flushed again later
+    vi.mocked(webContents.isDestroyed).mockReturnValue(false);
+    apiSender.send('bar', 'hello-again');
+    expect(webContents.send).toHaveBeenCalledTimes(1);
+    expect(webContents.send).toHaveBeenCalledWith('api-sender', 'bar', 'hello-again');
+  });
 });
 
 test('initExtensions resolves the services of the parent container', async () => {
@@ -296,6 +325,7 @@ test('initExtensions resolves the services of the parent container', async () =>
   const token = Symbol('parent-service');
   parent.bind(token).toConstantValue('from-parent');
   parent.bind(MainWindowDeferred).toConstantValue(Promise.withResolvers<BrowserWindow>());
+  parent.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
   const childPluginSystem = new TestPluginSystem({} as unknown as TrayMenu, parent);
 
   await childPluginSystem.initExtensions(new Emitter<ConfigurationRegistry>());

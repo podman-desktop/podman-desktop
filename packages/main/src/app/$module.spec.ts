@@ -22,7 +22,7 @@ import { expect, test, vi } from 'vitest';
 
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
-import { MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 
 import { module } from './$module.js';
 
@@ -34,6 +34,16 @@ test('should bind a single main window deferred', () => {
 
   expect(deferred.promise).toBeInstanceOf(Promise);
   expect(container.get(MainWindowDeferred)).toBe(deferred);
+});
+
+test('should bind a single extension system ready deferred', () => {
+  const container = new Container();
+  container.load(module);
+
+  const deferred = container.get<PromiseWithResolvers<void>>(ExtensionSystemReady);
+
+  expect(deferred.promise).toBeInstanceOf(Promise);
+  expect(container.get(ExtensionSystemReady)).toBe(deferred);
 });
 
 test.each<{ service: unknown; name: string }>([

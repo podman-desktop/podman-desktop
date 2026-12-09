@@ -160,7 +160,7 @@ import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron/main';
 import { Container } from 'inversify';
 
-import { IPCHandle, IPCMainOn } from '/@/plugin/api.js';
+import { ExtensionSystemReady, IPCHandle, IPCMainOn } from '/@/plugin/api.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -438,10 +438,12 @@ export class PluginSystem {
 
   getApiSender(webContents: MainWindowWebContentsSender): ApiSenderType {
     const queuedEvents: { channel: string; data: unknown[] }[] = [];
+    // the UI calls the IPC handlers when receiving the events, so they are held until these handlers are registered
+    let systemReady = false;
 
     const flushQueuedEvents = (): void => {
       // flush queued events ?
-      if (this.uiReady && this.isReady && queuedEvents.length > 0) {
+      if (this.uiReady && systemReady && queuedEvents.length > 0) {
         // the window may have been destroyed while the events were queued, drop them instead of failing
         if (webContents.isDestroyed()) {
           queuedEvents.length = 0;
@@ -454,6 +456,14 @@ export class PluginSystem {
         queuedEvents.length = 0;
       }
     };
+
+    this.parentContainer
+      .get<PromiseWithResolvers<void>>(ExtensionSystemReady)
+      .promise.then(() => {
+        systemReady = true;
+        flushQueuedEvents();
+      })
+      .catch(console.error);
 
     webContents.on('dom-ready', () => {
       console.log('PluginSystem: received dom-ready event from the UI');
@@ -468,7 +478,7 @@ export class PluginSystem {
         ...data: ApiSenderChannelMap[K] extends never ? [] : [data: ApiSenderChannelMap[K]]
       ): void => {
         // send only when the UI is ready
-        if (this.uiReady && this.isReady) {
+        if (this.uiReady && systemReady) {
           flushQueuedEvents();
           if (!webContents.isDestroyed()) {
             webContents.send('api-sender', channel, ...data);
@@ -3659,6 +3669,7 @@ export class PluginSystem {
 
   markAsReady(): void {
     this.isReady = true;
+    this.parentContainer.get<PromiseWithResolvers<void>>(ExtensionSystemReady).resolve();
   }
 
   getLogHandler(channel: string, loggerId: string): LoggerWithEnd {
