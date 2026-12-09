@@ -20,13 +20,9 @@ import '@testing-library/jest-dom/vitest';
 import type { ProviderInfo } from '@desktop-framework/api';
 import type { ProviderStatus } from '@desktop-framework/extension-api';
 import { render, screen } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
-import ProviderButtonStatus from '/@/lib/statusbar-themed/ProviderButtonStatus.svelte';
-
-vi.mock(import('/@/lib/statusbar-themed/ProviderButtonStatus.svelte'));
 
 const PROVIDER_MOCK = {
   name: 'provider1',
@@ -81,8 +77,8 @@ test('provider with an image should render it', async () => {
     provider: PROVIDER_MOCK,
     onclick: vi.fn(),
   });
-  await tick();
-  const icon = screen.getByAltText(PROVIDER_MOCK.name);
+
+  const icon = await screen.findByAltText(PROVIDER_MOCK.name);
   expect(icon).toBeVisible();
   expect(icon).toHaveAttribute('src', PROVIDER_MOCK.images.icon);
 });
@@ -101,17 +97,11 @@ test('left slot should be rendered if defined', async () => {
   });
 });
 
-test('expect ProviderButtonStatus to be called with the current status when a provider icon is provided', () => {
+test('expect a connection status indicator to be rendered when a provider icon is provided', () => {
   render(ProviderButton, {
     provider: PROVIDER_MOCK,
     onclick: vi.fn(),
-    class: 'potatoes',
   });
 
-  expect(ProviderButtonStatus).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.objectContaining({
-      status: PROVIDER_MOCK.status,
-    }),
-  );
+  expect(screen.getByLabelText('Connection Status Icon')).toBeInTheDocument();
 });

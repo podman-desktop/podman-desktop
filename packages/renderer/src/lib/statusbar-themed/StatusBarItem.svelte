@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { StatusBarEntry } from '@desktop-framework/api';
 
-import { iconClass } from './StatusBarItem';
+import { StatusBarEntryViewModel } from './status-bar-entry';
 
 interface Props {
   entry: StatusBarEntry;
@@ -9,54 +9,21 @@ interface Props {
 
 let { entry }: Props = $props();
 
-function tooltipText(entry: StatusBarEntry): string {
-  return entry.tooltip ?? '';
-}
+let viewModel: StatusBarEntryViewModel = $derived(new StatusBarEntryViewModel(entry));
 
-function accessibleName(entry: StatusBarEntry): string | undefined {
-  // an entry without text is icon-only: use its tooltip so the button keeps an accessible name
-  if (entry.text?.trim()) {
-    return entry.text;
-  }
-  return tooltipText(entry) || undefined;
-}
-
-function opacity(entry: StatusBarEntry): string {
-  return entry.enabled ? 'opacity-100' : 'opacity-25';
-}
-
-function hoverBackground(entry: StatusBarEntry): string {
-  return entry.enabled && typeof entry.command === 'string' ? 'hover:bg-[var(--pd-statusbar-hover-bg)]' : '';
-}
-
-function hoverCursor(entry: StatusBarEntry): string {
-  return entry.enabled && typeof entry.command === 'string' ? 'hover:cursor-pointer' : '';
-}
-
-async function executeCommand(entry: StatusBarEntry): Promise<void> {
-  if (typeof entry.command === 'undefined') {
-    return;
-  }
-  const command = entry.command;
-  const commandArgs = entry.commandArgs;
-
-  // convert args to a plain object and not as proxy of arguments
-  const noProxyCommandArgs = commandArgs ? JSON.parse(JSON.stringify(commandArgs)) : undefined;
-  await window.executeStatusBarEntryCommand(command, noProxyCommandArgs);
-}
+let iconClass: string | undefined = $derived(viewModel.iconClass());
+let tooltipText: string = $derived(viewModel.tooltipText());
 </script>
 
 <button
   onclick={async (): Promise<void> => {
-    await executeCommand(entry);
+    await viewModel.executeCommand();
   }}
-  class="{opacity(entry)} px-1 py-px flex h-full items-center {hoverBackground(entry)} {hoverCursor(
-    entry,
-  )} relative inline-block"
-  aria-label={accessibleName(entry)}
-  title={tooltipText(entry)}>
-  {#if iconClass(entry)}
-    <span class={iconClass(entry)} aria-hidden="true" data-task-button="{tooltipText(entry)}"></span>
+  class="{viewModel.enabledOpacity()} px-1 py-px flex h-full items-center {viewModel.hoverClasses()} relative inline-block"
+  aria-label={viewModel.accessibleName()}
+  title={tooltipText}>
+  {#if iconClass}
+    <span class={iconClass} aria-hidden="true" data-task-button="{tooltipText}"></span>
   {/if}
   {#if entry.text}
     <span class="ml-1">{entry.text}</span>

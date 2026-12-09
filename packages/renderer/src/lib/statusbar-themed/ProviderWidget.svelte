@@ -3,10 +3,8 @@ import type { ProviderInfo } from '@desktop-framework/api';
 import { Tooltip } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
-import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
-
-import ProviderWidgetStatus from './ProviderWidgetStatus.svelte';
-import ProviderWidgetStatusStyle from './ProviderWidgetStatusStyle.svelte';
+import ProviderButton from './ProviderButton.svelte';
+import ProviderConnectionStatus from './ProviderConnectionStatus.svelte';
 
 interface Props {
   entry: ProviderInfo;
@@ -48,8 +46,7 @@ let connections = $derived.by(() => {
         {/if}
         {#each connections as connection (connection.name)}
           <div class="flex flex-row items-center h-fit">
-            <ProviderWidgetStatus status={connection.status} class="mr-1"/>
-            <ProviderWidgetStatusStyle status={connection.status}/>
+            <ProviderConnectionStatus status={connection.status} class="mr-1"/>
             : {connection.name}
           </div>
         {/each}

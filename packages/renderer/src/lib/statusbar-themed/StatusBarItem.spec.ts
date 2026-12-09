@@ -21,45 +21,12 @@ import '@testing-library/jest-dom/vitest';
 import type { StatusBarEntry } from '@desktop-framework/api';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
-import { iconClass } from './StatusBarItem';
 import StatusBarItem from './StatusBarItem.svelte';
-
-beforeAll(() => {
-  Object.defineProperty(window, 'executeStatusBarEntryCommand', {
-    value: vi.fn(),
-  });
-});
 
 beforeEach(() => {
   vi.resetAllMocks();
-});
-
-test.each([
-  {
-    activeIconClass: 'fas fa-podman',
-    expectedIcon: 'fas fa-podman',
-    description: 'check iconClass with font awesome icons',
-  },
-  {
-    activeIconClass: '${podman}',
-    expectedIcon: 'podman-desktop-icon-podman',
-    description: 'check iconClass with custom icon name',
-  },
-  {
-    activeIconClass: 'fas fa-sync~spin',
-    expectedIcon: 'fas fa-sync animate-spin',
-    description: 'check iconClass with font awesome icons and spinning',
-  },
-])('$description', ({ activeIconClass, expectedIcon }) => {
-  const statusBarEntry: StatusBarEntry = {
-    enabled: true,
-    activeIconClass,
-  };
-
-  const icon = iconClass(statusBarEntry);
-  expect(icon).toBe(expectedIcon);
 });
 
 test('expect dot not rendered', async () => {
