@@ -21,6 +21,7 @@ import { Menu } from 'electron';
 import { Container } from 'inversify';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { module as appModule } from '/@/app/$module.js';
 import type { AppPlugin } from '/@/app/app-plugin.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
@@ -40,6 +41,10 @@ import { readShowTrayIconSetting } from './plugin/util/read-tray-setting.js';
 import { AnimatedDevTray } from './tray-animate-dev-icon.js';
 import { TrayMenu } from './tray-menu.js';
 
+// mocking inversify
+vi.mock(import('/@/app/$module.js'));
+vi.mock(import('/@/app/security-restrictions.js'));
+
 vi.mock(import('/@/app/app-identity-plugin.js'));
 vi.mock(import('/@/app/dev-icon-builder.js'));
 vi.mock(import('/@/util.js'));
@@ -54,18 +59,6 @@ vi.mock(import('./system/startup-install.js'));
 vi.mock(import('./plugin/util/read-tray-setting.js'));
 vi.mock(import('./tray-menu.js'));
 vi.mock(import('./tray-animate-dev-icon.js'));
-// auto-mocking strips the Inversify metadata the app module needs to bind the class,
-// so keep the original class and replace all its methods with vi.fn()
-vi.mock(import('/@/app/security-restrictions.js'), async importOriginal => {
-  const mod = await importOriginal();
-  const prototype = mod.SecurityRestrictions.prototype as unknown as Record<string, unknown>;
-  for (const key of Object.getOwnPropertyNames(prototype)) {
-    if (key !== 'constructor' && typeof prototype[key] === 'function') {
-      prototype[key] = vi.fn();
-    }
-  }
-  return mod;
-});
 vi.mock(import('electron-context-menu'), () => ({
   default: vi.fn(),
 }));
@@ -98,6 +91,13 @@ let CONSOLE_ERROR_ORIGINAL: typeof console.error;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(product).appId = 'io.test_app.TestApp';
+
+  // mock app module
+  vi.mocked(appModule.load).mockImplementation(options => {
+    options
+      .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
+      .toConstantValue(Promise.withResolvers<BrowserWindow>());
+  });
 
   // mock process.exit
   PROCESS_EXIT_ORIGINAL = process.exit;
