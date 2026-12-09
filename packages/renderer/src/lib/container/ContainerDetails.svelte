@@ -30,7 +30,7 @@ interface Props {
 let { containerID }: Props = $props();
 
 // delay before giving up waiting for a container that is not in the store
-const CONTAINER_NOT_FOUND_TIMEOUT_MS = 5000;
+const CONTAINER_NOT_FOUND_TIMEOUT_MS = 5_000;
 
 let displayTty: boolean = $state(false);
 let hadContainer = false;
@@ -163,6 +163,6 @@ function goToContainers(): void {
 {:else}
   <div class="flex flex-col h-full w-full justify-center items-center gap-2 text-(--pd-content-text)">
     <Spinner label="Loading container" />
-    <span>Loading container...</span>
+    <span aria-hidden="true">Loading container...</span>
   </div>
 {/if}
