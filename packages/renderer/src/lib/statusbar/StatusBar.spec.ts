@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2024-2025 Red Hat, Inc.
+ * Copyright (C) 2024-2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,23 +18,50 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { ExperimentalTasksSettings } from '@desktop-framework/api';
+import { ExperimentalTasksSettings, STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
 import { render } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import Providers from '/@/lib/statusbar/Providers.svelte';
 import StatusBar from '/@/lib/statusbar/StatusBar.svelte';
+import ThemedStatusBar from '/@/lib/statusbar-themed/StatusBar.svelte';
 import { isHighContrast } from '/@/stores/appearance';
+import { onDidChangeConfiguration } from '/@/stores/configurationProperties';
 import { statusBarEntries } from '/@/stores/statusbar';
 import { tasksInfo } from '/@/stores/tasks';
 
 // mock providers component
 vi.mock(import('./Providers.svelte'));
+// mock the redesigned status bar
+vi.mock(import('/@/lib/statusbar-themed/StatusBar.svelte'));
+
+const TASKS_KEY = `${ExperimentalTasksSettings.SectionName}.${ExperimentalTasksSettings.StatusBar}`;
+
+function fireConfigurationChange(value: unknown): void {
+  onDidChangeConfiguration.dispatchEvent(
+    new CustomEvent(STATUSBAR_REDESIGN_CONFIGURATION_KEY, {
+      detail: { key: STATUSBAR_REDESIGN_CONFIGURATION_KEY, value },
+    }),
+  );
+}
+
+function mockExperimentalConfiguration({
+  redesign = false,
+  tasks = false,
+}: {
+  redesign?: boolean;
+  tasks?: boolean;
+}): void {
+  vi.mocked(window.isExperimentalConfigurationEnabled).mockImplementation(async (key?: string) =>
+    key === STATUSBAR_REDESIGN_CONFIGURATION_KEY ? redesign : tasks,
+  );
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
 
-  Object.defineProperty(window, 'isExperimentalConfigurationEnabled', { value: vi.fn() });
+  mockExperimentalConfiguration({});
 
   // reset stores
   statusBarEntries.set([]);
@@ -54,16 +81,14 @@ beforeEach(() => {
 test('onMount should call isExperimentalConfigurationEnabled', async () => {
   render(StatusBar);
 
-  await vi.waitFor(() => expect(window.isExperimentalConfigurationEnabled).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(window.isExperimentalConfigurationEnabled).toHaveBeenCalledTimes(2));
 
-  expect(window.isExperimentalConfigurationEnabled).toHaveBeenNthCalledWith(
-    1,
-    `${ExperimentalTasksSettings.SectionName}.${ExperimentalTasksSettings.StatusBar}`,
-  );
+  expect(window.isExperimentalConfigurationEnabled).toHaveBeenNthCalledWith(1, STATUSBAR_REDESIGN_CONFIGURATION_KEY);
+  expect(window.isExperimentalConfigurationEnabled).toHaveBeenNthCalledWith(2, TASKS_KEY);
 });
 
 test('tasks should be visible when isExperimentalConfigurationEnabled is true', async () => {
-  vi.mocked(window.isExperimentalConfigurationEnabled).mockResolvedValue(true);
+  mockExperimentalConfiguration({ tasks: true });
 
   const { getByRole } = render(StatusBar);
 
@@ -75,7 +100,7 @@ test('tasks should be visible when isExperimentalConfigurationEnabled is true', 
 });
 
 test('tasks should not be visible when isExperimentalConfigurationEnabled is false', () => {
-  vi.mocked(window.isExperimentalConfigurationEnabled).mockResolvedValue(false);
+  mockExperimentalConfiguration({ tasks: false });
 
   const { queryByRole } = render(StatusBar);
   const status = queryByRole('status');
@@ -106,4 +131,59 @@ test('statusbar has data-pd-force-theme set to hc-dark in high-contrast mode', a
 
   const statusBar = getByRole('contentinfo');
   expect(statusBar).toHaveAttribute('data-pd-force-theme', 'hc-dark');
+});
+
+test('themed status bar is rendered when the redesign flag is enabled', async () => {
+  mockExperimentalConfiguration({ redesign: true });
+
+  render(StatusBar);
+
+  await vi.waitFor(() => {
+    expect(ThemedStatusBar).toHaveBeenCalled();
+  });
+});
+
+test('legacy status bar is rendered when the redesign flag is disabled', async () => {
+  mockExperimentalConfiguration({ redesign: false });
+
+  render(StatusBar);
+
+  await vi.waitFor(() => {
+    expect(Providers).toHaveBeenCalled();
+    expect(ThemedStatusBar).not.toHaveBeenCalled();
+  });
+});
+
+test('themed status bar is swapped in live when the redesign flag is enabled at runtime', async () => {
+  mockExperimentalConfiguration({ redesign: false });
+
+  render(StatusBar);
+
+  await vi.waitFor(() => {
+    expect(Providers).toHaveBeenCalled();
+  });
+
+  fireConfigurationChange({});
+  flushSync();
+
+  await vi.waitFor(() => {
+    expect(ThemedStatusBar).toHaveBeenCalled();
+  });
+});
+
+test('legacy status bar is swapped in live when the redesign flag is disabled at runtime', async () => {
+  mockExperimentalConfiguration({ redesign: true });
+
+  render(StatusBar);
+
+  await vi.waitFor(() => {
+    expect(ThemedStatusBar).toHaveBeenCalled();
+  });
+
+  fireConfigurationChange(false);
+  flushSync();
+
+  await vi.waitFor(() => {
+    expect(Providers).toHaveBeenCalled();
+  });
 });

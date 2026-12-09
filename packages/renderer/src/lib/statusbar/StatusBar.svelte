@@ -1,10 +1,12 @@
 <script lang="ts">
 import type { StatusBarEntry } from '@desktop-framework/api';
-import { ExperimentalTasksSettings } from '@desktop-framework/api';
-import { onMount } from 'svelte';
+import { ExperimentalTasksSettings, STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
+import { onDestroy, onMount } from 'svelte';
 
 import TaskIndicator from '/@/lib/statusbar/TaskIndicator.svelte';
+import StatusBarThemed from '/@/lib/statusbar-themed/StatusBar.svelte';
 import { isHighContrast } from '/@/stores/appearance';
+import { onDidChangeConfiguration } from '/@/stores/configurationProperties';
 import { statusBarEntries } from '/@/stores/statusbar';
 
 import Providers from './Providers.svelte';
@@ -14,6 +16,7 @@ let leftEntries: StatusBarEntry[] = $state([]);
 let rightEntries: StatusBarEntry[] = $state([]);
 
 let experimentalTaskStatusBar: boolean = $state(false);
+let isRedesigned: boolean = $state(false);
 
 onMount(async () => {
   statusBarEntries.subscribe(value => {
@@ -52,12 +55,33 @@ onMount(async () => {
       });
   });
 
+  isRedesigned = await window.isExperimentalConfigurationEnabled(STATUSBAR_REDESIGN_CONFIGURATION_KEY);
+
   experimentalTaskStatusBar = await window.isExperimentalConfigurationEnabled(
     `${ExperimentalTasksSettings.SectionName}.${ExperimentalTasksSettings.StatusBar}`,
   );
 });
+
+// swap the status bar live when the experimental flag is toggled while the app is running
+function onConfigurationChange(event: Event): void {
+  if (!(event instanceof CustomEvent)) {
+    return;
+  }
+  const value: unknown = event.detail?.value;
+  // experimental settings are toggled between an object (enabled) and false (disabled)
+  isRedesigned = typeof value === 'object' && value !== null;
+}
+
+onDidChangeConfiguration.addEventListener(STATUSBAR_REDESIGN_CONFIGURATION_KEY, onConfigurationChange);
+
+onDestroy(() => {
+  onDidChangeConfiguration.removeEventListener(STATUSBAR_REDESIGN_CONFIGURATION_KEY, onConfigurationChange);
+});
 </script>
 
+{#if isRedesigned}
+  <StatusBarThemed />
+{:else}
 <div
   class="flex justify-between px-1 bg-[var(--pd-statusbar-bg)] text-[var(--pd-statusbar-text)] text-sm space-x-2 z-40"
   role="contentinfo"
@@ -78,3 +102,4 @@ onMount(async () => {
     {/if}
   </div>
 </div>
+{/if}
