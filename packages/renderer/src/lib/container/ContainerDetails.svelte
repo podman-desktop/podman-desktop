@@ -130,7 +130,7 @@ $effect(() => {
     {/snippet}
   </DetailsPage>
 {:else}
-  <div class="flex h-full w-full justify-center items-center text-[var(--pd-content-text)]">
+  <div class="flex h-full w-full justify-center items-center text-(--pd-content-text)">
     <Spinner label="Loading container" />
   </div>
 {/if}
