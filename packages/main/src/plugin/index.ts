@@ -477,9 +477,8 @@ export class PluginSystem {
         channel: K,
         ...data: ApiSenderChannelMap[K] extends never ? [] : [data: ApiSenderChannelMap[K]]
       ): void => {
-        // send only when the UI is ready
+        // send only when the UI is ready, the queue was flushed when the last of the two became ready
         if (this.uiReady && systemReady) {
-          flushQueuedEvents();
           if (!webContents.isDestroyed()) {
             webContents.send('api-sender', channel, ...data);
           }
