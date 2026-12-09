@@ -24,7 +24,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { router } from 'tinro';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lastPage } from '/@/stores/breadcrumb';
 import { containersInfos } from '/@/stores/containers';
@@ -300,34 +300,29 @@ test('Expect a failed action to write through to the store element', async () =>
   expect(inStore.state).toBe('ERROR');
 });
 
-test('Expect loading spinner while the container is not yet in the store', async () => {
-  router.goto('/');
-  containersInfos.set([]);
+describe('container not yet in the store', () => {
+  beforeEach(() => {
+    containersInfos.set([]);
+  });
 
-  render(ContainerDetails, { containerID: 'myContainer' });
+  test('Expect loading spinner while the container is not yet in the store', () => {
+    render(ContainerDetails, { containerID: 'myContainer' });
 
-  expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
-  expect(screen.queryByText('Summary')).not.toBeInTheDocument();
-});
+    expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+    expect(screen.queryByText('Summary')).not.toBeInTheDocument();
+  });
 
-test('Expect details page to replace loading spinner once the container is in the store', async () => {
-  router.goto('/');
-  containersInfos.set([]);
+  test('Expect details page to replace loading spinner once the container is in the store', async () => {
+    // the inspect result is not used by this test
+    vi.mocked(window.getContainerInspect).mockReturnValue(new Promise(() => {}));
 
-  vi.mocked(window.getContainerInspect).mockResolvedValue({
-    Config: {
-      Tty: false,
-    },
-  } as unknown as ContainerInspectInfo);
+    render(ContainerDetails, { containerID: 'myContainer' });
 
-  render(ContainerDetails, { containerID: 'myContainer' });
+    expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
 
-  expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+    containersInfos.set([myContainerUI]);
 
-  containersInfos.set([myContainerUI]);
-
-  await vi.waitFor(() => {
-    expect(screen.getByText('Summary')).toBeInTheDocument();
+    await screen.findByText('Summary');
     expect(screen.queryByRole('status', { name: 'Loading container' })).not.toBeInTheDocument();
   });
 });
