@@ -54,7 +54,7 @@ import { PodmanMachineLifecycle } from '/@/utils/podman-machine-lifecycle';
 import { PodmanWindowsLegacyInstaller } from '/@/utils/podman-windows-legacy-installer';
 import { RosettaProvisioner } from '/@/utils/rosetta';
 
-import { ExtensionContextSymbol, ProviderCleanupSymbol, StartupSymbol, TelemetryLoggerSymbol } from './symbols';
+import { ExtensionContextSymbol, ProviderCleanupSymbol, StartupService, TelemetryLoggerSymbol } from './symbols';
 
 export class InversifyBinding {
   #inversifyContainer: InversifyContainer | undefined;
@@ -101,11 +101,11 @@ export class InversifyBinding {
       this.#inversifyContainer.bind(Installer).to(WinInstaller).inSingletonScope();
       this.#inversifyContainer.bind(ProviderCleanupSymbol).to(PodmanCleanupWindows).inSingletonScope();
       this.#inversifyContainer.bind(HyperVPrep).toSelf().inSingletonScope();
-      this.#inversifyContainer.bind(StartupSymbol).toService(HyperVPrep);
+      this.#inversifyContainer.bind(StartupService).toService(HyperVPrep);
       this.#inversifyContainer.bind(WSLPodmanVersionNotification).toSelf().inSingletonScope();
-      this.#inversifyContainer.bind(StartupSymbol).toService(WSLPodmanVersionNotification);
+      this.#inversifyContainer.bind(StartupService).toService(WSLPodmanVersionNotification);
       this.#inversifyContainer.bind(HyperVPrepOnboarding).toSelf().inSingletonScope();
-      this.#inversifyContainer.bind(StartupSymbol).toService(HyperVPrepOnboarding);
+      this.#inversifyContainer.bind(StartupService).toService(HyperVPrepOnboarding);
     } else if (envAPI.isMac) {
       this.#inversifyContainer.bind(Installer).to(MacOSInstaller).inSingletonScope();
       this.#inversifyContainer.bind(ProviderCleanupSymbol).to(PodmanCleanupMacOS).inSingletonScope();
@@ -113,7 +113,7 @@ export class InversifyBinding {
     }
 
     // instantiate all startup services
-    await this.#inversifyContainer.getAllAsync(StartupSymbol, { optional: true });
+    await this.#inversifyContainer.getAllAsync(StartupService, { optional: true });
 
     return this.#inversifyContainer;
   }

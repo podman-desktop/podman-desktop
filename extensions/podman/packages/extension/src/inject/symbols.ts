@@ -24,4 +24,4 @@ export const ProviderCleanupSymbol = Symbol.for('ProviderCleanup');
 /**
  * Symbol for services instantiated when the inversify container is initialized
  */
-export const StartupSymbol = Symbol.for('Startup');
+export const StartupService = Symbol.for('StartupService');

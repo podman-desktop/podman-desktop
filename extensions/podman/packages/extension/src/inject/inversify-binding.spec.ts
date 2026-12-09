@@ -37,7 +37,7 @@ import { PodmanMachineLifecycle } from '/@/utils/podman-machine-lifecycle';
 import { RosettaProvisioner } from '/@/utils/rosetta';
 
 import { InversifyBinding } from './inversify-binding';
-import { ExtensionContextSymbol, ProviderCleanupSymbol, StartupSymbol, TelemetryLoggerSymbol } from './symbols';
+import { ExtensionContextSymbol, ProviderCleanupSymbol, StartupService, TelemetryLoggerSymbol } from './symbols';
 
 vi.mock(import('/@/platforms/windows/hyperv-prep'));
 vi.mock(import('/@/platforms/windows/hyperv-prep-onboarding'));
@@ -128,7 +128,7 @@ describe('inversifyBinding', () => {
     });
 
     test('InversifyBinding#init should register HyperVPrep, WSLPodmanVersionNotification and HyperVPrepOnboarding as startup services', async () => {
-      const startupServices = await container.getAllAsync(StartupSymbol);
+      const startupServices = await container.getAllAsync(StartupService);
 
       expect(startupServices).toEqual([
         container.get(HyperVPrep),
@@ -183,7 +183,7 @@ describe('inversifyBinding', () => {
     });
 
     test('InversifyBinding#init should not register any startup service', async () => {
-      expect(await container.getAllAsync(StartupSymbol)).toEqual([]);
+      expect(await container.getAllAsync(StartupService)).toEqual([]);
     });
   });
 
@@ -219,7 +219,7 @@ describe('inversifyBinding', () => {
     });
 
     test('InversifyBinding#init should not register any startup service', async () => {
-      expect(await container.getAllAsync(StartupSymbol)).toEqual([]);
+      expect(await container.getAllAsync(StartupService)).toEqual([]);
     });
   });
 });
