@@ -438,12 +438,10 @@ export class PluginSystem {
 
   getApiSender(webContents: MainWindowWebContentsSender): ApiSenderType {
     const queuedEvents: { channel: string; data: unknown[] }[] = [];
-    // the UI calls the IPC handlers when receiving the events, so they are held until these handlers are registered
-    let systemReady = false;
 
     const flushQueuedEvents = (): void => {
       // flush queued events ?
-      if (this.uiReady && systemReady && queuedEvents.length > 0) {
+      if (this.uiReady && this.isReady && queuedEvents.length > 0) {
         // the window may have been destroyed while the events were queued, drop them instead of failing
         if (webContents.isDestroyed()) {
           queuedEvents.length = 0;
@@ -457,14 +455,6 @@ export class PluginSystem {
       }
     };
 
-    this.parentContainer
-      .get<PromiseWithResolvers<void>>(ExtensionSystemReady)
-      .promise.then(() => {
-        systemReady = true;
-        flushQueuedEvents();
-      })
-      .catch(console.error);
-
     webContents.on('dom-ready', () => {
       console.log('PluginSystem: received dom-ready event from the UI');
       this.uiReady = true;
@@ -477,8 +467,9 @@ export class PluginSystem {
         channel: K,
         ...data: ApiSenderChannelMap[K] extends never ? [] : [data: ApiSenderChannelMap[K]]
       ): void => {
-        // send only when the UI is ready, the queue was flushed when the last of the two became ready
-        if (this.uiReady && systemReady) {
+        // send only when the UI is ready
+        if (this.uiReady && this.isReady) {
+          flushQueuedEvents();
           if (!webContents.isDestroyed()) {
             webContents.send('api-sender', channel, ...data);
           }
