@@ -21,21 +21,30 @@ export interface ConfirmationOptions {
   variant?: ConfirmationVariant;
   title: string;
   buttonLabel?: string;
+  /**
+   * Called if the confirmation dialog itself fails (the action is never run in that case).
+   * Defaults to logging the error to the console.
+   */
+  onError?: (err: unknown) => unknown;
 }
 
 /**
  * Utility method to create a confirmation dialog for a given action.
- * This method follow the common error-first callback style, therefore you
- * can use {@link node:util:promisify} to use it as a promise.
+ * The action is only run when the user explicitly confirms. If the dialog
+ * fails, the action is NOT run and the error is passed to `options.onError`
+ * (logged to the console by default).
  *
- * @param func the function to call on confirmation or error
+ * @param func the function to call on confirmation
  * @param action the action label to use
  * @param options the options to use for the confirmation dialog
  */
-export function withConfirmation(func: (err?: unknown) => unknown, action: string, options: ConfirmationOptions): void {
+export function withConfirmation(func: () => unknown, action: string, options: ConfirmationOptions): void {
   const isDelete = options.variant === 'delete';
   const activationButton = isDelete ? 'Delete' : (options.buttonLabel ?? 'Continue');
   const title = options.title;
+  const onError =
+    options.onError ??
+    ((err: unknown): void => console.error(`Confirmation dialog failed, not able to ${action}`, err));
   window
     .showMessageBox({
       title,
@@ -43,10 +52,13 @@ export function withConfirmation(func: (err?: unknown) => unknown, action: strin
       buttons: [activationButton, 'Cancel'],
       type: isDelete ? 'danger' : 'question',
     })
-    .then(result => {
-      if (result?.response === activationButton) {
-        func();
-      }
-    })
-    .catch(func);
+    .then(
+      result => {
+        if (result?.response === activationButton) {
+          func();
+        }
+      },
+      // second argument of then(): only handles a dialog failure, never an error thrown by func
+      (err: unknown) => onError(err),
+    );
 }
