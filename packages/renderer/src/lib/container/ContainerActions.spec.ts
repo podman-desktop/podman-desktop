@@ -20,11 +20,11 @@ import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { router } from 'tinro';
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import ContributionActions from '/@/lib/actions/ContributionActions.svelte';
 import { ContextUI } from '/@/lib/context/context';
-import { containersInfos, setContainerActionError, setContainerStatus } from '/@/stores/containers';
+import { containersInfos, fetchContainers, setContainerActionError, setContainerStatus } from '/@/stores/containers';
 import { context } from '/@/stores/context';
 
 import ContainerActions from './ContainerActions.svelte';
@@ -35,12 +35,14 @@ import type { ContainerInfoUI } from './ContainerInfoUI';
 // setContainerActionError. Keep the real store (so the component's lookup works and the
 // store advances between the "start" and "end" calls of the same action) but spy on the
 // two write helpers so we can assert what the component calls them with.
+// fetchContainers needs the engine, so it is mocked.
 vi.mock(import('/@/stores/containers'), async importOriginal => {
   const actual = await importOriginal();
   return {
     ...actual,
     setContainerStatus: vi.fn(actual.setContainerStatus),
     setContainerActionError: vi.fn(actual.setContainerActionError),
+    fetchContainers: vi.fn(),
   };
 });
 
@@ -278,4 +280,122 @@ test('Expect kebab menu to render the Open Browser port group of a multi-port co
 
   const group = screen.getByRole('group', { name: 'Open Browser' });
   expect(within(group).getAllByRole('button')).toHaveLength(2);
+});
+describe('start request', () => {
+  const stoppedContainer = {
+    id: 'container-id',
+    engineId: 'container-engine-id',
+    state: 'STOPPED',
+  } as unknown as ContainerInfoUI;
+
+  let resolveStart: () => void;
+  let resolveRefresh: () => void;
+
+  function spinnerOf(button: HTMLElement): HTMLElement {
+    return within(button).getByLabelText('spinner');
+  }
+
+  beforeEach(() => {
+    vi.mocked(window.startContainer).mockReturnValue(
+      new Promise<void>(resolve => {
+        resolveStart = resolve;
+      }),
+    );
+    vi.mocked(fetchContainers).mockReturnValue(
+      new Promise<void>(resolve => {
+        resolveRefresh = resolve;
+      }),
+    );
+  });
+
+  test('Expect the Start button to show a spinner and ignore further clicks while the request is pending', async () => {
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+    await fireEvent.click(startButton);
+
+    expect(window.startContainer).toHaveBeenCalledOnce();
+    expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+  });
+
+  test('Expect the Start button to stay blocked until the containers are refreshed once the request is done', async () => {
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+
+    // the request is done, but the containers store still has to be refreshed from the engine
+    resolveStart();
+    await waitFor(() => expect(fetchContainers).toHaveBeenCalledOnce());
+    expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+    await fireEvent.click(startButton);
+    expect(window.startContainer).toHaveBeenCalledOnce();
+
+    resolveRefresh();
+    await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+  });
+
+  test('Expect the Start button to stay blocked when a container event resets the store', async () => {
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+
+    // a container event refreshes the store with data coming from the engine: no in-progress flag anymore
+    containersInfos.set([
+      {
+        id: 'container-id',
+        engineId: 'container-engine-id',
+        state: 'STOPPED',
+        actionInProgress: false,
+      } as ContainerInfoUI,
+    ]);
+
+    await fireEvent.click(startButton);
+
+    expect(window.startContainer).toHaveBeenCalledOnce();
+    expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+  });
+
+  test('Expect no error when the refresh of the containers fails', async () => {
+    vi.mocked(fetchContainers).mockRejectedValue(new Error('refresh failed'));
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+    resolveStart();
+
+    await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+    expect(setContainerActionError).not.toHaveBeenCalled();
+  });
+
+  test('Expect the Start button to be usable again, without refresh, once the start request failed', async () => {
+    vi.mocked(window.startContainer).mockRejectedValue(new Error('start failed'));
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+    await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+    expect(setContainerActionError).toHaveBeenCalledWith(
+      stoppedContainer.engineId,
+      stoppedContainer.id,
+      expect.stringContaining('start failed'),
+    );
+    expect(fetchContainers).not.toHaveBeenCalled();
+
+    await fireEvent.click(startButton);
+    expect(window.startContainer).toHaveBeenCalledTimes(2);
+  });
+
+  test('Expect the containers to be refreshed once a paused container is unpaused', async () => {
+    vi.mocked(window.unpauseContainer).mockResolvedValue();
+    vi.mocked(fetchContainers).mockResolvedValue();
+    render(ContainerActions, { container: { ...stoppedContainer, state: 'PAUSED' } as ContainerInfoUI });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Start Container' }));
+
+    await waitFor(() => expect(fetchContainers).toHaveBeenCalledOnce());
+    expect(window.unpauseContainer).toHaveBeenCalledOnce();
+  });
 });

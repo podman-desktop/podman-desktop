@@ -21,7 +21,7 @@ import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import FlatMenu from '/@/lib/ui/FlatMenu.svelte';
 import ListItemButtonIcon from '/@/lib/ui/ListItemButtonIcon.svelte';
 import { handleNavigation } from '/@/navigation';
-import { containersInfos, setContainerActionError, setContainerStatus } from '/@/stores/containers';
+import { containersInfos, fetchContainers, setContainerActionError, setContainerStatus } from '/@/stores/containers';
 import { context } from '/@/stores/context';
 
 import { ContainerGroupInfoTypeUI, type ContainerInfoUI } from './ContainerInfoUI';
@@ -70,25 +70,46 @@ function handleError(errorMessage: string): void {
   setContainerActionError(container.engineId, container.id, errorMessage);
 }
 
+// The containers store is only refreshed ~1.5s after the engine events. Once the start request is done, the button
+// would look idle (and clickable) while the container is already running: refresh the store right away and keep the
+// button blocked until it is done. The local flag also survives any refresh of the store in the meantime.
+let startInProgress = $state(false);
+
+async function refreshContainers(): Promise<void> {
+  try {
+    await fetchContainers();
+  } catch (error) {
+    console.error('Unable to refresh the containers', error);
+  }
+}
+
 async function startContainer(): Promise<void> {
+  if (startInProgress) return;
+  startInProgress = true;
   inProgress(true, 'STARTING');
   try {
     await window.startContainer(container.engineId, container.id);
+    await refreshContainers();
   } catch (error) {
     handleError(String(error));
   } finally {
     inProgress(false);
+    startInProgress = false;
   }
 }
 
 async function unpauseContainer(): Promise<void> {
+  if (startInProgress) return;
+  startInProgress = true;
   inProgress(true, 'STARTING');
   try {
     await window.unpauseContainer(container.engineId, container.id);
+    await refreshContainers();
   } catch (error) {
     handleError(String(error));
   } finally {
     inProgress(false);
+    startInProgress = false;
   }
 }
 
@@ -181,7 +202,7 @@ let ActionsStyle = $derived(dropdownMenu ? DropdownMenu : FlatMenu);
   onClick={container.state === 'PAUSED' ? unpauseContainer : startContainer}
   hidden={container.state === 'RUNNING' || container.state === 'STOPPING'}
   detailed={detailed}
-  inProgress={container.actionInProgress && container.state === 'STARTING'}
+  inProgress={startInProgress || (container.actionInProgress && container.state === 'STARTING')}
   icon={faPlay}/>
 
 <ListItemButtonIcon

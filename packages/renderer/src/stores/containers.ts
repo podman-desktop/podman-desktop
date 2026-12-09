@@ -107,4 +107,9 @@ export const containersEventStore = new EventStore<ContainerInfoUI[]>(
   listContainers,
   ContainerIcon,
 );
-containersEventStore.setupWithDebounce();
+const containersEventStoreInfo = containersEventStore.setupWithDebounce();
+
+// force a refresh of the containers from the engine, without waiting for the debounced events
+export const fetchContainers = async (): Promise<void> => {
+  await containersEventStoreInfo.fetch();
+};
