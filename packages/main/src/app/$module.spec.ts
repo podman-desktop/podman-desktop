@@ -20,6 +20,7 @@ import type { App as ElectronApp } from 'electron';
 import { Container } from 'inversify';
 import { expect, test, vi } from 'vitest';
 
+import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
@@ -41,8 +42,12 @@ test.each<{ service: unknown; name: string }>([
     service: SecurityRestrictions,
     name: 'SecurityRestrictions',
   },
+  {
+    service: DefaultProtocolClient,
+    name: 'DefaultProtocolClient',
+  },
 ])('$name should be startup service', async ({ service }) => {
-  const app = { on: vi.fn() } as unknown as ElectronApp;
+  const app = { on: vi.fn(), whenReady: vi.fn().mockResolvedValue(undefined) } as unknown as ElectronApp;
   const container = new Container();
   container.bind<ElectronApp>(ElectronAppSymbol).toConstantValue(app);
   container.load(module);

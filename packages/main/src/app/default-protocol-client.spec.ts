@@ -19,7 +19,6 @@
 import type { App as ElectronApp } from 'electron';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import type { AppPlugin } from '/@/app/app-plugin.js';
 import { isWindows } from '/@/util.js';
 import product from '/@product.json' with { type: 'json' };
 
@@ -30,12 +29,13 @@ vi.mock(import('/@product.json'));
 
 const ELECTRON_APP_MOCK: ElectronApp = {
   setAsDefaultProtocolClient: vi.fn(),
+  whenReady: vi.fn(),
 } as unknown as ElectronApp;
 
 let originalExecPath: string;
 let originalProcessArgv: string[];
+let ready: PromiseWithResolvers<void>;
 
-let plugin: AppPlugin;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(product).urlProtocol = 'test-protocol';
@@ -48,14 +48,16 @@ beforeEach(() => {
   // mock import.meta.env.PROD env
   vi.stubEnv('PROD', true);
 
-  plugin = new DefaultProtocolClient(ELECTRON_APP_MOCK);
+  ready = Promise.withResolvers<void>();
+  vi.mocked(ELECTRON_APP_MOCK.whenReady).mockReturnValue(ready.promise);
+
+  new DefaultProtocolClient(ELECTRON_APP_MOCK).init();
 });
 
 afterEach(() => {
-  plugin?.dispose();
-
   process.execPath = originalExecPath;
   process.argv = originalProcessArgv;
+  vi.unstubAllEnvs();
 });
 
 test('ElectronApp#setAsDefaultProtocolClient should not have been called before application is ready', async () => {
@@ -63,20 +65,33 @@ test('ElectronApp#setAsDefaultProtocolClient should not have been called before 
 });
 
 test('ElectronApp#setAsDefaultProtocolClient should be called when application is ready', async () => {
-  await plugin.onReady();
+  ready.resolve();
 
-  expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledOnce();
+  await vi.waitFor(() => {
+    expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledOnce();
+  });
   expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledWith('test-protocol');
 });
 
 test('on windows ElectronApp#setAsDefaultProtocolClient should be called with process args', async () => {
   vi.mocked(isWindows).mockReturnValue(true);
 
-  await plugin.onReady();
+  ready.resolve();
 
-  expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledOnce();
+  await vi.waitFor(() => {
+    expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledOnce();
+  });
   expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).toHaveBeenCalledWith('test-protocol', '/foo/bar', [
     'foo',
     'bar',
   ]);
+});
+
+test('ElectronApp#setAsDefaultProtocolClient should not be called outside production', async () => {
+  vi.stubEnv('PROD', false);
+
+  ready.resolve();
+  await ready.promise;
+
+  expect(ELECTRON_APP_MOCK.setAsDefaultProtocolClient).not.toHaveBeenCalled();
 });
