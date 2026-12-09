@@ -133,3 +133,15 @@ test('hide via the section close button removes the section', async () => {
 
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Learning Center' })).not.toBeInTheDocument());
 });
+
+test('hiding the last section moves focus to the layout menu', async () => {
+  setEnhanced(true);
+  render(DashboardPage);
+
+  const close = await screen.findByRole('button', { name: 'Hide Learning Center' });
+  close.focus();
+  await fireEvent.click(close);
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Learning Center' })).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Configure Dashboard Sections' })).toHaveFocus();
+});

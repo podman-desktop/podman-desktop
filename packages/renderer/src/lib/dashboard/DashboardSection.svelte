@@ -33,12 +33,13 @@ function toggle(): void {
 </script>
 
 {#if enhanced}
-  <div class="group flex flex-col gap-1.5">
+  <div class="group flex flex-col gap-1.5" data-dashboard-section>
     <div class="flex flex-row items-center gap-6">
       <!-- disabled until the saved state loads, so an early click is not overwritten by the read -->
       <button
         type="button"
         class="flex items-center gap-2 cursor-pointer"
+        data-section-title
         aria-expanded={expandableState.expanded}
         disabled={!expandableState.initialized}
         onclick={toggle}>
