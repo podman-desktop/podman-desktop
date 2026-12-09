@@ -24,7 +24,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { router } from 'tinro';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lastPage } from '/@/stores/breadcrumb';
 import { containersInfos } from '/@/stores/containers';
@@ -302,13 +302,19 @@ test('Expect a failed action to write through to the store element', async () =>
 
 describe('container not yet in the store', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     containersInfos.set([]);
   });
 
-  test('Expect loading spinner while the container is not yet in the store', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('Expect loading spinner with a caption while the container is not yet in the store', () => {
     render(ContainerDetails, { containerID: 'myContainer' });
 
     expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+    expect(screen.getByText('Loading container...')).toBeInTheDocument();
     expect(screen.queryByText('Summary')).not.toBeInTheDocument();
   });
 
@@ -324,5 +330,34 @@ describe('container not yet in the store', () => {
 
     await screen.findByText('Summary');
     expect(screen.queryByRole('status', { name: 'Loading container' })).not.toBeInTheDocument();
+  });
+
+  test('Expect container not found message with a link to the list after the timeout', async () => {
+    render(ContainerDetails, { containerID: 'myContainer' });
+
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(screen.queryByText('Container not found', { selector: 'h1' })).not.toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await screen.findByText('Container not found', { selector: 'h1' });
+    expect(screen.queryByRole('status', { name: 'Loading container' })).not.toBeInTheDocument();
+
+    const routerGotoSpy = vi.spyOn(router, 'goto');
+    await fireEvent.click(screen.getByText('Go back to containers'));
+    expect(routerGotoSpy).toHaveBeenCalledWith('/containers');
+  });
+
+  test('Expect no container not found message if the container arrives before the timeout', async () => {
+    vi.mocked(window.getContainerInspect).mockReturnValue(new Promise(() => {}));
+
+    render(ContainerDetails, { containerID: 'myContainer' });
+
+    await vi.advanceTimersByTimeAsync(4000);
+    containersInfos.set([myContainerUI]);
+    await screen.findByText('Summary');
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(screen.queryByText('Container not found', { selector: 'h1' })).not.toBeInTheDocument();
+    expect(screen.getByText('Summary')).toBeInTheDocument();
   });
 });
