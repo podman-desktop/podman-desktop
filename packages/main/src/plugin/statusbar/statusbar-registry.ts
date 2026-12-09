@@ -61,6 +61,7 @@ export class StatusBarRegistry implements IDisposable {
 
     if (!existingEntry) {
       const newEntry: StatusBarEntry = {
+        id: entryId,
         text: text,
         tooltip: tooltip,
         activeIconClass: activeIconClass,
