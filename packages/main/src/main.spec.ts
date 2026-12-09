@@ -26,7 +26,7 @@ import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
-import { ElectronApp as ElectronAppSymbol, StartupSymbol } from '/@/inject/symbol.js';
+import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -132,7 +132,7 @@ test('startup services should be instantiated', async () => {
   const code = new Main(ELECTRON_APP_MOCK);
   code.main([]);
 
-  expect(getAllAsync).toHaveBeenCalledWith(StartupSymbol);
+  expect(getAllAsync).toHaveBeenCalledWith(StartupService);
 });
 
 test('startup services failure should be logged', async () => {

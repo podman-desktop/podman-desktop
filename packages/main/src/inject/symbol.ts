@@ -20,4 +20,4 @@
 export const ElectronApp = Symbol.for('ElectronApp');
 
 /** Services instantiated by Main when it starts, they do their work in their @postConstruct method. */
-export const StartupSymbol = Symbol.for('Startup');
+export const StartupService = Symbol.for('StartupService');

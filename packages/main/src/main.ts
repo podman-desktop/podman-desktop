@@ -28,7 +28,7 @@ import { DevIconBuilder } from '/@/app/dev-icon-builder.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
-import { ElectronApp as ElectronAppSymbol, StartupSymbol } from '/@/inject/symbol.js';
+import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -160,7 +160,7 @@ export class Main implements IDisposable {
     /**
      * Instantiate the startup services, after the setup that must happen before the ready event
      */
-    await this.#container.getAllAsync(StartupSymbol);
+    await this.#container.getAllAsync(StartupService);
 
     /**
      * Register {@link Main#whenReady} for ready event
