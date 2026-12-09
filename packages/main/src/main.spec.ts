@@ -83,6 +83,7 @@ const ELECTRON_APP_MOCK: ElectronApp = {
 } as unknown as ElectronApp;
 
 let PROCESS_EXIT_ORIGINAL: typeof process.exit;
+let CONSOLE_ERROR_ORIGINAL: typeof console.error;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -92,13 +93,17 @@ beforeEach(() => {
   PROCESS_EXIT_ORIGINAL = process.exit;
   (process.exit as unknown) = vi.fn();
 
+  // keep console.error to restore it, some tests mock it
+  CONSOLE_ERROR_ORIGINAL = console.error;
+
   // mock current being primary instance
   vi.mocked(ELECTRON_APP_MOCK.requestSingleInstanceLock).mockReturnValue(true);
 });
 
 afterEach(() => {
-  // restore proper process.exit
+  // restore proper process.exit and console.error
   process.exit = PROCESS_EXIT_ORIGINAL;
+  console.error = CONSOLE_ERROR_ORIGINAL;
 });
 
 test('running main for non-primary instance should quit application', () => {
