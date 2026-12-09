@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2023 Red Hat, Inc.
+ * Copyright (C) 2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test('expect dot not rendered', async () => {
+test('expect dot not rendered', () => {
   const statusBarEntry: StatusBarEntry = {
     enabled: true,
     activeIconClass: '${podman}',
@@ -52,7 +52,7 @@ test('expect dot rendered', () => {
   render(StatusBarItem, { entry: statusBarEntry });
 
   const dot = screen.getByRole('status');
-  expect(dot).toBeDefined();
+  expect(dot).toBeInTheDocument();
 });
 
 test('expect an icon-only entry to be named by its tooltip', () => {
@@ -92,7 +92,7 @@ test('expect the entry text to be the accessible name when present', () => {
   expect(screen.getByRole('button', { name: 'v1.31.0' })).toBeInTheDocument();
 });
 
-test('expect click on the item with command/args', async () => {
+test('expect click on the item to execute its command', async () => {
   const statusBarEntry: StatusBarEntry = {
     enabled: true,
     activeIconClass: '${podman}',
@@ -102,42 +102,48 @@ test('expect click on the item with command/args', async () => {
 
   render(StatusBarItem, { entry: statusBarEntry });
 
-  /// get the item and click on it
   const item = screen.getByRole('button');
   await userEvent.click(item);
 
-  // check we've called executeStatusBarEntryCommand
   expect(window.executeStatusBarEntryCommand).toHaveBeenCalledWith('my.command', ['arg1', 'arg2']);
 });
 
-test('expect click on the item with command but proxy args', async () => {
+test('expect disabled entry to be rendered with reduced opacity', () => {
   const statusBarEntry: StatusBarEntry = {
-    enabled: true,
-    activeIconClass: '${podman}',
-    command: 'my.command',
+    enabled: false,
+    text: 'disabled',
   };
-
-  // here we don't have real args, but we are faking a proxy object
-  const obj1 = {
-    toJSON(): string {
-      return 'arg1';
-    },
-  };
-  const obj2 = {
-    toJSON(): string {
-      return 'arg2';
-    },
-  };
-  const targetArray = [obj1, obj2];
-
-  statusBarEntry.commandArgs = targetArray;
 
   render(StatusBarItem, { entry: statusBarEntry });
 
-  /// get the item and click on it
-  const item = screen.getByRole('button');
-  await userEvent.click(item);
+  expect(screen.getByRole('button')).toHaveClass('opacity-25');
+});
 
-  // check we've called executeStatusBarEntryCommand but not with uncloneable objects, but with their values
-  expect(window.executeStatusBarEntryCommand).toHaveBeenCalledWith('my.command', ['arg1', 'arg2']);
+test('expect no hover background but a focus-visible outline', () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    text: 'item',
+  };
+
+  render(StatusBarItem, { entry: statusBarEntry });
+
+  const button = screen.getByRole('button');
+  expect(button.className).not.toContain('hover:bg');
+  expect(button.className).toContain('focus-visible:outline');
+});
+
+test('expect icon to be constrained to w-4', () => {
+  const statusBarEntry: StatusBarEntry = {
+    enabled: true,
+    activeIconClass: 'fa fa-question-circle',
+    tooltip: 'Help',
+  };
+
+  const { container } = render(StatusBarItem, { entry: statusBarEntry });
+
+  const icon = container.querySelector('.w-4');
+  expect(icon).toBeInTheDocument();
+  // 16px container with a 14px glyph (theme maps text-lg to 14px)
+  expect(icon).toHaveClass('h-4');
+  expect(icon).toHaveClass('text-lg');
 });

@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2024 Red Hat, Inc.
+ * Copyright (C) 2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,133 +19,80 @@
 import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
-import TaskIndicator from '/@/lib/statusbar-themed/TaskIndicator.svelte';
 import { type TaskInfoUI, tasksInfo } from '/@/stores/tasks';
 
-beforeAll(() => {
-  Object.defineProperty(global, 'window', {
-    value: {
-      executeCommand: vi.fn(),
-      cancelToken: vi.fn(),
-      events: {
-        send: vi.fn(),
-      },
-    },
-    writable: true,
-  });
-});
+import StatusBarSeparator from './StatusBarSeparator.svelte';
+import TaskIndicator from './TaskIndicator.svelte';
+
+vi.mock(import('./StatusBarSeparator.svelte'));
+
+function task(name: string, overrides: Partial<TaskInfoUI> = {}): TaskInfoUI {
+  return {
+    name,
+    state: 'running',
+    status: 'in-progress',
+    started: 0,
+    id: name,
+    cancellable: false,
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
+
   // reset store
   tasksInfo.set([]);
 });
 
-test('should not be visible when no running tasks', async () => {
+test('should not be visible when no running tasks', () => {
   const { queryByRole } = render(TaskIndicator);
   const status = queryByRole('status');
   expect(status).toBeNull();
 });
 
 test('clicking on task should execute command to display the task manager', async () => {
-  tasksInfo.set([
-    {
-      name: 'Dummy Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'dummy-task',
-      cancellable: false,
-    },
-  ]);
+  tasksInfo.set([task('Dummy Task')]);
 
   const { getByRole } = render(TaskIndicator);
   const button = getByRole('button', { name: 'Toggle Task Manager' });
-  expect(button).toBeDefined();
+  expect(button).toBeInTheDocument();
 
   await fireEvent.click(button);
 
-  await vi.waitFor(() => {
-    expect(window.executeCommand).toHaveBeenCalledWith('show-task-manager');
-  });
+  expect(window.executeCommand).toHaveBeenCalledWith('show-task-manager');
 });
 
 test('one task running should display it', async () => {
-  tasksInfo.set([
-    {
-      name: 'Dummy Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'dummy-task',
-      cancellable: false,
-    },
-  ]);
+  tasksInfo.set([task('Dummy Task')]);
 
   const { getByRole } = render(TaskIndicator);
   const status = getByRole('status');
-  expect(status).toBeDefined();
+  expect(status).toBeInTheDocument();
   expect(status.textContent).toBe('Dummy Task');
 });
 
 test('multiple tasks running should display them', async () => {
-  tasksInfo.set([
-    {
-      name: 'Foo Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'foo-task',
-      cancellable: false,
-    },
-    {
-      name: 'Bar Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'foo-task',
-      cancellable: false,
-    },
-  ]);
+  tasksInfo.set([task('Foo Task'), task('Bar Task')]);
 
   const { getByRole } = render(TaskIndicator);
   const status = getByRole('status');
-  expect(status).toBeDefined();
+  expect(status).toBeInTheDocument();
   expect(status.textContent).toBe('2 tasks running');
 });
 
 test('task with defined progress value should display it', async () => {
-  tasksInfo.set([
-    {
-      name: 'Dummy Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'dummy-task',
-      progress: 50,
-      cancellable: false,
-    },
-  ]);
+  tasksInfo.set([task('Dummy Task', { progress: 50 })]);
 
   const { getByText } = render(TaskIndicator);
   const span = getByText('50%');
-  expect(span).toBeDefined();
+  expect(span).toBeInTheDocument();
 });
 
 test('task with undefined progress value should show indeterminate progress', async () => {
-  tasksInfo.set([
-    {
-      name: 'Dummy Task',
-      state: 'running',
-      status: 'in-progress',
-      started: 0,
-      id: 'dummy-task',
-      progress: undefined, // indeterminate
-      cancellable: false,
-    },
-  ]);
+  tasksInfo.set([task('Dummy Task', { progress: undefined })]);
 
   const { getByRole } = render(TaskIndicator);
 
@@ -155,16 +102,10 @@ test('task with undefined progress value should show indeterminate progress', as
 });
 
 test('cancellable task should display cancel button', async () => {
-  const cancellableTask: TaskInfoUI = {
-    name: 'Dummy Task',
-    state: 'running',
-    status: 'in-progress',
-    started: 0,
-    id: 'dummy-task',
-    progress: undefined, // indeterminate
+  const cancellableTask = task('Dummy Task', {
     cancellable: true,
     cancellationTokenSourceId: 1234,
-  };
+  });
 
   tasksInfo.set([cancellableTask]);
 
@@ -172,7 +113,7 @@ test('cancellable task should display cancel button', async () => {
 
   // expect the cancel button to be there
   const cancelButton = getByRole('button', { name: 'Cancel task Dummy Task' });
-  expect(cancelButton).toBeDefined();
+  expect(cancelButton).toBeInTheDocument();
 
   // click on the cancel button
   await fireEvent.click(cancelButton);
@@ -182,17 +123,7 @@ test('cancellable task should display cancel button', async () => {
 });
 
 test('non cancellable task should not display cancel', async () => {
-  const nonCancellableTask: TaskInfoUI = {
-    name: 'Dummy Task',
-    state: 'running',
-    status: 'in-progress',
-    started: 0,
-    id: 'dummy-task',
-    progress: undefined, // indeterminate
-    cancellable: false,
-  };
-
-  tasksInfo.set([nonCancellableTask]);
+  tasksInfo.set([task('Dummy Task')]);
 
   render(TaskIndicator);
 
@@ -202,36 +133,45 @@ test('non cancellable task should not display cancel', async () => {
 });
 
 test('if multiple tasks in progress, no cancel button is displayed', async () => {
-  const cancellableTask1: TaskInfoUI = {
-    name: 'Dummy Task 1',
-    state: 'running',
-    status: 'in-progress',
-    started: 0,
+  const cancellableTask1 = task('Dummy Task 1', {
     id: 'dummy-task1',
-    progress: undefined,
     cancellable: true,
     cancellationTokenSourceId: 1234,
-  };
-
-  const cancellableTask2: TaskInfoUI = {
-    name: 'Dummy Task 2',
-    state: 'running',
-    status: 'in-progress',
-    started: 0,
+  });
+  const cancellableTask2 = task('Dummy Task 2', {
     id: 'dummy-task2',
-    progress: undefined,
     cancellable: true,
     cancellationTokenSourceId: 2345,
-  };
+  });
 
   tasksInfo.set([cancellableTask1, cancellableTask2]);
 
   render(TaskIndicator);
 
-  // expect no cancel button not to be there
+  // expect no cancel button
   const allButtons = screen.queryAllByRole('button');
-  // filter all buttons starting with "Cancel task"
   const cancelButtons = allButtons.filter(button => button.ariaLabel?.startsWith('Cancel task'));
-  // no button at all
   expect(cancelButtons).toHaveLength(0);
+});
+
+test('a trailing separator is rendered after the indicator only when requested and something is running', async () => {
+  tasksInfo.set([task('Dummy Task')]);
+
+  render(TaskIndicator, { trailingSeparator: true });
+
+  expect(StatusBarSeparator).toHaveBeenCalledOnce();
+});
+
+test('no trailing separator is rendered after the indicator when no task is running', async () => {
+  render(TaskIndicator, { trailingSeparator: true });
+
+  expect(StatusBarSeparator).not.toHaveBeenCalled();
+});
+
+test('no trailing separator is rendered when the caller does not ask for one', async () => {
+  tasksInfo.set([task('Dummy Task')]);
+
+  render(TaskIndicator);
+
+  expect(StatusBarSeparator).not.toHaveBeenCalled();
 });

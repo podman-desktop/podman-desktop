@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2024-2025 Red Hat, Inc.
+ * Copyright (C) 2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
+
 import '@testing-library/jest-dom/vitest';
 
 import type {
@@ -54,9 +55,9 @@ test('Check basic styling', async () => {
   const widget = screen.getByRole('button', { name: 'provider1' });
   expect(widget).toBeInTheDocument();
   expect(widget).toHaveClass('items-center');
-  expect(widget).toHaveClass('hover:bg-[var(--pd-statusbar-hover-bg)]');
-  expect(widget).toHaveClass('hover:cursor-pointer');
   expect(widget).toHaveClass('relative');
+  expect(widget).toHaveClass('cursor-pointer');
+  expect(widget.className).not.toContain('hover:bg');
   expect(widget.ariaLabel).toEqual(providerMock.name);
 });
 

@@ -121,11 +121,9 @@ test('expect hasCommand only for enabled entries with a string command', () => {
   expect(new StatusBarEntryViewModel({ enabled: true }).hasCommand()).toBe(false);
 });
 
-test('expect hover classes only with a command', () => {
-  expect(new StatusBarEntryViewModel({ enabled: true, command: 'a.b' }).hoverClasses()).toBe(
-    'hover:bg-[var(--pd-statusbar-hover-bg)] hover:cursor-pointer',
-  );
-  expect(new StatusBarEntryViewModel({ enabled: true }).hoverClasses()).toBe('');
+test('expect cursorClass to be cursor-pointer only with a command', () => {
+  expect(new StatusBarEntryViewModel({ enabled: true, command: 'a.b' }).cursorClass()).toBe('cursor-pointer');
+  expect(new StatusBarEntryViewModel({ enabled: true }).cursorClass()).toBe('');
 });
 
 test('expect executeCommand to not call anything when no command is set', async () => {

@@ -5,6 +5,15 @@ import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import { tasksInfo } from '/@/stores/tasks';
 
+import StatusBarSeparator from './StatusBarSeparator.svelte';
+
+interface Props {
+  // draw a separator after the indicator, when something follows this block
+  trailingSeparator?: boolean;
+}
+
+let { trailingSeparator = false }: Props = $props();
+
 let runningTasks = $derived($tasksInfo.filter(task => task.state === 'running'));
 
 let title: string | undefined = $derived.by(() => {
@@ -60,5 +69,7 @@ async function cancelTask(): Promise<void> {
       </div>
     {/if}
   </div>
+  {#if trailingSeparator}
+    <StatusBarSeparator />
+  {/if}
 {/if}
-

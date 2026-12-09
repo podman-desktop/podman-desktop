@@ -29,10 +29,13 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import Providers from '/@/lib/statusbar-themed/Providers.svelte';
 import ProviderWidget from '/@/lib/statusbar-themed/ProviderWidget.svelte';
+import StatusBarSeparator from '/@/lib/statusbar-themed/StatusBarSeparator.svelte';
 import { providerInfos } from '/@/stores/providers';
 
 // mock provider widget
 vi.mock(import('/@/lib/statusbar-themed/ProviderWidget.svelte'));
+// mock the separator so it can be counted
+vi.mock(import('/@/lib/statusbar-themed/StatusBarSeparator.svelte'));
 
 const EMPTY_PROVIDER_MOCK: ProviderInfo = {
   id: 'empty-provider',
@@ -150,4 +153,29 @@ test('first provider gets a top right tooltip', () => {
     entry: KUBERNETES_PROVIDER_MOCK,
     tooltipTopRight: false,
   });
+});
+
+test('a separator is rendered between providers but not before the first one', () => {
+  providerInfos.set([CONTAINER_PROVIDER_MOCK, KUBERNETES_PROVIDER_MOCK, VM_PROVIDER_MOCK]);
+
+  render(Providers);
+
+  expect(StatusBarSeparator).toHaveBeenCalledTimes(2);
+});
+
+test('a trailing separator is rendered when something follows the providers', () => {
+  providerInfos.set([CONTAINER_PROVIDER_MOCK, KUBERNETES_PROVIDER_MOCK]);
+
+  render(Providers, { trailingSeparator: true });
+
+  // one between the two providers, one after the last one
+  expect(StatusBarSeparator).toHaveBeenCalledTimes(2);
+});
+
+test('no trailing separator is rendered when there is no provider to follow', () => {
+  providerInfos.set([EMPTY_PROVIDER_MOCK]);
+
+  render(Providers, { trailingSeparator: true });
+
+  expect(StatusBarSeparator).not.toHaveBeenCalled();
 });

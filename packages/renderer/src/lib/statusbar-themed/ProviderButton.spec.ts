@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2025 Red Hat, Inc.
+ * Copyright (C) 2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
+
 import '@testing-library/jest-dom/vitest';
 
 import type { ProviderInfo } from '@desktop-framework/api';
@@ -91,4 +92,15 @@ test('expect a connection status indicator to be rendered when a provider icon i
   });
 
   expect(screen.getByLabelText('Connection Status Icon')).toBeInTheDocument();
+});
+
+test('expect no hover background but a focus-visible outline', () => {
+  render(ProviderButton, {
+    provider: PROVIDER_MOCK,
+    onclick: vi.fn(),
+  });
+
+  const button = screen.getByRole('button', { name: 'provider1' });
+  expect(button.className).not.toContain('hover:bg');
+  expect(button.className).toContain('focus-visible:outline');
 });

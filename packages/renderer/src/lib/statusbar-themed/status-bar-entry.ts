@@ -45,8 +45,8 @@ export class StatusBarEntryViewModel {
     return this.entry.enabled && typeof this.entry.command === 'string';
   }
 
-  hoverClasses(): string {
-    return this.hasCommand() ? 'hover:bg-[var(--pd-statusbar-hover-bg)] hover:cursor-pointer' : '';
+  cursorClass(): string {
+    return this.hasCommand() ? 'cursor-pointer' : '';
   }
 
   iconClass(): string | undefined {
