@@ -16,9 +16,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import type { App as ElectronApp } from 'electron';
 import { Container } from 'inversify';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
+import { SecurityRestrictions } from '/@/app/security-restrictions.js';
+import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
 
 import { module } from './$module.js';
@@ -31,4 +34,20 @@ test('should bind a single main window deferred', () => {
 
   expect(deferred.promise).toBeInstanceOf(Promise);
   expect(container.get(MainWindowDeferred)).toBe(deferred);
+});
+
+test.each<{ service: unknown; name: string }>([
+  {
+    service: SecurityRestrictions,
+    name: 'SecurityRestrictions',
+  },
+])('$name should be startup service', async ({ service }) => {
+  const app = { on: vi.fn() } as unknown as ElectronApp;
+  const container = new Container();
+  container.bind<ElectronApp>(ElectronAppSymbol).toConstantValue(app);
+  container.load(module);
+
+  const services = await container.getAllAsync(StartupService);
+
+  expect(services).toContainEqual(expect.any(service));
 });

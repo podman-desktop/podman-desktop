@@ -21,10 +21,10 @@ import { Menu } from 'electron';
 import { Container } from 'inversify';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { module as appModule } from '/@/app/$module.js';
 import type { AppPlugin } from '/@/app/app-plugin.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
-import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { WindowPlugin } from '/@/app/window-plugin.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
@@ -41,6 +41,10 @@ import { readShowTrayIconSetting } from './plugin/util/read-tray-setting.js';
 import { AnimatedDevTray } from './tray-animate-dev-icon.js';
 import { TrayMenu } from './tray-menu.js';
 
+// mocking inversify
+vi.mock(import('/@/app/$module.js'));
+vi.mock(import('/@/app/security-restrictions.js'));
+
 vi.mock(import('/@/app/app-identity-plugin.js'));
 vi.mock(import('/@/app/dev-icon-builder.js'));
 vi.mock(import('/@/util.js'));
@@ -55,7 +59,6 @@ vi.mock(import('./system/startup-install.js'));
 vi.mock(import('./plugin/util/read-tray-setting.js'));
 vi.mock(import('./tray-menu.js'));
 vi.mock(import('./tray-animate-dev-icon.js'));
-vi.mock(import('/@/app/security-restrictions.js'));
 vi.mock(import('electron-context-menu'), () => ({
   default: vi.fn(),
 }));
@@ -88,6 +91,13 @@ let CONSOLE_ERROR_ORIGINAL: typeof console.error;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(product).appId = 'io.test_app.TestApp';
+
+  // mock app module
+  vi.mocked(appModule.load).mockImplementation(options => {
+    options
+      .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
+      .toConstantValue(Promise.withResolvers<BrowserWindow>());
+  });
 
   // mock process.exit
   PROCESS_EXIT_ORIGINAL = process.exit;
@@ -122,13 +132,6 @@ test('hardware acceleration should be disabled', async () => {
   code.main([]);
 
   expect(ELECTRON_APP_MOCK.disableHardwareAcceleration).toHaveBeenCalledOnce();
-});
-
-test('security restriction should be initialized', async () => {
-  const code = new Main(ELECTRON_APP_MOCK);
-  code.main([]);
-
-  expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce();
 });
 
 test('startup services should be instantiated', async () => {
