@@ -87,6 +87,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   pendingContainerStarts.clear();
+  vi.mocked(fetchContainers).mockResolvedValue();
   getContributedMenusMock.mockResolvedValue([]);
   containersInfos.set([
     {
@@ -384,8 +385,15 @@ describe('start request', () => {
     await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
   });
 
-  test('Expect the spinner to be removed when the refresh of the containers never ends', async () => {
+  test('Expect the spinner to be removed when the refresh of the containers is too long, and its late failure logged', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let rejectRefresh: (error: Error) => void = () => {};
+    vi.mocked(fetchContainers).mockReturnValue(
+      new Promise<void>((_, reject) => {
+        rejectRefresh = reject;
+      }),
+    );
     render(ContainerActions, { container: stoppedContainer });
 
     const startButton = screen.getByRole('button', { name: 'Start Container' });
@@ -397,7 +405,12 @@ describe('start request', () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+
+    const error = new Error('refresh failed');
+    rejectRefresh(error);
+    await waitFor(() => expect(consoleErrorMock).toHaveBeenCalledWith('Unable to refresh the containers', error));
     expect(setContainerActionError).not.toHaveBeenCalled();
+    consoleErrorMock.mockRestore();
     vi.useRealTimers();
   });
 

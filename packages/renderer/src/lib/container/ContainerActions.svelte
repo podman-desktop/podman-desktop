@@ -88,11 +88,11 @@ function getStartKey(): string {
 // The containers store is only refreshed ~1.5s after the engine events. Once the start request is done, the button
 // would look idle (and clickable) while the container is already running: refresh the store right away.
 async function refreshContainers(): Promise<void> {
-  try {
-    await Promise.race([fetchContainers(), new Promise<void>(resolve => setTimeout(resolve, REFRESH_TIMEOUT_MS))]);
-  } catch (error) {
+  // handle the error on the refresh itself, so a failure happening after the timeout is still logged
+  const refresh = fetchContainers().catch((error: unknown) => {
     console.error('Unable to refresh the containers', error);
-  }
+  });
+  await Promise.race([refresh, new Promise<void>(resolve => setTimeout(resolve, REFRESH_TIMEOUT_MS))]);
 }
 
 async function startContainer(): Promise<void> {
