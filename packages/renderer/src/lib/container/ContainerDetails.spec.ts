@@ -360,4 +360,22 @@ describe('container not yet in the store', () => {
     expect(screen.queryByText('Container not found', { selector: 'h1' })).not.toBeInTheDocument();
     expect(screen.getByText('Summary')).toBeInTheDocument();
   });
+
+  test('Expect each container ID to get its own wait before not found', async () => {
+    const { rerender } = render(ContainerDetails, { containerID: 'first' });
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    // the pending wait of the previous container must not apply to the new one
+    await rerender({ containerID: 'second' });
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await screen.findByText('Container not found', { selector: 'h1' });
+
+    // an expired wait must not apply to the new one either
+    await rerender({ containerID: 'third' });
+    expect(screen.getByRole('status', { name: 'Loading container' })).toBeInTheDocument();
+    expect(screen.queryByText('Container not found', { selector: 'h1' })).not.toBeInTheDocument();
+  });
 });
