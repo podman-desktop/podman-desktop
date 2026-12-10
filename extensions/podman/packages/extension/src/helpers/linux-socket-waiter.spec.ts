@@ -18,7 +18,11 @@
 
 import { access } from 'node:fs/promises';
 
+import type { TelemetryLogger } from '@podman-desktop/api';
+import { Container } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
+
+import { TelemetryLoggerSymbol } from '/@/inject/symbols';
 
 import { LinuxSocketWaiter } from './linux-socket-waiter';
 
@@ -26,13 +30,26 @@ vi.mock(import('node:fs/promises'));
 
 const SOCKET_PATH = '/run/user/1000/podman/podman.sock';
 
+const telemetryLoggerMock: TelemetryLogger = {
+  onDidChangeEnableStates: vi.fn(),
+  isUsageEnabled: true,
+  isErrorsEnabled: true,
+  logError: vi.fn(),
+  logUsage: vi.fn(),
+  dispose: vi.fn(),
+};
+
 let linuxSocketWaiter: LinuxSocketWaiter;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   console.error = vi.fn();
-  linuxSocketWaiter = new LinuxSocketWaiter();
+
+  const container = new Container();
+  container.bind(TelemetryLoggerSymbol).toConstantValue(telemetryLoggerMock);
+  container.bind(LinuxSocketWaiter).toSelf();
+  linuxSocketWaiter = await container.getAsync(LinuxSocketWaiter);
 });
 
 test('returns true without waiting when the socket already exists', async () => {
@@ -70,4 +87,35 @@ test('returns false and logs an error when the socket does not appear after 5s',
     'Podman extension:',
     `Could not find the socket at ${SOCKET_PATH} after 5s. The command podman system service --time=0 did not work to start the podman socket.`,
   );
+});
+
+test('reports the wait duration to telemetry when the socket is found', async () => {
+  vi.mocked(access)
+    .mockRejectedValueOnce(new Error('ENOENT'))
+    .mockRejectedValueOnce(new Error('ENOENT'))
+    .mockResolvedValue(undefined);
+
+  const promise = linuxSocketWaiter.waitForSocket(SOCKET_PATH);
+  await vi.advanceTimersByTimeAsync(200);
+  await promise;
+
+  expect(telemetryLoggerMock.logUsage).toHaveBeenCalledOnce();
+  expect(telemetryLoggerMock.logUsage).toHaveBeenCalledWith('podman.linux.socketWait', {
+    found: true,
+    durationMs: 200,
+  });
+});
+
+test('reports the wait duration to telemetry when the socket is not found', async () => {
+  vi.mocked(access).mockRejectedValue(new Error('ENOENT'));
+
+  const promise = linuxSocketWaiter.waitForSocket(SOCKET_PATH);
+  await vi.advanceTimersByTimeAsync(5_000);
+  await promise;
+
+  expect(telemetryLoggerMock.logUsage).toHaveBeenCalledOnce();
+  expect(telemetryLoggerMock.logUsage).toHaveBeenCalledWith('podman.linux.socketWait', {
+    found: false,
+    durationMs: 5_000,
+  });
 });
