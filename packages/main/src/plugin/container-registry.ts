@@ -3011,12 +3011,12 @@ export class ContainerProviderRegistry {
       }
 
       const containerObject = provider.api.getContainer(id);
-      this.statsConsumerId++;
+      const consumerId = ++this.statsConsumerId;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let stream: any;
       try {
         stream = (await containerObject.stats({ stream: true })) as unknown as NodeJS.ReadableStream;
-        this.statsConsumer.set(this.statsConsumerId, stream);
+        this.statsConsumer.set(consumerId, stream);
 
         const pipeline = stream?.pipe(streamValues.withParserAsStream());
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -3024,7 +3024,7 @@ export class ContainerProviderRegistry {
           console.error('Error while grabbing stats', error);
           try {
             stream?.destroy();
-            this.statsConsumer.delete(this.statsConsumerId);
+            this.statsConsumer.delete(consumerId);
           } catch (error) {
             console.error('Error while destroying stream', error);
           }
@@ -3042,10 +3042,10 @@ export class ContainerProviderRegistry {
       } catch (error) {
         // try to destroy the stream
         stream?.destroy();
-        this.statsConsumer.delete(this.statsConsumerId);
+        this.statsConsumer.delete(consumerId);
       }
 
-      return this.statsConsumerId;
+      return consumerId;
     } catch (error) {
       telemetryOptions = { error: error };
       throw error;

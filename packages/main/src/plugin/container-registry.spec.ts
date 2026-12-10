@@ -9088,3 +9088,56 @@ describe('getImageInfo', () => {
     );
   });
 });
+
+describe('getContainerStats', () => {
+  let firstStream: PassThrough;
+  let secondStream: PassThrough;
+
+  beforeEach(() => {
+    firstStream = new PassThrough();
+    secondStream = new PassThrough();
+    const stats = vi.fn().mockResolvedValueOnce(firstStream).mockResolvedValueOnce(secondStream);
+
+    containerRegistry.addInternalProvider('podman1', {
+      name: 'podman',
+      id: 'podman1',
+      api: { getContainer: vi.fn().mockReturnValue({ stats }) } as unknown as Dockerode,
+      connection: { type: 'podman' },
+    } as InternalContainerProvider);
+  });
+
+  test('a failing stream does not unregister a stream started afterwards', async () => {
+    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const firstId = await containerRegistry.getContainerStats('podman1', 'container1', vi.fn());
+    const secondId = await containerRegistry.getContainerStats('podman1', 'container2', vi.fn());
+
+    // invalid JSON makes the parser of the first stream fail
+    firstStream.write('}');
+    await vi.waitFor(() =>
+      expect(consoleErrorMock).toHaveBeenCalledWith('Error while grabbing stats', expect.anything()),
+    );
+    expect(secondStream.destroyed).toBeFalsy();
+
+    await containerRegistry.stopContainerStats(secondId);
+
+    expect(secondId).not.toBe(firstId);
+    expect(secondStream.destroyed).toBeTruthy();
+  });
+
+  test('concurrent calls each return the id of their own stream', async () => {
+    const [firstId, secondId] = await Promise.all([
+      containerRegistry.getContainerStats('podman1', 'container1', vi.fn()),
+      containerRegistry.getContainerStats('podman1', 'container2', vi.fn()),
+    ]);
+
+    await containerRegistry.stopContainerStats(firstId);
+
+    expect(firstStream.destroyed).toBeTruthy();
+    expect(secondStream.destroyed).toBeFalsy();
+
+    await containerRegistry.stopContainerStats(secondId);
+
+    expect(secondStream.destroyed).toBeTruthy();
+  });
+});
