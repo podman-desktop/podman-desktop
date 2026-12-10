@@ -82,6 +82,7 @@ overrides:
   postcss-selector-parser@^7: ^7.1.6
   browserslist: '>=4.28.7'
   colord: '>=2.9.4'
+  css-what: ^8.1.0
   smol-toml: '>=1.7.1'
   http-cache-semantics@^4: ^4.3.0
   proxy-addr@^2: ^2.0.8
