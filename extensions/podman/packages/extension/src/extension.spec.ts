@@ -2444,8 +2444,7 @@ test.each([
 test('provider is registered with edit capabilities on Linux for QEMU machines', async () => {
   vi.mocked(extensionApi.env).isLinux = true;
   extension.initExtensionContext({ subscriptions: [] } as unknown as extensionApi.ExtensionContext);
-  const spyExecPromise = vi.spyOn(extensionApi.process, 'exec');
-  spyExecPromise.mockImplementation(
+  vi.mocked(extensionApi.process.exec).mockImplementation(
     (_command, args) =>
       new Promise<extensionApi.RunResult>((resolve, reject) => {
         if (args?.[0] === 'machine' && args?.[1] === 'inspect') {
@@ -2466,19 +2465,19 @@ test('provider is registered with edit capabilities on Linux for QEMU machines',
   });
 
   await extension.registerProviderFor(provider, podmanConfiguration, { ...machineInfo, vmType: VMTYPE.QEMU }, 'socket');
-  expect(registeredConnection?.lifecycle?.edit).toBeDefined();
+  assert(registeredConnection?.lifecycle?.edit);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_CPU, true);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_MEMORY, true);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_DISK_SIZE, true);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_ROOTFUL, true);
 
-  await registeredConnection?.lifecycle?.edit?.({} as unknown as extensionApi.LifecycleContext, {
+  await registeredConnection.lifecycle.edit({} as unknown as extensionApi.LifecycleContext, {
     'podman.machine.cpus': 2,
     'podman.machine.memory': 4 * 1024 * 1024 * 1024,
     'podman.machine.diskSize': 100 * 1024 * 1024 * 1024,
     'podman.machine.rootful': true,
   });
-  expect(spyExecPromise).toBeCalledWith(
+  expect(extensionApi.process.exec).toBeCalledWith(
     'podman',
     ['machine', 'set', machineInfo.name, '--cpus', 2, '--memory', '4096', '--disk-size', '100', '--rootful=true'],
     expect.objectContaining({ env: expect.objectContaining({ CONTAINERS_MACHINE_PROVIDER: VMTYPE.QEMU }) }),
