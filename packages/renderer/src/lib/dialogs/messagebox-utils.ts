@@ -21,18 +21,12 @@ export interface ConfirmationOptions {
   variant?: ConfirmationVariant;
   title: string;
   buttonLabel?: string;
-  /**
-   * Called if the confirmation dialog itself fails (the action is never run in that case).
-   * Defaults to logging the error to the console.
-   */
-  onError?: (err: unknown) => unknown;
 }
 
 /**
  * Utility method to create a confirmation dialog for a given action.
  * The action is only run when the user explicitly confirms. If the dialog
- * fails, the action is NOT run and the error is passed to `options.onError`
- * (logged to the console by default).
+ * fails, the action is NOT run and the error is logged to the console.
  *
  * @param func the function to call on confirmation
  * @param action the action label to use
@@ -42,9 +36,6 @@ export function withConfirmation(func: () => unknown, action: string, options: C
   const isDelete = options.variant === 'delete';
   const activationButton = isDelete ? 'Delete' : (options.buttonLabel ?? 'Continue');
   const title = options.title;
-  const onError =
-    options.onError ??
-    ((err: unknown): void => console.error(`Confirmation dialog failed, not able to ${action}`, err));
   window
     .showMessageBox({
       title,
@@ -59,6 +50,7 @@ export function withConfirmation(func: () => unknown, action: string, options: C
         }
       },
       // second argument of then(): only handles a dialog failure, never an error thrown by func
-      (err: unknown) => onError(err),
-    );
+      (err: unknown) => console.error(`Confirmation dialog failed, not able to ${action}`, err),
+    )
+    .catch((err: unknown) => console.error(`Failed to ${action}`, err));
 }
