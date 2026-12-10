@@ -26,6 +26,7 @@ import {
   clearContainerActionInProgress,
   containersEventStore,
   containersInfos,
+  fetchContainers,
   setContainerActionError,
   setContainerStatus,
 } from './containers';
@@ -130,4 +131,14 @@ test('container action helpers ignore missing containers', () => {
   setContainerActionError('missing-engine', 'missing', 'failed');
 
   expect(get(containersInfos)[0]).toBe(before);
+});
+
+test('fetchContainers refreshes the store from the engine without waiting for an event', async () => {
+  containersInfos.set([container('one', 'engine-a')]);
+  vi.mocked(window.listContainers).mockResolvedValue([]);
+
+  await fetchContainers();
+
+  expect(window.listContainers).toHaveBeenCalled();
+  expect(get(containersInfos)).toHaveLength(0);
 });

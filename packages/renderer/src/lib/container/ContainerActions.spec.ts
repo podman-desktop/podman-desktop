@@ -24,7 +24,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 
 import ContributionActions from '/@/lib/actions/ContributionActions.svelte';
 import { ContextUI } from '/@/lib/context/context';
-import { containersInfos, fetchContainers, setContainerActionError, setContainerStatus } from '/@/stores/containers';
+import {
+  containersInfos,
+  fetchContainers,
+  pendingContainerStarts,
+  setContainerActionError,
+  setContainerStatus,
+} from '/@/stores/containers';
 import { context } from '/@/stores/context';
 
 import ContainerActions from './ContainerActions.svelte';
@@ -80,6 +86,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  pendingContainerStarts.clear();
   getContributedMenusMock.mockResolvedValue([]);
   containersInfos.set([
     {
@@ -356,6 +363,42 @@ describe('start request', () => {
 
     expect(window.startContainer).toHaveBeenCalledOnce();
     expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+  });
+
+  test('Expect the Start button to stay blocked when the component is recreated', async () => {
+    const { unmount } = render(ContainerActions, { container: stoppedContainer });
+    await fireEvent.click(screen.getByRole('button', { name: 'Start Container' }));
+
+    // the containers list recreates its rows, and so this component, when the store is updated
+    unmount();
+    render(ContainerActions, { container: { ...stoppedContainer } });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+    await fireEvent.click(startButton);
+    expect(window.startContainer).toHaveBeenCalledOnce();
+
+    resolveStart();
+    await waitFor(() => expect(fetchContainers).toHaveBeenCalledOnce());
+    resolveRefresh();
+    await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+  });
+
+  test('Expect the spinner to be removed when the refresh of the containers never ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(ContainerActions, { container: stoppedContainer });
+
+    const startButton = screen.getByRole('button', { name: 'Start Container' });
+    await fireEvent.click(startButton);
+    resolveStart();
+    await waitFor(() => expect(fetchContainers).toHaveBeenCalledOnce());
+    expect(spinnerOf(startButton)).not.toHaveClass('hidden');
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await waitFor(() => expect(spinnerOf(startButton)).toHaveClass('hidden'));
+    expect(setContainerActionError).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   test('Expect no error when the refresh of the containers fails', async () => {

@@ -21,7 +21,13 @@ import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import FlatMenu from '/@/lib/ui/FlatMenu.svelte';
 import ListItemButtonIcon from '/@/lib/ui/ListItemButtonIcon.svelte';
 import { handleNavigation } from '/@/navigation';
-import { containersInfos, fetchContainers, setContainerActionError, setContainerStatus } from '/@/stores/containers';
+import {
+  containersInfos,
+  fetchContainers,
+  pendingContainerStarts,
+  setContainerActionError,
+  setContainerStatus,
+} from '/@/stores/containers';
 import { context } from '/@/stores/context';
 
 import { ContainerGroupInfoTypeUI, type ContainerInfoUI } from './ContainerInfoUI';
@@ -70,22 +76,29 @@ function handleError(errorMessage: string): void {
   setContainerActionError(container.engineId, container.id, errorMessage);
 }
 
-// The containers store is only refreshed ~1.5s after the engine events. Once the start request is done, the button
-// would look idle (and clickable) while the container is already running: refresh the store right away and keep the
-// button blocked until it is done. The local flag also survives any refresh of the store in the meantime.
-let startInProgress = $state(false);
+// max time to wait for the containers refresh: the listing waits for all the engines, one of them may never answer
+const REFRESH_TIMEOUT_MS = 5_000;
 
+let startInProgress = $derived(pendingContainerStarts.has(getStartKey()));
+
+function getStartKey(): string {
+  return `${container.engineId}:${container.id}`;
+}
+
+// The containers store is only refreshed ~1.5s after the engine events. Once the start request is done, the button
+// would look idle (and clickable) while the container is already running: refresh the store right away.
 async function refreshContainers(): Promise<void> {
   try {
-    await fetchContainers();
+    await Promise.race([fetchContainers(), new Promise<void>(resolve => setTimeout(resolve, REFRESH_TIMEOUT_MS))]);
   } catch (error) {
     console.error('Unable to refresh the containers', error);
   }
 }
 
 async function startContainer(): Promise<void> {
-  if (startInProgress) return;
-  startInProgress = true;
+  const startKey = getStartKey();
+  if (pendingContainerStarts.has(startKey)) return;
+  pendingContainerStarts.add(startKey);
   inProgress(true, 'STARTING');
   try {
     await window.startContainer(container.engineId, container.id);
@@ -94,13 +107,14 @@ async function startContainer(): Promise<void> {
     handleError(String(error));
   } finally {
     inProgress(false);
-    startInProgress = false;
+    pendingContainerStarts.delete(startKey);
   }
 }
 
 async function unpauseContainer(): Promise<void> {
-  if (startInProgress) return;
-  startInProgress = true;
+  const startKey = getStartKey();
+  if (pendingContainerStarts.has(startKey)) return;
+  pendingContainerStarts.add(startKey);
   inProgress(true, 'STARTING');
   try {
     await window.unpauseContainer(container.engineId, container.id);
@@ -109,7 +123,7 @@ async function unpauseContainer(): Promise<void> {
     handleError(String(error));
   } finally {
     inProgress(false);
-    startInProgress = false;
+    pendingContainerStarts.delete(startKey);
   }
 }
 

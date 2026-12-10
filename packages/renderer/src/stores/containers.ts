@@ -17,6 +17,7 @@
  ***********************************************************************/
 
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
+import { SvelteSet } from 'svelte/reactivity';
 import { type Writable, writable } from 'svelte/store';
 
 import { ContainerUtils } from '/@/lib/container/container-utils';
@@ -54,6 +55,10 @@ async function checkForUpdate(eventName: string): Promise<boolean> {
 }
 
 export const containersInfos: Writable<ContainerInfoUI[]> = writable([]);
+
+// pending start requests, as `engineId:containerId`. Kept outside of the components because the containers list
+// recreates its rows, and so their components, each time the store is updated
+export const pendingContainerStarts = new SvelteSet<string>();
 
 const containerUtils = new ContainerUtils();
 
