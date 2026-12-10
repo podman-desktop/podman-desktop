@@ -175,7 +175,7 @@
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsonc-parser": "^3.3.1",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "minimist": "^1.2.8",
     "msw": "^3.0.9",
     "prettier": "^3.10.2",
