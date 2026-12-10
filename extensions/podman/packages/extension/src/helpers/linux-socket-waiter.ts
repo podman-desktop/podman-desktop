@@ -18,7 +18,10 @@
 
 import { access } from 'node:fs/promises';
 
-import { injectable } from 'inversify';
+import type { TelemetryLogger } from '@podman-desktop/api';
+import { inject, injectable } from 'inversify';
+
+import { TelemetryLoggerSymbol } from '/@/inject/symbols';
 
 /**
  * Waits for the Linux podman socket created by `podman system service`.
@@ -27,23 +30,35 @@ import { injectable } from 'inversify';
 export class LinuxSocketWaiter {
   protected static readonly TIMEOUT_SECONDS = 5;
   protected static readonly POLL_INTERVAL_MS = 100;
+  protected static readonly TELEMETRY_EVENT = 'podman.linux.socketWait';
+
+  @inject(TelemetryLoggerSymbol)
+  private readonly telemetryLogger!: TelemetryLogger;
 
   /**
    * @returns true if the socket exists before the timeout, false otherwise
    */
   async waitForSocket(socketPath: string): Promise<boolean> {
-    const attempts = (LinuxSocketWaiter.TIMEOUT_SECONDS * 1000) / LinuxSocketWaiter.POLL_INTERVAL_MS;
-    for (let i = 0; i < attempts; i++) {
-      if (await this.socketExists(socketPath)) {
-        return true;
+    // report how long podman system service takes to create the socket, to tune the default timeout
+    const startTime = Date.now();
+    let found = false;
+    try {
+      const attempts = (LinuxSocketWaiter.TIMEOUT_SECONDS * 1000) / LinuxSocketWaiter.POLL_INTERVAL_MS;
+      for (let i = 0; i < attempts; i++) {
+        if (await this.socketExists(socketPath)) {
+          found = true;
+          return true;
+        }
+        await new Promise(resolve => setTimeout(resolve, LinuxSocketWaiter.POLL_INTERVAL_MS));
       }
-      await new Promise(resolve => setTimeout(resolve, LinuxSocketWaiter.POLL_INTERVAL_MS));
+      console.error(
+        'Podman extension:',
+        `Could not find the socket at ${socketPath} after ${LinuxSocketWaiter.TIMEOUT_SECONDS}s. The command podman system service --time=0 did not work to start the podman socket.`,
+      );
+      return false;
+    } finally {
+      this.telemetryLogger.logUsage(LinuxSocketWaiter.TELEMETRY_EVENT, { found, durationMs: Date.now() - startTime });
     }
-    console.error(
-      'Podman extension:',
-      `Could not find the socket at ${socketPath} after ${LinuxSocketWaiter.TIMEOUT_SECONDS}s. The command podman system service --time=0 did not work to start the podman socket.`,
-    );
-    return false;
   }
 
   protected async socketExists(socketPath: string): Promise<boolean> {
