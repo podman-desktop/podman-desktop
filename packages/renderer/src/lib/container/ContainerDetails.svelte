@@ -63,10 +63,10 @@ $effect(() => {
 
 // the container may not be in the store yet (e.g. just created), stop waiting after a while
 $effect(() => {
-  if (container) {
-    notFound = false;
-    return;
-  }
+  // reading containerID gives each container its own wait when the page is reused
+  const id = containerID;
+  notFound = false;
+  if (!id || container) return;
   const timeout = setTimeout(() => {
     notFound = true;
   }, CONTAINER_NOT_FOUND_TIMEOUT_MS);
