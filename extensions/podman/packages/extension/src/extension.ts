@@ -829,11 +829,13 @@ export async function registerProviderFor(
   socketPath: string,
 ): Promise<void> {
   const isHyperVMachine = extensionApi.env.isWindows && machineInfo.vmType === VMTYPE.HYPERV;
+  // `podman machine set` supports --cpus, --memory, --disk-size and --rootful for QEMU machines on Linux
+  const isLinuxQemuMachine = extensionApi.env.isLinux && machineInfo.vmType === VMTYPE.QEMU;
 
-  const isEditMemorySupported = extensionApi.env.isMac || isHyperVMachine;
-  const isEditCPUSupported = extensionApi.env.isMac || isHyperVMachine;
-  const isEditDiskSizeSupported = extensionApi.env.isMac;
-  const isEditRootfulSupported = extensionApi.env.isMac || extensionApi.env.isWindows;
+  const isEditMemorySupported = extensionApi.env.isMac || isHyperVMachine || isLinuxQemuMachine;
+  const isEditCPUSupported = extensionApi.env.isMac || isHyperVMachine || isLinuxQemuMachine;
+  const isEditDiskSizeSupported = extensionApi.env.isMac || isLinuxQemuMachine;
+  const isEditRootfulSupported = extensionApi.env.isMac || extensionApi.env.isWindows || isLinuxQemuMachine;
 
   const podmanInstallation = await podmanBinary.getBinaryInfo();
   const podmanVersion = podmanInstallation?.version;
@@ -898,7 +900,7 @@ export async function registerProviderFor(
       }
     },
   };
-  // support edit only on MacOS and Windows with limited editing capabilities for HyperV and WSL machines
+  // support edit on MacOS, Windows (limited capabilities for HyperV and WSL machines) and QEMU machines on Linux
   if (isEditSupported) {
     lifecycle.edit = async (context, params, logger, _token): Promise<void> => {
       let effective = false;
