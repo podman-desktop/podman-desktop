@@ -105,7 +105,7 @@ if (isAll) {
 }
 
 const xvfbArgs = ['--auto-servernum', '--server-args=-screen 0 1280x960x24', '--'];
-const playwrightArgs = ['playwright', 'test', ...files, ...extraArgs];
+const playwrightCommand = ['pnpm', 'exec', 'playwright', 'test', ...files, ...extraArgs];
 
 const binDir = resolve(REPO_ROOT, 'node_modules/.bin');
 const env = { ...process.env };
@@ -115,8 +115,8 @@ if (!env[pathKey]?.includes(binDir)) {
   env[pathKey] = `${binDir}${delimiter}${env[pathKey] ?? ''}`;
 }
 
-console.log(`Running: npx ${playwrightArgs.join(' ')}\n`);
-const result = spawnSync('xvfb-maybe', [...xvfbArgs, 'npx', ...playwrightArgs], {
+console.log(`Running: ${playwrightCommand.join(' ')}\n`);
+const result = spawnSync('xvfb-maybe', [...xvfbArgs, ...playwrightCommand], {
   stdio: 'inherit',
   shell: process.platform === 'win32',
   env,
