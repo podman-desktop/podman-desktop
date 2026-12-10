@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { ReleaseNotes } from '@desktop-framework/api';
+import { type ReleaseNotes, ReleaseNotesBannerSettings } from '@desktop-framework/api';
 import { onDestroy, onMount } from 'svelte';
 
 import DashboardSection from '/@/lib/dashboard/DashboardSection.svelte';
@@ -59,7 +59,7 @@ onDestroy(async () => {
 
 {#if showBanner && (notesAvailable || notesURL)}
   {#if enhanced}
-    <DashboardSection title="Release Notes" expandedKey="releaseNotesBanner.expanded" enhanced {onHide}>
+    <DashboardSection title="Release Notes" expandedKey="{ReleaseNotesBannerSettings.SectionName}.{ReleaseNotesBannerSettings.Expanded}" enhanced {onHide}>
       <ReleaseNotesCard {notesInfo} {notesURL} {currentVersion} {onClose} enhanced />
     </DashboardSection>
   {:else}

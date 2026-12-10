@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(window.getConfigurationValue).mockResolvedValue(true);
   vi.mocked(window.updateConfigurationValue).mockResolvedValue(undefined);
+  console.error = vi.fn();
 });
 
 // the persisted expanded state loads asynchronously on mount; wait for it before interacting
@@ -98,7 +99,6 @@ test('enhanced: toggling persists through the configuration key', async () => {
 });
 
 test('enhanced: a failed save is logged and the section keeps its new state', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.mocked(window.updateConfigurationValue).mockRejectedValue(new Error('disk full'));
   renderEnhanced();
   await waitForContent();
@@ -106,7 +106,7 @@ test('enhanced: a failed save is logged and the section keeps its new state', as
   await fireEvent.click(screen.getByRole('button', { name: 'Learning Center' }));
 
   await waitFor(() =>
-    expect(consoleError).toHaveBeenCalledWith('Failed to persist learningCenter.expanded: Error: disk full'),
+    expect(console.error).toHaveBeenCalledWith('Failed to persist learningCenter.expanded: Error: disk full'),
   );
   expect(screen.getByRole('button', { name: 'Learning Center' })).toHaveAttribute('aria-expanded', 'false');
 });

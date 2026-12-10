@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { ReleaseNotesBannerSettings } from '@desktop-framework/api';
 import { type IConfigurationNode, IConfigurationRegistry } from '@desktop-framework/api/configuration';
 import { inject, injectable } from 'inversify';
 
@@ -34,7 +35,7 @@ export class ReleaseNotesBannerInit {
           default: 'show',
           hidden: true,
         },
-        [`releaseNotesBanner.expanded`]: {
+        [`${ReleaseNotesBannerSettings.SectionName}.${ReleaseNotesBannerSettings.Expanded}`]: {
           type: 'boolean',
           default: true,
           hidden: true,
