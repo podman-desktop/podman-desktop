@@ -105,9 +105,6 @@ if (isAll) {
   process.exit(1);
 }
 
-// Run Playwright's CLI with the current Node binary rather than through `npx` and the
-// node_modules/.bin shims: on Windows with npm 11.21 (Node 24.23+), `npx playwright` looks
-// for `cli.js` outside node_modules and fails with "Cannot find module".
 const playwrightCli = createRequire(import.meta.url).resolve('@playwright/test/cli');
 const playwrightArgs = [playwrightCli, 'test', ...files, ...extraArgs];
 
@@ -115,7 +112,6 @@ console.log(`Running: playwright ${['test', ...files, ...extraArgs].join(' ')}\n
 
 let result;
 if (process.platform === 'win32') {
-  // xvfb only exists on Linux, and spawning without a shell keeps arguments with spaces intact.
   result = spawnSync(process.execPath, playwrightArgs, { stdio: 'inherit' });
 } else {
   const binDir = resolve(REPO_ROOT, 'node_modules/.bin');
