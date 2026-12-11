@@ -1,7 +1,7 @@
 <script lang="ts">
 import '@xterm/xterm/css/xterm.css';
 
-import { ErrorMessage, Link, StatusIcon, Tab } from '@podman-desktop/ui-svelte';
+import { EmptyScreen, ErrorMessage, Link, Spinner, StatusIcon, Tab } from '@podman-desktop/ui-svelte';
 import { ContainerIcon } from '@podman-desktop/ui-svelte/icons';
 import { router } from 'tinro';
 
@@ -29,8 +29,12 @@ interface Props {
 
 let { containerID }: Props = $props();
 
+// delay before giving up waiting for a container that is not in the store
+const CONTAINER_NOT_FOUND_TIMEOUT_MS = 5_000;
+
 let displayTty: boolean = $state(false);
 let hadContainer = false;
+let notFound = $state(false);
 
 let container: ContainerInfoUI | undefined = $derived($containersInfos.find(c => c.id === containerID));
 
@@ -56,6 +60,22 @@ $effect(() => {
     router.goto($lastPage.path);
   }
 });
+
+// the container may not be in the store yet (e.g. just created), stop waiting after a while
+$effect(() => {
+  // reading containerID gives each container its own wait when the page is reused
+  const id = containerID;
+  notFound = false;
+  if (!id || container) return;
+  const timeout = setTimeout(() => {
+    notFound = true;
+  }, CONTAINER_NOT_FOUND_TIMEOUT_MS);
+  return (): void => clearTimeout(timeout);
+});
+
+function goToContainers(): void {
+  router.goto('/containers');
+}
 </script>
 
 {#if container}
@@ -129,4 +149,20 @@ $effect(() => {
       {/if}
     {/snippet}
   </DetailsPage>
+{:else if notFound}
+  <DetailsPage title="Container">
+    {#snippet contentSnippet()}
+      <EmptyScreen
+        icon={ContainerIcon}
+        title="Container not found"
+        message="Container with id '{containerID}' is not available">
+        <Link on:click={goToContainers}>Go back to containers</Link>
+      </EmptyScreen>
+    {/snippet}
+  </DetailsPage>
+{:else}
+  <div class="flex flex-col h-full w-full justify-center items-center gap-2 text-(--pd-content-text)">
+    <Spinner label="Loading container" />
+    <span aria-hidden="true">Loading container...</span>
+  </div>
 {/if}
