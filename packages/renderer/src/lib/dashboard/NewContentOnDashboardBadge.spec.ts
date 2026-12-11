@@ -23,12 +23,19 @@ import { render, screen } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
 import { get } from 'svelte/store';
 import { router } from 'tinro';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
+import { isEnhancedDashboard } from '/@/stores/dashboard/dashboard-page-registry.svelte';
 import { notificationQueue } from '/@/stores/notifications';
 import { providerInfos } from '/@/stores/providers';
 
 import NewContentOnDashboardBadge from './NewContentOnDashboardBadge.svelte';
+
+vi.mock(import('/@/stores/dashboard/dashboard-page-registry.svelte'));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
 async function waitRender(): Promise<void> {
   render(NewContentOnDashboardBadge);
@@ -322,4 +329,89 @@ test('Expect to do not display the dot if a seen provider is registered again', 
   await vi.waitFor(() => expect(screen.getByLabelText('New content available')).toBeInTheDocument());
   providerInfos.set([{ ...providerInfo, internalId: 'id-registered-again' }]);
   await vi.waitFor(() => expect(screen.queryByLabelText('New content available')).not.toBeInTheDocument());
+});
+
+test.each<ProviderStatus>(['unknown', 'error', 'stopping'])(
+  'Expect to do not display the dot if the new provider has no card on the Dashboard (status %s)',
+  async status => {
+    notificationQueue.set([]);
+    providerInfos.set([]);
+    router.goto('/pods');
+    await waitRender();
+
+    providerInfos.set([{ ...providerInfo, status }]);
+    flushSync();
+
+    expect(screen.queryByLabelText('New content available')).not.toBeInTheDocument();
+  },
+);
+
+test('Expect to display the dot when a provider gets a card on the Dashboard', async () => {
+  router.goto('/');
+  notificationQueue.set([]);
+  providerInfos.set([{ ...providerInfo, status: 'unknown' }]);
+  await waitRender();
+
+  router.goto('/pods');
+  await vi.waitFor(() => expect(get(router).path).toBe('/pods'));
+
+  providerInfos.set([{ ...providerInfo, status: 'ready' }]);
+
+  await vi.waitFor(() => expect(screen.getByLabelText('New content available')).toBeInTheDocument());
+});
+
+const providerWithoutConnection: ProviderInfo = {
+  ...providerInfo,
+  containerConnections: [],
+  kubernetesConnections: [],
+  vmConnections: [],
+};
+
+test.each<{ description: string; provider: ProviderInfo }>([
+  {
+    description: 'a container connection',
+    provider: { ...providerWithoutConnection, containerConnections: [pInfo] },
+  },
+  {
+    description: 'a Kubernetes connection',
+    provider: {
+      ...providerWithoutConnection,
+      status: 'unknown',
+      kubernetesConnections: [{} as ProviderInfo['kubernetesConnections'][number]],
+    },
+  },
+  {
+    description: 'a VM connection',
+    provider: {
+      ...providerWithoutConnection,
+      vmConnections: [{} as ProviderInfo['vmConnections'][number]],
+    },
+  },
+  {
+    description: 'a container engine to set up',
+    provider: { ...providerWithoutConnection, status: 'not-installed', containerProviderConnectionCreation: true },
+  },
+])('Expect to display the dot on the enhanced Dashboard if the new provider has $description', async ({ provider }) => {
+  vi.mocked(isEnhancedDashboard).mockReturnValue(true);
+  notificationQueue.set([]);
+  providerInfos.set([]);
+  router.goto('/pods');
+  await waitRender();
+
+  providerInfos.set([provider]);
+
+  await vi.waitFor(() => expect(screen.getByLabelText('New content available')).toBeInTheDocument());
+});
+
+test('Expect to do not display the dot on the enhanced Dashboard if the new provider has nothing to show', async () => {
+  vi.mocked(isEnhancedDashboard).mockReturnValue(true);
+  notificationQueue.set([]);
+  providerInfos.set([]);
+  router.goto('/pods');
+  await waitRender();
+
+  providerInfos.set([{ ...providerWithoutConnection, status: 'ready' }]);
+  flushSync();
+
+  expect(screen.queryByLabelText('New content available')).not.toBeInTheDocument();
 });
