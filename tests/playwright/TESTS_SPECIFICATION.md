@@ -60,6 +60,11 @@ This does not isolate Podman resources, host CLI installations, registry auth,
 or system managed-configuration files. The real-home installation spec opts
 out of this redirection.
 
+On Linux, the seeded settings also set `podman.linux.socketWaitTimeout` to 30
+seconds, because CI runners can be slow to start `podman system service`.
+`customSettings` in `RunnerOptions` can override it; other platforms keep the
+extension default (5 seconds).
+
 ### Execution and selection
 
 Install dependencies and build once with `pnpm test:e2e:build`; `:run` and
@@ -623,11 +628,11 @@ It is not a general cleanup switch for every machine suite.
 
 Local-image suite extras:
 
-| Variable / prerequisite                                                                                          | Meaning                                                                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Airgap asset at `extensions/podman/packages/extension/assets/podman-image-{arch}.zst`                             | Required for the airgap-embedded scenario; produced when the app is built with `AIRGAP_DOWNLOAD=1`. Absent file skips that scenario.                                                                    |
-| `MACHINE_IMAGE_PATH`                                                                                             | Absolute path to an externally provided machine image for the second scenario; unset/empty skips it.                                                                                                    |
-| `CONTAINERS_MACHINE_PROVIDER=hyperv`                                                                             | Skips the airgap-embedded scenario (Windows airgap download embeds the WSL disktype only). With no `MACHINE_IMAGE_PATH`, the whole local-image file is skipped so hooks do not stop the default machine. |
+| Variable / prerequisite                                                               | Meaning                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Airgap asset at `extensions/podman/packages/extension/assets/podman-image-{arch}.zst` | Required for the airgap-embedded scenario; produced when the app is built with `AIRGAP_DOWNLOAD=1`. Absent file skips that scenario.                                                                     |
+| `MACHINE_IMAGE_PATH`                                                                  | Absolute path to an externally provided machine image for the second scenario; unset/empty skips it.                                                                                                     |
+| `CONTAINERS_MACHINE_PROVIDER=hyperv`                                                  | Skips the airgap-embedded scenario (Windows airgap download embeds the WSL disktype only). With no `MACHINE_IMAGE_PATH`, the whole local-image file is skipped so hooks do not stop the default machine. |
 
 ### Execution
 
