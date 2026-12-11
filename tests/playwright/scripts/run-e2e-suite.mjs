@@ -18,6 +18,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -104,22 +105,26 @@ if (isAll) {
   process.exit(1);
 }
 
-const xvfbArgs = ['--auto-servernum', '--server-args=-screen 0 1280x960x24', '--'];
-const playwrightArgs = ['playwright', 'test', ...files, ...extraArgs];
+// Run Playwright's CLI with the current Node binary rather than through `npx` and the
+// node_modules/.bin shims: on Windows with npm 11.21 (Node 24.23+), `npx playwright` looks
+// for `cli.js` outside node_modules and fails with "Cannot find module".
+const playwrightCli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+const playwrightArgs = [playwrightCli, 'test', ...files, ...extraArgs];
 
-const binDir = resolve(REPO_ROOT, 'node_modules/.bin');
-const env = { ...process.env };
+console.log(`Running: playwright ${['test', ...files, ...extraArgs].join(' ')}\n`);
 
-const pathKey = Object.keys(env).find(k => k.toUpperCase() === 'PATH') ?? 'PATH';
-if (!env[pathKey]?.includes(binDir)) {
-  env[pathKey] = `${binDir}${delimiter}${env[pathKey] ?? ''}`;
+let result;
+if (process.platform === 'win32') {
+  // xvfb only exists on Linux, and spawning without a shell keeps arguments with spaces intact.
+  result = spawnSync(process.execPath, playwrightArgs, { stdio: 'inherit' });
+} else {
+  const binDir = resolve(REPO_ROOT, 'node_modules/.bin');
+  const env = { ...process.env };
+  if (!env.PATH?.includes(binDir)) {
+    env.PATH = `${binDir}${delimiter}${env.PATH ?? ''}`;
+  }
+  const xvfbArgs = ['--auto-servernum', '--server-args=-screen 0 1280x960x24', '--'];
+  result = spawnSync('xvfb-maybe', [...xvfbArgs, process.execPath, ...playwrightArgs], { stdio: 'inherit', env });
 }
-
-console.log(`Running: npx ${playwrightArgs.join(' ')}\n`);
-const result = spawnSync('xvfb-maybe', [...xvfbArgs, 'npx', ...playwrightArgs], {
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-  env,
-});
 
 process.exit(result.status ?? 1);
