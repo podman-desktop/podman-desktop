@@ -48,17 +48,46 @@ test('expect withConfirmation not to call callback if result not OK', async () =
   });
 });
 
-test('expect withConfirmation to propagate error', async () => {
+test('expect withConfirmation not to call callback and to log the error if the dialog fails', async () => {
   const error = new Error('Dummy error');
   vi.mocked(window.showMessageBox).mockRejectedValue(error);
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
 
   const callback = vi.fn();
   withConfirmation(callback, 'Destroy world', { title: 'Destroy World?' });
 
   await vi.waitFor(() => {
-    expect(window.showMessageBox).toHaveBeenCalledOnce();
-    expect(callback).toHaveBeenCalledWith(error);
+    expect(consoleErrorSpy).toHaveBeenCalledWith('Confirmation dialog failed, not able to Destroy world', error);
   });
+  expect(window.showMessageBox).toHaveBeenCalledOnce();
+  expect(callback).not.toHaveBeenCalled();
+});
+
+test('expect withConfirmation not to call callback if the dialog fails without an error', async () => {
+  vi.mocked(window.showMessageBox).mockRejectedValue(undefined);
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+  const callback = vi.fn();
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?' });
+
+  await vi.waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
+  expect(callback).not.toHaveBeenCalled();
+});
+
+test('expect withConfirmation to call callback only once and to log the error if it throws', async () => {
+  const error = new Error('Callback error');
+  vi.mocked(window.showMessageBox).mockResolvedValue({ response: 'Continue' });
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+  const callback = vi.fn(() => {
+    throw error;
+  });
+  withConfirmation(callback, 'Destroy world', { title: 'Destroy World?' });
+
+  await vi.waitFor(() => {
+    expect(consoleErrorSpy).toHaveBeenCalledExactlyOnceWith('Failed to Destroy world', error);
+  });
+  expect(callback).toHaveBeenCalledExactlyOnceWith();
 });
 
 test('expect withConfirmation to use default variant', async () => {
