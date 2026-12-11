@@ -39,7 +39,7 @@ export class ApiSender implements ApiSenderType {
   #webContents: WebContents | undefined;
 
   get ready(): boolean {
-    return !this.#webContents;
+    return !!this.#webContents;
   }
 
   constructor(
