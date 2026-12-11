@@ -68,12 +68,14 @@
 
 ### ExtensionCatalogCard (per extension in Catalog)
 
-| Element           | Selector                                                                       |
-| ----------------- | ------------------------------------------------------------------------------ |
-| Card              | `[role="group"][aria-label="{extensionName}"]`                                 |
-| More details      | `[role="group"][aria-label="{extensionName}"] button:has-text("More details")` |
-| Install button    | `[role="group"][aria-label="{extensionName}"] button:has-text("Install")`      |
-| Already installed | text "Already installed" within card                                           |
+Use `card = '[aria-label="Catalog Extensions"] [data-testid="catalog-extension-card"]:has(a:has(:text-is("{extensionName}")))'` to identify a card by the extension name inside its details link.
+
+| Element           | Selector                                  |
+| ----------------- | ----------------------------------------- |
+| Card              | `card`                                    |
+| Details link      | `${card} a[href^="/extensions/details/"]` |
+| Install button    | `${card} button:has-text("Install")`      |
+| Already installed | text "Already installed" within card      |
 
 ## Operations
 
@@ -87,13 +89,13 @@
 
 1. Navigate to Extensions page (steps 1-2)
 2. Click Catalog: `click('button:has-text("Catalog")')`
-3. Wait for catalog cards: `wait('[role="group"][aria-label] button:has-text("More details")')`
+3. Wait for catalog cards: `wait('[aria-label="Catalog Extensions"] a[href^="/extensions/details/"]')`
 
 ### Install extension from catalog
 
 1. View extension catalog (steps 1-3)
-2. Click Install: `click('[role="group"][aria-label="{extensionName}"] button:has-text("Install")')`
-3. Wait for installed: `wait('[role="group"][aria-label="{extensionName}"] text="Already installed"', { timeout: 60000 })`
+2. Click Install: ``click(`${card} button:has-text("Install")`)``
+3. Wait for installed: ``wait(`${card} >> text="Already installed"`, { timeout: 60000 })``
 
 ### Install custom extension (OCI)
 
@@ -141,7 +143,7 @@ Returns: `ACTIVE`, `DISABLED`, `FAILED`, etc.
 - Installed extension cards use `extension.id` (e.g., "podman-desktop.podman") for the ARIA label, not the display name
 - Start/Stop/Delete buttons on cards are icon-only — use `button[aria-label="Start"]`, not `button:has-text("Start")`
 - `{extensionId}` = the full extension ID for installed cards, `{extensionName}` = short name for button aria-labels (e.g., "podman"), display name for catalog cards
-- Catalog cards use `[role="group"]`, installed cards use `[role="region"]`
+- Catalog cards use `[data-testid="catalog-extension-card"]`, installed cards use `[role="region"]`
 - Install from catalog can take 30-120s depending on extension size
 - Custom OCI install dialog stays open until you click Done
 - Start/Stop buttons swap based on current state — check status first
