@@ -18,7 +18,8 @@
 
 import { access } from 'node:fs/promises';
 
-import type { TelemetryLogger } from '@podman-desktop/api';
+import type { Configuration, TelemetryLogger } from '@podman-desktop/api';
+import { configuration } from '@podman-desktop/api';
 import { Container } from 'inversify';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -27,6 +28,7 @@ import { TelemetryLoggerSymbol } from '/@/inject/symbols';
 import { LinuxSocketWaiter } from './linux-socket-waiter';
 
 vi.mock(import('node:fs/promises'));
+vi.mock(import('@podman-desktop/api'));
 
 const SOCKET_PATH = '/run/user/1000/podman/podman.sock';
 
@@ -39,12 +41,22 @@ const telemetryLoggerMock: TelemetryLogger = {
   dispose: vi.fn(),
 };
 
+const config: Configuration = {
+  get: vi.fn(),
+  has: vi.fn(),
+  update: vi.fn(),
+};
+
 let linuxSocketWaiter: LinuxSocketWaiter;
 
 beforeEach(async () => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   console.error = vi.fn();
+  console.warn = vi.fn();
+  vi.mocked(configuration.getConfiguration).mockReturnValue(config);
+  // simulate an unset setting: get() returns the default value passed by the waiter, which is what the tests check
+  vi.mocked(config.get).mockImplementation((_section: string, defaultValue?: unknown) => defaultValue);
 
   const container = new Container();
   container.bind(TelemetryLoggerSymbol).toConstantValue(telemetryLoggerMock);
@@ -83,9 +95,39 @@ test('returns false and logs an error when the socket does not appear after 5s',
 
   await expect(promise).resolves.toBe(false);
   expect(access).toHaveBeenCalledTimes(50);
+  expect(configuration.getConfiguration).toHaveBeenCalledWith('podman');
+  expect(config.get).toHaveBeenCalledWith('linux.socketWaitTimeout', 5);
   expect(console.error).toHaveBeenCalledWith(
     'Podman extension:',
-    `Could not find the socket at ${SOCKET_PATH} after 5s. The command podman system service --time=0 did not work to start the podman socket.`,
+    `Could not find the socket at ${SOCKET_PATH} after 5s (setting podman.linux.socketWaitTimeout). The command podman system service --time=0 did not work to start the podman socket.`,
+  );
+});
+
+test('waits for the timeout set in podman.linux.socketWaitTimeout', async () => {
+  vi.mocked(config.get).mockReturnValue(30);
+  vi.mocked(access).mockRejectedValue(new Error('ENOENT'));
+
+  const promise = linuxSocketWaiter.waitForSocket(SOCKET_PATH);
+  await vi.advanceTimersByTimeAsync(30_000);
+
+  await expect(promise).resolves.toBe(false);
+  expect(access).toHaveBeenCalledTimes(300);
+  expect(console.warn).not.toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith('Podman extension:', expect.stringContaining('after 30s'));
+});
+
+test.each([0, -1, Number.NaN])('falls back to 5s when podman.linux.socketWaitTimeout is %s', async value => {
+  vi.mocked(config.get).mockReturnValue(value);
+  vi.mocked(access).mockRejectedValue(new Error('ENOENT'));
+
+  const promise = linuxSocketWaiter.waitForSocket(SOCKET_PATH);
+  await vi.advanceTimersByTimeAsync(5_000);
+
+  await expect(promise).resolves.toBe(false);
+  expect(access).toHaveBeenCalledTimes(50);
+  expect(console.warn).toHaveBeenCalledWith(
+    'Podman extension:',
+    `Ignoring invalid value ${String(value)} for podman.linux.socketWaitTimeout, using 5s.`,
   );
 });
 
