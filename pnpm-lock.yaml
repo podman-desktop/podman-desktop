@@ -219,6 +219,7 @@ overrides:
   minimatch@^9: ^9.0.9
   minimatch@^10: ^10.2.6
   minimatch@^11: ^11.0.10
+  typedoc>minimatch: ^11.0.10
   picomatch@^2: ^2.3.2
   picomatch@^3: ^3.0.2
   picomatch@^4: ^4.0.4
@@ -262,6 +263,9 @@ overrides:
   source-map-js@^1: ^1.2.2
   image-size@^2: ^2.0.4
   re2js@^2: ^2.9.1
+
+patchedDependencies:
+  typedoc@0.28.20: 750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93
 
 importers:
 
@@ -1349,7 +1353,7 @@ importers:
         version: 4.0.0
       docusaurus-plugin-typedoc:
         specifier: ^1.4.3
-        version: 1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
+        version: 1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3))
       hosted-git-info:
         specifier: ^10.1.1
         version: 10.1.1
@@ -1401,10 +1405,10 @@ importers:
         version: 4.3.5
       typedoc:
         specifier: ^0.28.20
-        version: 0.28.20(typescript@6.0.3)
+        version: 0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)
       typedoc-plugin-markdown:
         specifier: ^4.14.1
-        version: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
+        version: 4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3))
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -19178,11 +19182,11 @@ snapshots:
 
   docusaurus-plugin-goatcounter@4.0.0: {}
 
-  docusaurus-plugin-typedoc@1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
+  docusaurus-plugin-typedoc@1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
-      typedoc-docusaurus-theme: 1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
-      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
+      typedoc: 0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)
+      typedoc-docusaurus-theme: 1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3))
+      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3))
 
   dom-accessibility-api@0.5.16: {}
 
@@ -24684,21 +24688,21 @@ snapshots:
     dependencies:
       is-typedarray: 1.0.0
 
-  typedoc-docusaurus-theme@1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-docusaurus-theme@1.4.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)))(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
-      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
+      typedoc: 0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)
+      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3))
 
-  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(typescript@6.0.3)
+      typedoc: 0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3)
 
-  typedoc@0.28.20(typescript@6.0.3):
+  typedoc@0.28.20(patch_hash=750a205ad54df8ea8040a8598862cc40a40c60d0dca6ab92d43a9bbe1205fd93)(typescript@6.0.3):
     dependencies:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
       markdown-it: 14.3.3
-      minimatch: 10.2.6
+      minimatch: 11.0.11
       typescript: 6.0.3
       yaml: 2.9.1
 
