@@ -843,6 +843,21 @@ export class ColorRegistry {
       hcLight: accent1[50],
     });
 
+    // cards placed on a content-card-bg surface in the enhanced dashboard, such as the carousel cards
+    this.registerColor(`${ct}card-inner-bg`, {
+      dark: charcoal[800],
+      light: gray[25],
+      hcDark: neutral[900],
+      hcLight: gray[100],
+    });
+
+    this.registerColor(`${ct}card-inner-hover-bg`, {
+      dark: charcoal[800],
+      light: gray[25],
+      hcDark: neutral[900],
+      hcLight: gray[100],
+    });
+
     // cards placed straight on the page in the enhanced dashboard; white in light so they stand out from content-bg
     this.registerColor(`${ct}dashboard-card-bg`, {
       dark: charcoal[600],

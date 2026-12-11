@@ -161,6 +161,20 @@ function handleDashboardOrderChange(newOrdering: SvelteMap<string, number>): voi
   });
 }
 
+let column = $state<HTMLDivElement>();
+
+// hiding a section removes its focused hide button: move focus to the next section title, else the previous one,
+// else the layout menu, so keyboard users stay on the dashboard
+function hideSection(itemId: string): void {
+  const section = document.activeElement?.closest('[data-dashboard-section]');
+  if (section && column?.contains(section)) {
+    const titles = [...column.querySelectorAll<HTMLElement>('[data-section-title]')].filter(t => !section.contains(t));
+    const next = titles.find(t => section.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
+    (next ?? titles.at(-1) ?? column.querySelector<HTMLElement>('[aria-label="additionalActions"] button'))?.focus();
+  }
+  handleDashboardToggle(itemId, false);
+}
+
 // Handle dashboard section toggle changes from LayoutEditor
 function handleDashboardToggle(itemId: string, enabled: boolean): void {
   dashboardSections = dashboardSections.map(item => (item.id === itemId ? { ...item, enabled } : item));
@@ -190,16 +204,18 @@ function handleDashboardToggle(itemId: string, enabled: boolean): void {
   {#if isEnhancedDashboard()}
     <div class="flex flex-col w-full h-full" role="region" aria-label="Dashboard">
       <div
-        class="flex flex-col w-full h-full overflow-auto px-6 @container bg-(--pd-content-bg)"
+        class="flex flex-col w-full h-full overflow-auto @container bg-(--pd-content-bg)"
         role="region"
         aria-label="content">
-        <div class="mx-auto w-full max-w-[900px] flex flex-col pb-6">
+        <div
+          bind:this={column}
+          class="mx-auto flex flex-col pb-10 @max-[940px]:pb-5 [--dash-pad:2.5rem] @max-[940px]:[--dash-pad:1.25rem] w-[min(900px,100cqw-2*var(--dash-pad))] [--carousel-bleed:calc((100cqw-min(900px,100cqw-2*var(--dash-pad)))/2)]">
           <DashboardHeader title="Dashboard" actions={layoutMenu} />
           <NotificationsBox />
-          <div class="flex flex-col gap-10">
+          <div class="flex flex-col gap-10 @max-[940px]:gap-5">
             {#each sortedDashboardRegistry as dashboardRegistryItem (dashboardRegistryItem.id)}
               {@const Component = dashboardRegistryItem.component}
-              <Component enhanced />
+              <Component enhanced onHide={(): void => hideSection(dashboardRegistryItem.id)} />
             {/each}
           </div>
         </div>
