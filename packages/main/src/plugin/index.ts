@@ -516,9 +516,12 @@ export class PluginSystem {
         title: 'Open External Link?',
         message: 'Are you sure you want to open the external website?',
         detail: url,
+        detailType: 'url',
         type: 'question',
-        buttons: ['Open', 'Copy Link', 'Cancel'],
+        buttons: ['Copy Link', 'Open', 'Cancel'],
         cancelId: 2,
+        // no default button, so that Enter does not open the link without a deliberate choice
+        defaultId: -1,
       });
 
       if (result.response === 'Open') {

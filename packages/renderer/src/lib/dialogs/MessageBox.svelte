@@ -9,12 +9,19 @@ import { onDestroy, onMount } from 'svelte';
 import Markdown from '/@/lib/markdown/Markdown.svelte';
 
 import Dialog from './Dialog.svelte';
+import { parseExternalLink } from './external-link';
+import ExternalLinkHost from './ExternalLinkHost.svelte';
+import ExternalLinkUrl from './ExternalLinkUrl.svelte';
 import type { MessageBoxOptions } from './messagebox-input';
+
+const descriptionId = $props.id();
 
 let currentId = 0;
 let title: string = $state('');
 let message: string = $state('');
 let detail: string | undefined = $state();
+let detailType: MessageBoxOptions['detailType'] = $state();
+let externalLink = $derived(detail && detailType === 'url' ? parseExternalLink(detail) : undefined);
 let buttonsType: ButtonsType[] = $state([]);
 let type: DialogType | undefined = $state();
 let cancelId = $state(-1);
@@ -34,6 +41,7 @@ const showMessageBoxCallback = (messageBoxParameter: unknown): void => {
   } else {
     detail = undefined;
   }
+  detailType = options?.detailType;
 
   footerMarkdownDescription = options.footerMarkdownDescription;
 
@@ -148,7 +156,11 @@ function getInitialButtonFocus(): 'first' | 'last' | 'none' {
 </script>
 
 {#if display}
-  <Dialog title={title} onclose={onClose} initialButtonFocus={getInitialButtonFocus()}>
+  <Dialog
+    title={title}
+    onclose={onClose}
+    initialButtonFocus={getInitialButtonFocus()}
+    describedBy={externalLink ? descriptionId : undefined}>
     {#snippet icon()}
       
         {#if type === 'error' || type === 'danger'}
@@ -168,8 +180,13 @@ function getInitialButtonFocus(): 'first' | 'last' | 'none' {
 
     {#snippet content()}
       
-        <div class="leading-5" aria-label="Dialog Message">
-          <Markdown markdown={message} />
+        <div id={descriptionId}>
+          {#if externalLink}
+            <ExternalLinkHost link={externalLink} />
+          {/if}
+          <div class="leading-5" aria-label="Dialog Message">
+            <Markdown markdown={message} />
+          </div>
         </div>
 
         {#if footerMarkdownDescription}
@@ -177,7 +194,9 @@ function getInitialButtonFocus(): 'first' | 'last' | 'none' {
             <Markdown markdown={footerMarkdownDescription} />
           </div>
         {/if}
-        {#if detail}
+        {#if externalLink}
+          <ExternalLinkUrl link={externalLink} />
+        {:else if detail}
           <div class="pt-4 leading-5" aria-label="Dialog Details">{detail}</div>
         {/if}
       

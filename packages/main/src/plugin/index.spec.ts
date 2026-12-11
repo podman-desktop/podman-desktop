@@ -330,7 +330,9 @@ test('Check SecurityRestrictions on Links and user accept', async () => {
   const value = await securityRestrictionCurrentHandler.handler?.('https://www.my-custom-domain.io');
 
   expect(showMessageBoxMock).toBeCalledWith({
-    buttons: ['Open', 'Copy Link', 'Cancel'],
+    buttons: ['Copy Link', 'Open', 'Cancel'],
+    defaultId: -1,
+    detailType: 'url',
     message: 'Are you sure you want to open the external website?',
     detail: 'https://www.my-custom-domain.io',
     cancelId: 2,
@@ -357,7 +359,9 @@ test('Check SecurityRestrictions on Links and user copy link', async () => {
   const value = await securityRestrictionCurrentHandler.handler?.('https://www.my-custom-domain.io');
 
   expect(showMessageBoxMock).toBeCalledWith({
-    buttons: ['Open', 'Copy Link', 'Cancel'],
+    buttons: ['Copy Link', 'Open', 'Cancel'],
+    defaultId: -1,
+    detailType: 'url',
     message: 'Are you sure you want to open the external website?',
     detail: 'https://www.my-custom-domain.io',
     title: 'Open External Link?',
@@ -387,7 +391,9 @@ test('Check SecurityRestrictions on Links and user refuses', async () => {
 
   expect(showMessageBoxMock).toBeCalledWith({
     cancelId: 2,
-    buttons: ['Open', 'Copy Link', 'Cancel'],
+    buttons: ['Copy Link', 'Open', 'Cancel'],
+    defaultId: -1,
+    detailType: 'url',
     message: 'Are you sure you want to open the external website?',
     detail: 'https://www.my-custom-domain.io',
     title: 'Open External Link?',

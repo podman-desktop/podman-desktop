@@ -53,6 +53,10 @@ export interface MessageBoxOptions {
    */
   detail?: string;
   /**
+   * Set to 'url' when `detail` is a link the user is asked to confirm, to highlight its host name.
+   */
+  detailType?: 'url';
+  /**
    * Text for buttons.
    */
   buttons?: ButtonsType[];
