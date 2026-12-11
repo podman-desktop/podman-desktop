@@ -13,6 +13,7 @@ interface Props {
   onclose?: () => void;
   children?: Snippet;
   focusContainer?: boolean;
+  describedBy?: string;
 }
 
 let modal: HTMLDivElement;
@@ -25,6 +26,7 @@ let {
   },
   children,
   focusContainer = false,
+  describedBy,
 }: Props = $props();
 
 function getTabIndex(): number | undefined {
@@ -82,6 +84,7 @@ function handleMousedown(e: MouseEvent): void {
     class="bg-[var(--pd-modal-bg)] z-50 rounded-xl overflow-visible w-[calc(200vw-4rem)] h-fit max-w-[32rem] max-h-[calc(100vh-4rem)] border-[1px] border-[var(--pd-modal-border)]"
     role="dialog"
     aria-label={name}
+    aria-describedby={describedBy}
     aria-modal="true"
     tabindex={getTabIndex()}
     bind:this={modal}

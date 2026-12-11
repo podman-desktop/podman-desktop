@@ -23,6 +23,7 @@ export interface MessageBoxOptions {
   title: string;
   message: string;
   detail?: string;
+  detailType?: 'url';
   buttons?: ButtonsType[];
   type?: DialogType;
   defaultId?: number;

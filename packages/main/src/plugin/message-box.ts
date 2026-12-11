@@ -54,6 +54,7 @@ export class MessageBox {
       title: options.title,
       message: options.message,
       detail: options.detail,
+      detailType: options.detailType,
       buttons: options.buttons,
       type: options.type,
       defaultId: options.defaultId,

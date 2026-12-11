@@ -661,6 +661,68 @@ describe('MessageBox', () => {
     await vi.waitFor(() => expect(dialog).toHaveFocus());
   });
 
+  describe('external link', () => {
+    const options: MessageBoxOptions = {
+      id: 720,
+      title: 'Open External Link?',
+      message: 'Are you sure you want to open the external website?',
+      detail: 'https://catalog.redhat.com/software/containers',
+      detailType: 'url',
+      type: 'question',
+      buttons: ['Copy Link', 'Open', 'Cancel'],
+      cancelId: 2,
+      defaultId: -1,
+    };
+
+    test('Expect the host name and the full link to be displayed', () => {
+      showMessageBox(options);
+
+      expect(screen.getByText('This link goes to catalog.redhat.com')).toBeInTheDocument();
+      const fullLink = screen.getByRole('region', { name: 'Full link' });
+      expect(fullLink).toHaveTextContent('https://catalog.redhat.com/software/containers');
+      expect(fullLink).toHaveAttribute('tabindex', '0');
+    });
+
+    test('Expect the dialog description to contain the host name and message but not the full link', () => {
+      showMessageBox(options);
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAccessibleDescription(/This link goes to catalog\.redhat\.com/);
+      expect(dialog).toHaveAccessibleDescription(/Are you sure you want to open the external website\?/);
+      expect(dialog).not.toHaveAccessibleDescription(/software\/containers/);
+    });
+
+    test('Expect Cancel to be focused and Enter not to open the link', async () => {
+      showMessageBox(options);
+
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      await userEvent.keyboard('{Enter}');
+
+      expect(window.sendShowMessageBoxOnSelect).not.toHaveBeenCalled();
+    });
+
+    test('Expect a warning when the link contains user info', () => {
+      showMessageBox({ ...options, detail: 'https://github.com@evil.io/' });
+
+      expect(screen.getByText('This link goes to evil.io')).toBeInTheDocument();
+      expect(screen.getByText(/contains sign-in information/)).toBeInTheDocument();
+    });
+
+    test('Expect no warning when the link has no user info', () => {
+      showMessageBox(options);
+
+      expect(screen.queryByText(/contains sign-in information/)).not.toBeInTheDocument();
+    });
+
+    test('Expect no host name headline when the link has no host', () => {
+      showMessageBox({ ...options, detail: 'file:///etc/passwd' });
+
+      expect(screen.queryByText(/This link goes to/)).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Full link' })).toHaveTextContent('file:///etc/passwd');
+    });
+  });
+
   test('Expect Enter to select a default icon button', async () => {
     const idRequest = 709;
     const messageBoxOptions: MessageBoxOptions = {
