@@ -2,9 +2,9 @@
 
 ## Pre-requisites
 
-- Create Task issue `Release vX.X.X` for the current sprint (if such an issue does not already exist), then update the type to Release and assign it to yourself.
+- The bot creates the `Release vX.X.X`, `Release Notes` and `Release image` issues three weeks before the release date and assigns them from the Release Rotation sheet. Check that the assignment is correct; create them manually only if the bot could not.
 - Confirm with Podman Desktop maintainers that pending / need-to-go-in PR's have been merged.
-- Notify main contributors on Discord / Slack.
+- Notify main contributors on Discord / Slack (the bot posts the milestone status to Slack on the Mondays of release week and the week before; Discord and other channels are still manual).
 - Release notes for the blog: Communicate with the person who has been tasked with creating the documentation. If you are assigned, see the below ["Documentation"](#documentation) section.
 
 In the below example, we will pretend that we're upgrading from `0.11.0` to `0.12.0`. Please use the CORRECT release numbers as these are just example numbers.
@@ -13,11 +13,22 @@ In the below example, we will pretend that we're upgrading from `0.11.0` to `0.1
 
 Below is what a typical release week may look like (This is just an example of timeline, some tasks may require extra days to complete):
 
-- **Monday (Notify):** 48-hour notification. Communicate to maintainers and public channels a release will be cut on Wednesday and to merge any pending PRs. Inform QE team. Start work on blog post as it is usually the longest part of the release process.
+- **Monday (Notify):** 48-hour notification. The bot posts the open-issue status to the Slack channel; you confirm with maintainers and public channels that a release will be cut on Wednesday and ask them to merge any pending PRs. Start work on blog post as it is usually the longest part of the release process.
 - **Tuesday (Staging, Testing & Blog):** Stage the release (see instructions below) to create a new cut of the release to test. Test the pre-release (master branch) build briefly. Get feedback from committers (if applicable). Push the blog post for review (as it usually takes a few back-and-forth reviews on documentation).
 - **Wednesday (Release):** Cut the new release using the below release process. The release will take 24 hours for release to hit all release channels (Flatpak, Brew, Chocolatey, etc.). We aim to have a release out _by Thursday_ so we do not have any surprises leading into the weekend.
 - **Thursday (Post-release Testing & Blog):** Test the post-release build briefly for any critical bugs. Confirm that new release has been pushed to all release channels. Push the blog post live. Get a known issues list together from QE and publish to the Podman Desktop Discussions, link to this from the release notes.
 - **Friday (Communicate):** Friday is statistically the best day for new announcements. Post on internal channels. Post on reddit, hackernews, twitter, etc.
+
+## Release automation (C.H.I.P bot)
+
+Most announcements and tracking issues around a release are automated by the C.H.I.P bot. The release dates and release owners live in the _Release Rotation_ spreadsheet, which is the source of truth; the _DevList_ tab maps names to Slack and GitHub accounts. The bot runs on a schedule and needs no manual triggers:
+
+- **3 weeks before the release date:** creates the `Podman Desktop Release vX.X.X`, `Podman Desktop vX.X.X Release Notes` and `Release image for Podman Desktop vX.X.X` issues, assigned to the release owner (the image issue goes to the documentation owner), and posts them to the team Slack channel.
+- **1 week before and during release week (Mondays):** posts the milestone status to the team Slack channel: the number of open issues, the list of open issues with their assignees.
+- **Within an hour of a new pre-release appearing on GitHub:** posts a pre-release announcement to the team Slack channel asking QE and others to test it.
+- **Within an hour of the release being published** (flipped from pre-release to latest): posts a release announcement to the team Slack channel.
+
+What this means for the release owner: the 48-hour notification, the QE pre-release heads-up, the release tracking issues and the Slack publication announcement are done by the bot. The owner verifies the issue assignments in the sheet, and handles the parts that are not automatable: merging pending PRs, cutting the release, the flathub / npmjs / winget / chocolatey workflows, the GitHub discussions announcement, Reddit and the email announcements.
 
 ## Releasing on GitHub
 
@@ -65,7 +76,7 @@ Below is what a typical release week may look like (This is just an example of t
 
 The release is a **pre-release**, it means it is not yet the latest version, so no clients will automatically update to this version.
 
-Inform QE the **pre-release** is out! It allows QE (and everyone else) to download and test these binaries before they go live or are in the package managers.
+The bot announces the **pre-release** to the team Slack channel within an hour of it appearing on GitHub, so QE (and everyone else) can download and test these binaries before they go live or are in the package managers.
 
 The release may be tested using the assets generated within the pre-release.
 
@@ -201,6 +212,8 @@ The below workflow will create a PR for the Podman [website](https://podman.io) 
 1. Check that the PR has been created after the workflow at https://github.com/containers/podman.io/pull/
 
 ## Announcements
+
+The Slack announcement that the release has been published is posted automatically by the bot within an hour of the release being marked as latest. The items below remain manual.
 
 #### Release notes
 
