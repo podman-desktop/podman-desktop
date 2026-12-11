@@ -50,6 +50,7 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
     };
 
     let isHidden = false;
+    let isHovered = false;
     let popup: ReturnType<typeof mount> | undefined;
     let ariaTarget: HTMLElement | undefined;
 
@@ -111,13 +112,30 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
       }
     }
 
-    function handleFocusOut(event: FocusEvent): void {
-      if (event.relatedTarget instanceof Node && el.contains(event.relatedTarget)) return;
-      hide();
+    function handleMouseEnter(): void {
+      isHovered = true;
+      show();
     }
 
-    el.addEventListener('mouseenter', show);
-    el.addEventListener('mouseleave', hide);
+    function handleMouseLeave(): void {
+      isHovered = false;
+      // Only keyboard focus keeps the tooltip open: a mouse click also focuses a button, and the
+      // tooltip must not stick to it once the pointer leaves. Click focus does not match :focus-visible
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLElement && el.contains(focused) && focused.matches(':focus-visible'))) {
+        hide();
+      }
+    }
+
+    function handleFocusOut(event: FocusEvent): void {
+      if (event.relatedTarget instanceof Node && el.contains(event.relatedTarget)) return;
+      if (!isHovered) {
+        hide();
+      }
+    }
+
+    el.addEventListener('mouseenter', handleMouseEnter);
+    el.addEventListener('mouseleave', handleMouseLeave);
     el.addEventListener('focusin', show);
     el.addEventListener('focusout', handleFocusOut);
 
@@ -125,8 +143,8 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
       hide();
       unsubscribe();
       stopTipUpdates();
-      el.removeEventListener('mouseenter', show);
-      el.removeEventListener('mouseleave', hide);
+      el.removeEventListener('mouseenter', handleMouseEnter);
+      el.removeEventListener('mouseleave', handleMouseLeave);
       el.removeEventListener('focusin', show);
       el.removeEventListener('focusout', handleFocusOut);
     };
