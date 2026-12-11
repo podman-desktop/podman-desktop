@@ -28,7 +28,7 @@ import { WindowPlugin } from '/@/app/window-plugin.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { restoreWindow } from '/@/mainWindow.js';
 import { MainWindowDeferred } from '/@/plugin/api.js';
-import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
+import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { isLinux, isMac, isWindows, stoppedExtensions } from '/@/util.js';
 import product from '/@product.json' with { type: 'json' };
 
@@ -50,6 +50,7 @@ vi.mock(import('/@/app/dev-icon-builder.js'));
 vi.mock(import('/@/util.js'));
 vi.mock(import('/@/mainWindow.js'));
 vi.mock(import('/@/app/protocol-launcher.js'));
+vi.mock(import('/@/plugin/extension/extension-loader.js'));
 vi.mock(import('./plugin/index.js'));
 vi.mock(import('electron-util/main'), () => ({ aboutMenuItem: vi.fn() }));
 vi.mock(import('./application-menu-builder.js'));
@@ -75,7 +76,6 @@ const ELECTRON_APP_MOCK: ElectronApp = {
   setAppUserModelId: vi.fn(),
   quit: vi.fn(),
   on: vi.fn(),
-  once: vi.fn(),
   whenReady: vi.fn(),
   setAsDefaultProtocolClient: vi.fn(),
   isReady: vi.fn(),
@@ -206,6 +206,14 @@ function getElectronAppListener(event: string): Listener {
   return listener;
 }
 
+function emitBeforeQuit(event: { preventDefault: () => void }): void {
+  const listeners: Listener[] = vi
+    .mocked(ELECTRON_APP_MOCK.on)
+    .mock.calls.filter(([mEvent]) => String(mEvent) === 'before-quit')
+    .map(([, listener]) => listener);
+  listeners.forEach(listener => listener(event));
+}
+
 describe('ElectronApp#on second-instance', () => {
   beforeEach(() => {
     vi.mocked(restoreWindow).mockResolvedValue(undefined);
@@ -263,9 +271,12 @@ describe('plugin system', () => {
   let whenReady: PromiseWithResolvers<void>;
 
   beforeEach(() => {
+    stoppedExtensions.val = false;
     whenReady = Promise.withResolvers<void>();
     vi.mocked(ELECTRON_APP_MOCK.whenReady).mockReturnValue(whenReady.promise);
-    vi.mocked(PluginSystem.prototype.initExtensions).mockResolvedValue({} as ExtensionLoader);
+    const extensionLoader: unknown = Object.create(ExtensionLoader.prototype);
+    assert(extensionLoader instanceof ExtensionLoader);
+    vi.mocked(PluginSystem.prototype.initExtensions).mockResolvedValue(extensionLoader);
   });
 
   test('should set the application menu once the configuration registry and the window are ready', async () => {
@@ -317,42 +328,69 @@ describe('plugin system', () => {
   });
 
   test('should stop the extensions before quitting', async () => {
-    const extensionLoader = { asyncDispose: vi.fn().mockResolvedValue(undefined) } as unknown as ExtensionLoader;
-    vi.mocked(PluginSystem.prototype.initExtensions).mockResolvedValue(extensionLoader);
+    vi.mocked(ExtensionLoader.prototype.asyncDispose).mockResolvedValue(undefined);
     new Main(ELECTRON_APP_MOCK).main([]);
     whenReady.resolve();
     await vi.waitFor(() => expect(PluginSystem.prototype.initExtensions).toHaveBeenCalledOnce());
 
-    const beforeQuit = vi
-      .mocked(ELECTRON_APP_MOCK.once)
-      .mock.calls.find(([event]) => String(event) === 'before-quit')?.[1] as
-      | ((event: { preventDefault: () => void }) => void)
-      | undefined;
-    assert(beforeQuit);
     const event = { preventDefault: vi.fn() };
-    beforeQuit(event);
+    emitBeforeQuit(event);
 
     expect(event.preventDefault).toHaveBeenCalled();
     await vi.waitFor(() => expect(ELECTRON_APP_MOCK.quit).toHaveBeenCalled());
-    expect(extensionLoader.asyncDispose).toHaveBeenCalled();
+    expect(ExtensionLoader.prototype.asyncDispose).toHaveBeenCalled();
     expect(stoppedExtensions.val).toBe(true);
   });
 
   test('should mark the extensions as stopped when quitting before they are loaded', () => {
     new Main(ELECTRON_APP_MOCK).main([]);
 
-    const beforeQuit = vi
-      .mocked(ELECTRON_APP_MOCK.once)
-      .mock.calls.find(([event]) => String(event) === 'before-quit')?.[1] as
-      | ((event: { preventDefault: () => void }) => void)
-      | undefined;
-    assert(beforeQuit);
-    stoppedExtensions.val = false;
     const event = { preventDefault: vi.fn() };
-    beforeQuit(event);
+    emitBeforeQuit(event);
 
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(stoppedExtensions.val).toBe(true);
+  });
+
+  describe('before-quit once the extensions are loaded', () => {
+    let disposal: PromiseWithResolvers<void>;
+
+    beforeEach(async () => {
+      disposal = Promise.withResolvers<void>();
+      vi.mocked(ExtensionLoader.prototype.asyncDispose).mockReturnValue(disposal.promise);
+      new Main(ELECTRON_APP_MOCK).main([]);
+      whenReady.resolve();
+      await vi.waitFor(() => expect(PluginSystem.prototype.initExtensions).toHaveBeenCalledOnce());
+    });
+
+    test('should veto a second quit and not dispose again while the extensions are stopping', () => {
+      emitBeforeQuit({ preventDefault: vi.fn() });
+      const event = { preventDefault: vi.fn() };
+      emitBeforeQuit(event);
+
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+      expect(ExtensionLoader.prototype.asyncDispose).toHaveBeenCalledOnce();
+      expect(ELECTRON_APP_MOCK.quit).not.toHaveBeenCalled();
+    });
+
+    test('should quit and not veto the next quit once the extensions are stopped', async () => {
+      emitBeforeQuit({ preventDefault: vi.fn() });
+      disposal.resolve();
+      await vi.waitFor(() => expect(ELECTRON_APP_MOCK.quit).toHaveBeenCalledOnce());
+      const event = { preventDefault: vi.fn() };
+      emitBeforeQuit(event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(ExtensionLoader.prototype.asyncDispose).toHaveBeenCalledOnce();
+    });
+
+    test('should quit when stopping the extensions fails', async () => {
+      emitBeforeQuit({ preventDefault: vi.fn() });
+      disposal.reject(new Error('dispose failed'));
+
+      await vi.waitFor(() => expect(ELECTRON_APP_MOCK.quit).toHaveBeenCalledOnce());
+      expect(stoppedExtensions.val).toBe(true);
+    });
   });
 
   test('should not create a tray when the tray icon is disabled', async () => {

@@ -74,6 +74,7 @@ export class Main implements IDisposable {
   readonly #container = new Container();
 
   #extensionLoader: ExtensionLoader | undefined;
+  #extensionsDisposal?: Promise<void>;
   #animatedTray: AnimatedTray | undefined;
   #tray: Tray | undefined;
 
@@ -146,7 +147,7 @@ export class Main implements IDisposable {
     this.app.on('window-all-closed', this.onWindowAllClosed.bind(this));
     this.app.on('before-quit', this.onBeforeQuit.bind(this));
     this.app.on('will-quit', this.onWillQuit.bind(this));
-    this.app.once('before-quit', this.onBeforeQuitStopExtensions.bind(this));
+    this.app.on('before-quit', this.onBeforeQuitStopExtensions.bind(this));
 
     /**
      * Instantiate the startup services, after the setup that must happen before the ready event
@@ -238,17 +239,19 @@ export class Main implements IDisposable {
     this.#tray?.destroy();
   }
 
-  /**
-   * Listener for the first {@link ElectronApp.on('before-quit')} event
-   * Stops the extensions before quitting again
-   */
   protected onBeforeQuitStopExtensions(event: { preventDefault: () => void }): void {
+    if (stoppedExtensions.val) {
+      return;
+    }
     if (!this.#extensionLoader) {
       stoppedExtensions.val = true;
       return;
     }
     event.preventDefault();
-    this.#extensionLoader
+    if (this.#extensionsDisposal) {
+      return;
+    }
+    this.#extensionsDisposal = this.#extensionLoader
       .asyncDispose()
       .then(() => {
         console.log('Stopped all extensions');
