@@ -28,6 +28,8 @@ export interface StatusBarEntryDescriptor {
 }
 
 export interface StatusBarEntry {
+  // stable identifier assigned by the status bar registry; sent to the renderer for use as a component key
+  id?: string;
   text?: string;
   tooltip?: string;
   activeIconClass?: string;
