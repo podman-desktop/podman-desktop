@@ -21,43 +21,46 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ApiSender } from './api-sender.js';
 
+class TestApiSender extends ApiSender {
+  whenReady(): Promise<void> {
+    return this.ready;
+  }
+}
+
 let mainWindowDeferred: PromiseWithResolvers<BrowserWindow>;
 let extensionSystemReady: PromiseWithResolvers<void>;
 let webContents: WebContents;
-let apiSender: ApiSender;
+let apiSender: TestApiSender;
 
 beforeEach(() => {
   vi.resetAllMocks();
   mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
   extensionSystemReady = Promise.withResolvers<void>();
   webContents = { send: vi.fn(), isDestroyed: vi.fn().mockReturnValue(false) } as unknown as WebContents;
-  apiSender = new ApiSender(mainWindowDeferred, extensionSystemReady);
+  apiSender = new TestApiSender(mainWindowDeferred, extensionSystemReady);
 });
-
-// let the pending promise callbacks run
-function settle(): Promise<void> {
-  return new Promise(resolve => setImmediate(resolve));
-}
 
 async function ready(): Promise<void> {
   mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow);
   extensionSystemReady.resolve();
-  await settle();
+  await apiSender.whenReady();
 }
 
 describe('queue', () => {
-  test.each<{ scenario: string; resolve: () => void }>([
-    {
-      scenario: 'only the main window is loaded',
-      resolve: (): void => mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow),
-    },
-    { scenario: 'only the extension system is ready', resolve: (): void => extensionSystemReady.resolve() },
-  ])('should queue the events when $scenario', async ({ resolve }) => {
-    resolve();
-    await settle();
+  test('should queue the events while only the main window is loaded', async () => {
+    mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow);
+    await mainWindowDeferred.promise;
 
     apiSender.send('foo', 'hello-world');
-    await settle();
+
+    expect(webContents.send).not.toHaveBeenCalled();
+  });
+
+  test('should queue the events while only the extension system is ready', async () => {
+    extensionSystemReady.resolve();
+    await extensionSystemReady.promise;
+
+    apiSender.send('foo', 'hello-world');
 
     expect(webContents.send).not.toHaveBeenCalled();
   });
