@@ -37,14 +37,16 @@ export class ApiSender implements ApiSenderType {
   readonly #eventEmitter = new EventEmitter();
   // set once both the main window is loaded and the extension system is ready
   #webContents: WebContents | undefined;
-  // resolved once the queued events have been flushed
-  protected readonly ready: Promise<void>;
+
+  get ready(): boolean {
+    return !this.#webContents;
+  }
 
   constructor(
     @inject(MainWindowDeferred) mainWindowDeferred: PromiseWithResolvers<BrowserWindow>,
     @inject(ExtensionSystemReady) extensionSystemReady: PromiseWithResolvers<void>,
   ) {
-    this.ready = Promise.all([mainWindowDeferred.promise, extensionSystemReady.promise])
+    Promise.all([mainWindowDeferred.promise, extensionSystemReady.promise])
       .then(([mainWindow]) => {
         this.#webContents = mainWindow.webContents;
         this.#flushQueuedEvents();

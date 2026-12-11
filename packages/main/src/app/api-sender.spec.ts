@@ -21,29 +21,27 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ApiSender } from './api-sender.js';
 
-class TestApiSender extends ApiSender {
-  whenReady(): Promise<void> {
-    return this.ready;
-  }
-}
-
 let mainWindowDeferred: PromiseWithResolvers<BrowserWindow>;
 let extensionSystemReady: PromiseWithResolvers<void>;
 let webContents: WebContents;
-let apiSender: TestApiSender;
+let apiSender: ApiSender;
 
 beforeEach(() => {
   vi.resetAllMocks();
   mainWindowDeferred = Promise.withResolvers<BrowserWindow>();
   extensionSystemReady = Promise.withResolvers<void>();
   webContents = { send: vi.fn(), isDestroyed: vi.fn().mockReturnValue(false) } as unknown as WebContents;
-  apiSender = new TestApiSender(mainWindowDeferred, extensionSystemReady);
+
+  apiSender = new ApiSender(mainWindowDeferred, extensionSystemReady);
 });
 
 async function ready(): Promise<void> {
   mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow);
   extensionSystemReady.resolve();
-  await apiSender.whenReady();
+
+  await vi.waitFor(() => {
+    return expect(apiSender.ready).toBeTruthy();
+  });
 }
 
 describe('queue', () => {
