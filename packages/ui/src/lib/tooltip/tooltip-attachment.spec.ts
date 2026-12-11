@@ -333,14 +333,60 @@ describe('tooltip attachment', () => {
     const cleanup2 = tooltip('Second')(btn2);
 
     await fireEvent.mouseEnter(btn1);
-    await fireEvent.mouseEnter(btn2);
+    const firstId = screen.getByRole('tooltip').id;
+    await fireEvent.mouseLeave(btn1);
 
-    const tooltips = screen.getAllByRole('tooltip');
-    expect(tooltips).toHaveLength(2);
-    expect(new Set(tooltips.map(tooltipEl => tooltipEl.id)).size).toBe(2);
+    await fireEvent.mouseEnter(btn2);
+    const secondId = screen.getByRole('tooltip').id;
+
+    expect(firstId).toBeTruthy();
+    expect(secondId).toBeTruthy();
+    expect(secondId).not.toBe(firstId);
 
     cleanup1?.();
     cleanup2?.();
+  });
+
+  test('shows only one tooltip when one trigger is hovered and another one is focused', async () => {
+    const hovered = createButton('Start');
+    const focused = createButton('Delete');
+
+    const cleanupHovered = tooltip('Start Container')(hovered);
+    const cleanupFocused = tooltip('Delete Container')(focused);
+
+    await fireEvent.mouseEnter(hovered);
+    await fireEvent.focusIn(focused);
+
+    const tooltips = screen.getAllByRole('tooltip');
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0]).toHaveTextContent('Delete Container');
+    expect(hovered).not.toHaveAttribute('aria-describedby');
+    expect(focused).toHaveAttribute('aria-describedby', tooltips[0].id);
+
+    cleanupHovered?.();
+    cleanupFocused?.();
+  });
+
+  test('hiding a tooltip that was replaced does not hide the one shown after it', async () => {
+    const first = createButton('First');
+    const second = createButton('Second');
+
+    const cleanupFirst = tooltip('First tooltip')(first);
+    const cleanupSecond = tooltip('Second tooltip')(second);
+
+    await fireEvent.mouseEnter(first);
+    await fireEvent.mouseEnter(second);
+    await fireEvent.mouseLeave(first);
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Second tooltip');
+
+    // the first trigger can show its tooltip again, which replaces the second one
+    await fireEvent.mouseEnter(first);
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('First tooltip');
+
+    cleanupFirst?.();
+    cleanupSecond?.();
   });
 
   test('focusout does not hide when focus moves within the element', async () => {

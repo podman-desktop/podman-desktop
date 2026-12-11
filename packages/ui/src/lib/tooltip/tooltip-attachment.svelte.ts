@@ -24,6 +24,9 @@ import { addAriaDescribedBy, getTooltipAriaTarget, removeAriaDescribedBy } from 
 import { tooltipHidden } from './tooltip-store';
 import TooltipPopup, { nextTooltipId } from './TooltipPopup.svelte';
 
+// Hides the tooltip currently shown, so that at most one tooltip is visible at a time
+let hideActiveTooltip: (() => void) | undefined;
+
 export interface TooltipOptions {
   placement?: Placement;
 }
@@ -86,6 +89,10 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
       const currentTip = getTip();
       if (isHidden || !currentTip || popup) return;
 
+      // e.g. one trigger is hovered while focus moves onto another: only the latest tooltip stays
+      hideActiveTooltip?.();
+      hideActiveTooltip = hide;
+
       popup = mount(TooltipPopup, { target: document.body, props: popupProps });
       ariaTarget = getTooltipAriaTarget(el);
       updateAriaDescribedBy(currentTip);
@@ -96,6 +103,9 @@ export function tooltip(tip: string | (() => string), options?: TooltipOptions):
     function hide(): void {
       if (!popup) return;
 
+      if (hideActiveTooltip === hide) {
+        hideActiveTooltip = undefined;
+      }
       if (ariaTarget) {
         removeAriaDescribedBy(ariaTarget, tooltipId);
         ariaTarget = undefined;
