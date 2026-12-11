@@ -1,8 +1,8 @@
-diff --git a/storybook/vite.config.js b/storybook/vite.config.js
-index ba7f9e4c8a5..ec13344e4cc 100644
---- a/storybook/vite.config.js
-+++ b/storybook/vite.config.js
-@@ -31,66 +31,62 @@ import { fileURLToPath } from 'node:url';
+diff --git a/storybook/vite.config.ts b/storybook/vite.config.ts
+index 063d588763f0..2842679f162b 100644
+--- a/storybook/vite.config.ts
++++ b/storybook/vite.config.ts
+@@ -31,69 +31,74 @@ import { fileURLToPath } from 'node:url';
  
  const execAsync = promisify(exec);
  
@@ -16,7 +16,7 @@ index ba7f9e4c8a5..ec13344e4cc 100644
 -  let isRegenerating = false;
 -  let queuedRegeneration = false;
 -
--  async function regenerate(server) {
+-  async function regenerate(server: import('vite').ViteDevServer) {
 -    try {
 -      await execAsync('pnpm run storybook:css', { cwd: ROOT_DIR });
 -      console.log('[color-registry-watcher] themes.css regenerated successfully\n');
@@ -25,17 +25,32 @@ index ba7f9e4c8a5..ec13344e4cc 100644
 -        type: 'full-reload',
 -        path: '*',
 -      });
--    } catch (error) {
--      console.error('[color-registry-watcher] Failed to regenerate themes.css:', error.message);
+-    } catch (error: unknown) {
+-      console.error(
+-        '[color-registry-watcher] Failed to regenerate themes.css:',
+-        error instanceof Error ? error.message : String(error),
+-      );
 +/**
 + * Vite plugin that watches files and runs a rebuild command on change.
 + * Coalesces rapid changes so the command runs at most once at a time.
 + */
-+function createFileWatcher({ name, paths, ignored, command, invalidatePattern }) {
++function createFileWatcher({
++  name,
++  paths,
++  ignored,
++  command,
++  invalidatePattern,
++}: {
++  name: string;
++  paths: string | string[];
++  ignored?: string[];
++  command: string;
++  invalidatePattern?: string;
++}): import('vite').Plugin {
 +  let isBusy = false;
 +  let queued = false;
 +
-+  async function run(server) {
++  async function run(server: import('vite').ViteDevServer): Promise<void> {
 +    await execAsync(command, { cwd: ROOT_DIR });
 +    console.log(`[${name}] Rebuilt successfully`);
 +
@@ -53,20 +68,20 @@ index ba7f9e4c8a5..ec13344e4cc 100644
    return {
 -    name: 'color-registry-watcher',
 +    name,
-     configureServer(server) {
-       if (process.env.VITEST) return;
+     configureServer(server: import('vite').ViteDevServer): void {
+       if (process.env['VITEST']) return;
  
 -      const filesToWatch = [
 -        path.join(ROOT_DIR, 'packages/main/src/plugin/color-registry.ts'),
 -        path.join(ROOT_DIR, 'tailwind-color-palette.json'),
 -      ];
--
++      const watcher = chokidar.watch(paths, { persistent: true, ignoreInitial: true, ignored });
+ 
 -      const watcher = chokidar.watch(filesToWatch, {
 -        persistent: true,
 -        ignoreInitial: true,
 -      });
-+      const watcher = chokidar.watch(paths, { persistent: true, ignoreInitial: true, ignored });
- 
+-
 -      watcher.on('change', async changedFile => {
 -        if (isRegenerating) {
 -          queuedRegeneration = true;
@@ -76,23 +91,25 @@ index ba7f9e4c8a5..ec13344e4cc 100644
            return;
          }
 -        isRegenerating = true;
-+        isBusy = true;
- 
+-
 -        console.log(`\n[color-registry-watcher] ${path.basename(changedFile)} changed, regenerating themes.css...`);
 -        await regenerate(server);
-+        console.log(`\n[${name}] ${path.basename(changedFile)} changed, rebuilding...`);
-+        try {
-+          await run(server);
- 
+-
 -        while (queuedRegeneration) {
 -          queuedRegeneration = false;
 -          console.log('[color-registry-watcher] Processing queued change...');
 -          await regenerate(server);
++        isBusy = true;
++
++        console.log(`\n[${name}] ${path.basename(changedFile)} changed, rebuilding...`);
++        try {
++          await run(server);
++
 +          while (queued) {
 +            queued = false;
 +            await run(server);
 +          }
-+        } catch (err) {
++        } catch (err: unknown) {
 +          console.error(`[${name}] Rebuild failed:`, err);
 +        } finally {
 +          isBusy = false;
@@ -108,11 +125,15 @@ index ba7f9e4c8a5..ec13344e4cc 100644
      },
    };
  }
-@@ -108,7 +100,21 @@ export default defineConfig({
-     tailwindcss(),
-     svelte({ configFile: '../svelte.config.js', hot: true }),
-     svelteTesting(),
--    colorRegistryWatcher(),
+@@ -107,7 +112,26 @@ export default defineConfig({
+       '/@/': join(PACKAGE_ROOT, 'src') + '/',
+     },
+   },
+-  plugins: [tailwindcss(), svelte({ configFile: '../svelte.config.js' }), svelteTesting(), colorRegistryWatcher()],
++  plugins: [
++    tailwindcss(),
++    svelte({ configFile: '../svelte.config.js' }),
++    svelteTesting(),
 +    createFileWatcher({
 +      name: 'color-registry-watcher',
 +      paths: [
@@ -128,14 +149,7 @@ index ba7f9e4c8a5..ec13344e4cc 100644
 +      command: 'pnpm --filter @podman-desktop/ui-svelte build',
 +      invalidatePattern: 'packages/ui/dist',
 +    }),
-   ],
++  ],
    test: {
      include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-@@ -125,7 +131,6 @@ export default defineConfig({
-       strict: true,
-     },
-     watch: {
--      // Watch the UI package dist folder for changes
-       ignored: ['!**/node_modules/@podman-desktop/ui-svelte/**'],
-     },
-   },
+     globals: true,
