@@ -27,10 +27,14 @@ import { generatePrivateKey } from 'sshpk';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { PodmanRemoteSshTunnel } from './podman-remote-ssh-tunnel';
+import { SshHostKeyVerifier } from './ssh-known-hosts';
+
+vi.mock(import('./ssh-known-hosts'));
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.restoreAllMocks();
+  vi.mocked(SshHostKeyVerifier.prototype.verify).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -45,6 +49,10 @@ class TestPodmanRemoteSshTunnel extends PodmanRemoteSshTunnel {
 
   getSshConfig(): ConnectConfig {
     return super.getSshConfig();
+  }
+
+  verifyHostKey(key: Buffer, verify: (valid: boolean) => void): void {
+    super.verifyHostKey(key, verify);
   }
 
   registerSocketErrorHandler(socket: EventEmitter, peerSocket: { end(): unknown }, side: 'local' | 'remote'): void {
@@ -166,6 +174,45 @@ test('disconnect should clear pending reconnect timeout', () => {
 
   vi.advanceTimersByTime(30000);
   expect(connectSpy).toHaveBeenCalledTimes(1);
+});
+
+test('accepts a host key trusted by known_hosts', async () => {
+  const tunnel = new TestPodmanRemoteSshTunnel(
+    'server.example',
+    2222,
+    'foo',
+    dummyKey,
+    '/tmp/remote.sock',
+    '/tmp/local.sock',
+  );
+  const key = Buffer.from('host-key');
+  const verify = vi.fn();
+
+  tunnel.verifyHostKey(key, verify);
+
+  await vi.waitFor(() => expect(verify).toHaveBeenCalledWith(true));
+  expect(SshHostKeyVerifier.prototype.verify).toHaveBeenCalledWith('server.example', 2222, key);
+});
+
+test('rejects a host key that does not match known_hosts', async () => {
+  const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = new Error('SSH host key for [server.example]:2222 has changed.');
+  vi.mocked(SshHostKeyVerifier.prototype.verify).mockRejectedValue(error);
+  const tunnel = new TestPodmanRemoteSshTunnel(
+    'server.example',
+    2222,
+    'foo',
+    dummyKey,
+    '/tmp/remote.sock',
+    '/tmp/local.sock',
+  );
+  const verify = vi.fn();
+
+  tunnel.verifyHostKey(Buffer.from('host-key'), verify);
+
+  await expect(tunnel.isConnected()).resolves.toBe(false);
+  expect(verify).toHaveBeenCalledWith(false);
+  expect(logSpy).toHaveBeenCalledWith('SSH host key verification failed:', error);
 });
 
 test('logs safe configuration when either tunnel socket emits an error', () => {
