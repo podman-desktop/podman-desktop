@@ -252,7 +252,8 @@ const config = {
     notarize: true,
     entitlements: './buildResources/entitlements.mac.plist',
     entitlementsInherit: './buildResources/entitlements.mac.plist',
-    x64ArchFiles: 'Contents/Resources/app.asar.unpacked/**/*.node',
+    // remote extensions are single-platform payloads, identical in both universal halves
+    x64ArchFiles: '{Contents/Resources/app.asar.unpacked/**/*.node,Contents/Resources/extensions-extra/**}',
     target: {
       target: 'default',
       arch: macosArches,
