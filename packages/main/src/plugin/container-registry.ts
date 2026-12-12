@@ -109,6 +109,9 @@ const tar: { pack: (dir: string, opts?: PackOptions) => NodeJS.ReadableStream } 
 
 const DEFAULT_PROVIDER_TIMEOUT = 30;
 
+// NetworkMode values that LibPod accepts as is for the network namespace, anything else is a network name or id
+const LIBPOD_NETWORK_NAMESPACE_MODES = ['bridge', 'default', 'host', 'none', 'pasta', 'pod', 'private', 'slirp4netns'];
+
 export interface InternalContainerProvider {
   name: string;
   id: string;
@@ -2665,11 +2668,18 @@ export class ContainerProviderRegistry {
       }
     }
 
+    // the Docker NetworkMode is either a namespace mode, `container:<id>` or the name/id of a network
+    // while LibPod expects each of these in a different shape
     let netns: ContainerCreateNetNSOption | undefined;
-    if (options.HostConfig?.NetworkMode) {
-      netns = {
-        nsmode: options.HostConfig?.NetworkMode,
-      };
+    let networks: PodmanContainerCreateOptions['Networks'];
+    const networkMode = options.HostConfig?.NetworkMode;
+    if (networkMode?.startsWith('container:')) {
+      netns = { nsmode: 'container', value: networkMode.substring('container:'.length) };
+    } else if (networkMode && LIBPOD_NETWORK_NAMESPACE_MODES.includes(networkMode)) {
+      netns = { nsmode: networkMode };
+    } else if (networkMode) {
+      netns = { nsmode: 'bridge' };
+      networks = { [networkMode]: {} };
     }
 
     let seccomp_policy: string | undefined;
@@ -2753,6 +2763,7 @@ export class ContainerProviderRegistry {
       cap_drop: options.HostConfig?.CapDrop,
       privileged: options.HostConfig?.Privileged,
       netns: netns,
+      Networks: networks,
       read_only_filesystem: options.HostConfig?.ReadonlyRootfs,
       dns_server: dns_server,
       hostadd: options.HostConfig?.ExtraHosts,
