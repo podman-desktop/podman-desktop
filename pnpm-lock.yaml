@@ -983,8 +983,8 @@ importers:
         specifier: ^7.3.1
         version: 7.3.1
       '@gkoreli/ghostty-vt-js':
-        specifier: 1.11.0
-        version: 1.11.0
+        specifier: 1.11.1
+        version: 1.11.1
       '@podman-desktop/api':
         specifier: workspace:*
         version: link:../extension-api
@@ -3167,8 +3167,8 @@ packages:
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
 
-  '@gkoreli/ghostty-vt-js@1.11.0':
-    resolution: {integrity: sha512-ydI1Wt2ysWEBf64TEZy8EYNjSe1vrlZyf83/M1rIdZaOh8GLRDpfD6oEdMXbylENZuw7/3D8Ii+CgCV+sPI0Hw==}
+  '@gkoreli/ghostty-vt-js@1.11.1':
+    resolution: {integrity: sha512-8BO66xVzK8pKnD0q5TPRErojZiouU3mk4AVXbw4/yUQpFONxB6vC8p8SJRnXJJUo6eSgxb4JO56lk5Rb2l27yA==}
     engines: {bun: '>=1.4.2', node: '>=22'}
     peerDependencies:
       react: '>=18'
@@ -14988,7 +14988,7 @@ snapshots:
       '@shikijs/types': 3.23.0
       '@shikijs/vscode-textmate': 10.0.2
 
-  '@gkoreli/ghostty-vt-js@1.11.0': {}
+  '@gkoreli/ghostty-vt-js@1.11.1': {}
 
   '@grpc/grpc-js@1.14.5':
     dependencies:

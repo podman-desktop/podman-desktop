@@ -22,25 +22,42 @@ import { logControls } from './ghostty-log-controls';
 
 function setup() {
   const terminal = {
-    write: vi.fn(),
-    clearSearch: vi.fn(),
-    clearSelection: vi.fn(),
-    scrollToBottom: vi.fn(),
+    element: { style: { visibility: '' } } as HTMLElement,
+    write: vi.fn<(data: string, callback?: () => void) => void>(),
+    reset: vi.fn(),
     findNext: vi.fn().mockReturnValue(true),
     findPrevious: vi.fn().mockReturnValue(false),
   };
   return { terminal, view: logControls(terminal) };
 }
 
-test('clears screen and history in order with pending output', () => {
+test('resets both screens between log streams and hides the new cursor', () => {
   const { view, terminal } = setup();
   view.write('before');
   view.clear();
   view.write('after');
-  expect(terminal.write.mock.calls).toEqual([['before'], ['\x1b[2J\x1b[3J\x1b[H'], ['after']]);
-  expect(terminal.clearSearch).toHaveBeenCalledOnce();
-  expect(terminal.clearSelection).toHaveBeenCalledOnce();
-  expect(terminal.scrollToBottom).toHaveBeenCalledOnce();
+  expect(terminal.write.mock.calls).toEqual([['before'], ['\x1b[?25l', expect.any(Function)], ['after']]);
+  expect(terminal.reset).toHaveBeenCalledOnce();
+  const [before, hideCursor] = terminal.write.mock.invocationCallOrder;
+  const [reset] = terminal.reset.mock.invocationCallOrder;
+  expect(before).toBeLessThan(reset);
+  expect(reset).toBeLessThan(hideCursor);
+});
+
+test('a second switch keeps the previous logs hidden and out of search until both resets finish', () => {
+  const { view, terminal } = setup();
+  view.clear();
+  view.clear();
+  expect(terminal.element.style.visibility).toBe('hidden');
+  terminal.write.mock.calls[0][1]?.();
+  expect(terminal.element.style.visibility).toBe('hidden');
+  expect(view.findNext('old')).toBe(false);
+  expect(view.findPrevious('old')).toBe(false);
+  expect(terminal.findNext).not.toHaveBeenCalled();
+  expect(terminal.findPrevious).not.toHaveBeenCalled();
+  terminal.write.mock.calls[1][1]?.();
+  expect(terminal.element.style.visibility).toBe('');
+  expect(view.findPrevious('current')).toBe(true);
 });
 
 test('the next arrow moves down, the previous arrow moves up', () => {

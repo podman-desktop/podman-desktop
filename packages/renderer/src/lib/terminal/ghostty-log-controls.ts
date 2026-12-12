@@ -26,25 +26,33 @@ export interface LogControls {
 }
 
 export function logControls(
-  terminal: Pick<Terminal, 'write' | 'clearSearch' | 'clearSelection' | 'scrollToBottom' | 'findNext' | 'findPrevious'>,
+  terminal: Pick<Terminal, 'element' | 'write' | 'reset' | 'findNext' | 'findPrevious'>,
 ): LogControls {
+  const host = terminal.element;
+  const visibility = host?.style.visibility ?? '';
+  let pendingResets = 0;
+
   return {
     write(data: string): void {
       terminal.write(data);
     },
     clear(): void {
-      terminal.clearSearch();
-      terminal.clearSelection();
-      terminal.scrollToBottom();
-      // Keep this in the same queue as the output. ED 2 alone leaves old logs searchable.
-      terminal.write('\x1b[2J\x1b[3J\x1b[H');
+      // Pending output can span several frames. Keep the old container hidden and
+      // unsearchable until the last queued reset has cleared both screens.
+      pendingResets++;
+      if (host) host.style.visibility = 'hidden';
+      terminal.reset();
+      terminal.write('\x1b[?25l', () => {
+        pendingResets--;
+        if (host && pendingResets === 0) host.style.visibility = visibility;
+      });
     },
     // The down arrow goes toward newer lines. Ghostty calls this direction "previous".
     findNext(text: string): boolean {
-      return terminal.findPrevious(text);
+      return pendingResets === 0 && terminal.findPrevious(text);
     },
     findPrevious(text: string): boolean {
-      return terminal.findNext(text);
+      return pendingResets === 0 && terminal.findNext(text);
     },
   };
 }
