@@ -141,7 +141,7 @@ onDestroy(() => {
       <TerminalSearchControls search={ghostView} />
     {/if}
     <div class="relative min-h-0 flex-1 bg-[var(--pd-terminal-background)] p-[5px] pr-0">
-      <div class="h-full overflow-hidden" role="term" bind:this={ghostHost}></div>
+      <div class="h-full overflow-hidden" role="group" aria-label="Container logs" bind:this={ghostHost}></div>
       {#if ghostView}
         {#key container.id}
           <ContainerDetailsLogsClear terminal={ghostView} {container} />

@@ -133,6 +133,7 @@ test('opt-in log view ignores stale container callbacks and stops on unmount', a
   vi.mocked(openLogView).mockResolvedValue(view);
   const { rerender, unmount } = render(ContainerDetailsLogs, { container });
   await vi.waitFor(() => expect(window.logsContainer).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(openLogView).mock.calls[0][0]).toHaveAttribute('aria-label', 'Container logs');
   const first = vi.mocked(window.logsContainer).mock.calls[0][0];
   first.callback('data', 'first');
   expect(view.write).toHaveBeenCalledWith('first\r');
