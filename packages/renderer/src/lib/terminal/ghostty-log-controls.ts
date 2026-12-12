@@ -1,0 +1,50 @@
+/**********************************************************************
+ * Copyright (C) 2026 Goga Koreli
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ***********************************************************************/
+
+import type { Terminal } from '@gkoreli/ghostty-vt-js/browser-terminal';
+
+export interface LogControls {
+  write(data: string): void;
+  clear(): void;
+  findNext(text: string): boolean;
+  findPrevious(text: string): boolean;
+}
+
+export function logControls(
+  terminal: Pick<Terminal, 'write' | 'clearSearch' | 'clearSelection' | 'scrollToBottom' | 'findNext' | 'findPrevious'>,
+): LogControls {
+  return {
+    write(data: string): void {
+      terminal.write(data);
+    },
+    clear(): void {
+      terminal.clearSearch();
+      terminal.clearSelection();
+      terminal.scrollToBottom();
+      // Keep this in the same queue as the output. ED 2 alone leaves old logs searchable.
+      terminal.write('\x1b[2J\x1b[3J\x1b[H');
+    },
+    // The down arrow goes toward newer lines. Ghostty calls this direction "previous".
+    findNext(text: string): boolean {
+      return terminal.findPrevious(text);
+    },
+    findPrevious(text: string): boolean {
+      return terminal.findNext(text);
+    },
+  };
+}

@@ -20,8 +20,9 @@ import '@testing-library/jest-dom/vitest';
 
 import { render, screen } from '@testing-library/svelte';
 import { Terminal } from '@xterm/xterm';
-import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
+import { openLogView } from '/@/lib/terminal/ghostty-log-view';
 import { containerLogsClearTimestamps } from '/@/stores/container-logs';
 
 import ContainerDetailsLogs from './ContainerDetailsLogs.svelte';
@@ -29,6 +30,11 @@ import type { ContainerInfoUI } from './ContainerInfoUI';
 
 vi.mock(import('@xterm/addon-search'));
 vi.mock(import('@xterm/xterm'));
+vi.mock(import('/@/lib/terminal/ghostty-log-view'), () => ({ openLogView: vi.fn() }));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 beforeAll(() => {
   Object.defineProperty(global, 'window', {
@@ -119,4 +125,38 @@ test('log data is written as-is, without stripping a multiplexed header', async 
   await vi.waitFor(() => {
     expect(Terminal.prototype.write).toHaveBeenCalledWith(`${fakeHeader}${payload}\r`);
   });
+});
+
+test('opt-in log view ignores stale container callbacks and stops on unmount', async () => {
+  vi.stubEnv('VITE_PODMAN_LOG_ENGINE', 'ghostty');
+  const view = { write: vi.fn(), clear: vi.fn(), findNext: vi.fn(), findPrevious: vi.fn() };
+  vi.mocked(openLogView).mockResolvedValue(view);
+  const { rerender, unmount } = render(ContainerDetailsLogs, { container });
+  await vi.waitFor(() => expect(window.logsContainer).toHaveBeenCalledTimes(1));
+  const first = vi.mocked(window.logsContainer).mock.calls[0][0];
+  first.callback('data', 'first');
+  expect(view.write).toHaveBeenCalledWith('first\r');
+  expect(Terminal.prototype.open).not.toHaveBeenCalled();
+
+  await rerender({ container: { ...container, id: 'second' } });
+  await vi.waitFor(() => expect(window.logsContainer).toHaveBeenCalledTimes(2));
+  const second = vi.mocked(window.logsContainer).mock.calls[1][0];
+  expect(second.containerId).toBe('second');
+  first.callback('data', 'stale');
+  second.callback('data', 'current');
+  unmount();
+  expect(vi.mocked(openLogView).mock.calls[0][1].aborted).toBe(true);
+  second.callback('data', 'late');
+  expect(view.write.mock.calls).toEqual([['first\r'], ['current\r']]);
+});
+
+test('falls back to xterm and subscribes once if the opt-in renderer cannot start', async () => {
+  vi.stubEnv('VITE_PODMAN_LOG_ENGINE', 'ghostty');
+  vi.mocked(openLogView).mockRejectedValue(new Error('WASM unavailable'));
+  render(ContainerDetailsLogs, { container });
+  await vi.waitFor(() => expect(window.logsContainer).toHaveBeenCalledTimes(1));
+  expect(openLogView).toHaveBeenCalledOnce();
+  expect(Terminal.prototype.open).toHaveBeenCalledOnce();
+  vi.mocked(window.logsContainer).mock.calls[0][0].callback('data', 'fallback');
+  expect(Terminal.prototype.write).toHaveBeenCalledWith('fallback\r');
 });

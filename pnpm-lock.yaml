@@ -982,6 +982,9 @@ importers:
       '@fortawesome/free-solid-svg-icons':
         specifier: ^7.3.1
         version: 7.3.1
+      '@gkoreli/ghostty-vt-js':
+        specifier: 1.9.1
+        version: 1.9.1
       '@podman-desktop/api':
         specifier: workspace:*
         version: link:../extension-api
@@ -3163,6 +3166,15 @@ packages:
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
+
+  '@gkoreli/ghostty-vt-js@1.9.1':
+    resolution: {integrity: sha512-fkigUplsyZVvu6hO5salog2/1kdurqZKuzrm+zuE9QuqLvxzw/PRsILPiY/ndbY2AQXD8VyXVC1Dr1Vko/x44Q==}
+    engines: {bun: '>=1.4.2', node: '>=22'}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@grpc/grpc-js@1.14.5':
     resolution: {integrity: sha512-7VZM+SVdEcUUqSQeNI3zM8Qs/BhQKZndPo2h5VkYkAM8Iz0wJIa8mKV5ekQGqG8UUsnkQ0NMxIxwkIHYvj0qOw==}
@@ -14975,6 +14987,8 @@ snapshots:
       '@shikijs/themes': 3.23.0
       '@shikijs/types': 3.23.0
       '@shikijs/vscode-textmate': 10.0.2
+
+  '@gkoreli/ghostty-vt-js@1.9.1': {}
 
   '@grpc/grpc-js@1.14.5':
     dependencies:
