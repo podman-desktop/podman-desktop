@@ -17,22 +17,13 @@
  ***********************************************************************/
 
 import { TerminalSettings } from '@desktop-framework/api/terminal';
-import { init, setGhosttyWasmUrl, Terminal } from '@gkoreli/ghostty-vt-js/browser-terminal';
+import { init, setGhosttyWasmUrl, Terminal } from '@gkoreli/ghostty-vt-js';
 import wasmUrl from '@gkoreli/ghostty-vt-js/wasm?url';
 
 import { type LogControls, logControls } from './ghostty-log-controls';
 import { getTerminalTheme } from './terminal-theme';
 
-let ready: Promise<void> | undefined;
-
-function loadEngine(): Promise<void> {
-  setGhosttyWasmUrl(wasmUrl);
-  ready ??= init().catch((error: unknown) => {
-    ready = undefined;
-    throw error;
-  });
-  return ready;
-}
+setGhosttyWasmUrl(wasmUrl);
 
 export async function openLogView(host: HTMLElement, signal: AbortSignal): Promise<LogControls | undefined> {
   const read = (setting: string): Promise<number | undefined> =>
@@ -41,7 +32,7 @@ export async function openLogView(host: HTMLElement, signal: AbortSignal): Promi
     read(TerminalSettings.FontSize),
     read(TerminalSettings.LineHeight),
     read(TerminalSettings.Scrollback),
-    loadEngine(),
+    init(),
   ]);
   if (signal.aborted) return;
 

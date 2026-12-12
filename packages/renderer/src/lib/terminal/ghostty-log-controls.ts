@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { Terminal } from '@gkoreli/ghostty-vt-js/browser-terminal';
+import type { Terminal } from '@gkoreli/ghostty-vt-js';
 
 export interface LogControls {
   write(data: string): void;
