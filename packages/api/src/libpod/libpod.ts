@@ -112,6 +112,13 @@ export interface ContainerCreateOptions {
   cap_drop?: Array<string>;
   privileged?: boolean;
   netns?: ContainerCreateNetNSOption;
+  // user-defined networks to join, keyed by network name or id, requires netns.nsmode to be 'bridge'
+  Networks?: {
+    [key: string]: {
+      aliases?: string[];
+      interface_name?: string;
+    };
+  };
   read_only_filesystem?: boolean;
   dns_server?: Array<Array<number>>;
   hostadd?: Array<string>;
