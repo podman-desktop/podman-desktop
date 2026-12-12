@@ -5503,7 +5503,7 @@ describe('createContainerLibPod', () => {
             ReadOnly: false,
           },
         ],
-        NetworkMode: 'mode',
+        NetworkMode: 'host',
         SecurityOpt: ['default', 'label=disable'],
         PortBindings: {
           '8080': [
@@ -5558,7 +5558,7 @@ describe('createContainerLibPod', () => {
         },
       ],
       netns: {
-        nsmode: 'mode',
+        nsmode: 'host',
       },
       seccomp_policy: 'default',
       selinux_opts: ['disable'],
@@ -5658,7 +5658,7 @@ describe('createContainerLibPod', () => {
             CgroupPermissions: '',
           },
         ],
-        NetworkMode: 'mode',
+        NetworkMode: 'host',
         AutoRemove: true,
       },
       Cmd: ['cmd'],
@@ -5670,7 +5670,7 @@ describe('createContainerLibPod', () => {
       name: options.name,
       devices: [{ path: 'nvidia.com/gpu=all' }],
       netns: {
-        nsmode: 'mode',
+        nsmode: 'host',
       },
       command: options.Cmd,
       entrypoint: [options.Entrypoint as string],
@@ -5853,6 +5853,52 @@ describe('createContainerLibPod', () => {
       }),
     );
   });
+
+  test.each([
+    { NetworkMode: 'bridge', netns: { nsmode: 'bridge' }, Networks: undefined },
+    { NetworkMode: 'host', netns: { nsmode: 'host' }, Networks: undefined },
+    { NetworkMode: 'none', netns: { nsmode: 'none' }, Networks: undefined },
+    { NetworkMode: 'network-id', netns: { nsmode: 'bridge' }, Networks: { 'network-id': {} } },
+    {
+      NetworkMode: 'container:container-id',
+      netns: { nsmode: 'container', value: 'container-id' },
+      Networks: undefined,
+    },
+  ])(
+    'check that NetworkMode=$NetworkMode is converted to the libPod network options',
+    async ({ NetworkMode, netns, Networks }) => {
+      const dockerAPI = {
+        getContainer: vi.fn(),
+      } as unknown as Dockerode;
+      const libpodAPI = {
+        createPodmanContainer: vi.fn(),
+      } as unknown as LibPod;
+
+      containerRegistry.addInternalProvider('podman1', {
+        name: 'podman',
+        id: 'podman1',
+        api: dockerAPI,
+        libpodApi: libpodAPI,
+        connection: {
+          type: 'podman',
+        },
+      } as unknown as InternalContainerProvider);
+
+      vi.mocked(dockerAPI.getContainer).mockReturnValue({
+        start: vi.fn(),
+      } as unknown as Dockerode.Container);
+      vi.mocked(libpodAPI.createPodmanContainer).mockResolvedValue({ Id: 'id', Warnings: [] });
+      vi.spyOn(containerRegistry, 'attachToContainer').mockResolvedValue();
+
+      await containerRegistry.createContainer('podman1', {
+        Image: 'image',
+        HostConfig: { NetworkMode },
+        Secrets: [{ Source: 'my-secret', Target: '/tmp/secret' }],
+      });
+
+      expect(libpodAPI.createPodmanContainer).toHaveBeenCalledWith(expect.objectContaining({ netns, Networks }));
+    },
+  );
 
   test('check that empty env values and values containing = are kept', async () => {
     const dockerAPI = {
