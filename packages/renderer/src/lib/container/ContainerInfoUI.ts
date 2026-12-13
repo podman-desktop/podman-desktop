@@ -63,7 +63,7 @@ export interface ContainerInfoUI {
   displayPort: string;
   command?: string;
   hasPublicPort: boolean;
-  openingUrl?: string;
+  openingUrls?: string[];
   groupInfo: ContainerGroupPartInfoUI;
   selected: boolean;
   created: number;

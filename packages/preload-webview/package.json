@@ -1,14 +1,14 @@
 {
   "name": "preload-webview",
-  "version": "1.31.0-next",
+  "version": "1.32.0-next",
   "license": "apache-2.0",
   "type": "module",
   "private": true,
   "devDependencies": {
     "@desktop-framework/api": "workspace:*",
     "@podman-desktop/webview-api": "workspace:*",
-    "electron": "45.2.3",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "electron": "45.6.1",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

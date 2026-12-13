@@ -346,7 +346,6 @@ async function checkContourPodsInTerminal(page: Page, containerName: string): Pr
   const containerDetailsPage = new ContainerDetailsPage(page, containerName);
   await containerDetailsPage.activateTab('Terminal');
   await playExpect(containerDetailsPage.terminalContent).toBeVisible();
-  await page.waitForTimeout(2_000);
 
   try {
     await playExpect(containerDetailsPage.terminalContent).toContainText(/contour-\S+\s+1\/1\s+Running\s+\d+\s+\S+/);

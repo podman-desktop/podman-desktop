@@ -467,6 +467,7 @@ test('expect isProviderContainerConnection returns true with a ProviderContainer
     lifecycleMethods: undefined,
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -485,6 +486,7 @@ test('expect isProviderContainerConnection returns false with a ProviderKubernet
     lifecycleMethods: undefined,
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1043,6 +1045,7 @@ describe('should send events when starting a container connection', async () => 
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -1166,6 +1169,7 @@ test('should send events when starting a Kubernetes connection', async () => {
     endpoint: { apiURL: 'endpoint' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1220,6 +1224,7 @@ test('should send events when starting a VM connection', async () => {
     name: 'connection',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'started',
@@ -1273,6 +1278,7 @@ test('should persist error in connectionErrors map when start fails', async () =
     endpoint: { socketPath: '/endpoint1.sock' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1337,6 +1343,7 @@ test('should clear error from connectionErrors map when start succeeds', async (
     endpoint: { apiURL: 'endpoint' },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1395,6 +1402,7 @@ describe('when auto-starting a container connection', async () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -1577,6 +1585,7 @@ test('should send events when stopping a container connection', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1652,6 +1661,7 @@ test('should send events when container connection status change', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1735,6 +1745,7 @@ test('should send events when stopping a Kubernetes connection', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1789,6 +1800,7 @@ test('should send events when stopping a VM connection', async () => {
     name: 'connection',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1892,6 +1904,7 @@ test('should retrieve context of container provider', async () => {
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     status: 'stopped',
@@ -1951,6 +1964,7 @@ test('should retrieve context of kubernetes provider', async () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'stopped',
@@ -2011,6 +2025,7 @@ test('should retrieve context of VM provider', async () => {
       name: 'connection',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'stopped',
@@ -2883,6 +2898,7 @@ describe('shellInProviderConnection', () => {
       },
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -2980,6 +2996,7 @@ describe('shellInProviderConnection', () => {
       name: 'connection',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
       status: 'started',
@@ -3187,5 +3204,219 @@ test('getConnectionFactories should return the connection factories', async () =
     creationButtonTitle: 'a creation Button Title',
     emptyConnectionMarkdownDescription: 'an empty connection markdown description for provider 2',
     images: provider2Images,
+  });
+});
+
+test('should not set canRestart when the connection does not implement restart', () => {
+  const provider = providerRegistry.createProvider('id', 'name', {
+    id: 'internal',
+    name: 'internal',
+    status: 'installed',
+  });
+  provider.registerContainerProviderConnection({
+    name: 'connection',
+    displayName: 'connection',
+    type: 'podman',
+    lifecycle: {
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
+    endpoint: {
+      socketPath: '/endpoint1.sock',
+    },
+    status: () => 'started',
+  });
+
+  const [providerInfo] = providerRegistry.getProviderInfos();
+
+  expect(providerInfo?.containerConnections[0]?.canStart).toBe(true);
+  expect(providerInfo?.containerConnections[0]?.canRestart).toBe(false);
+});
+
+describe('restartProviderConnection', () => {
+  const restartMock = vi.fn();
+  const startMock = vi.fn();
+  const stopMock = vi.fn();
+  let containerConnection: ProviderContainerConnectionInfo;
+
+  beforeEach(() => {
+    const provider = providerRegistry.createProvider('id', 'name', {
+      id: 'internal',
+      name: 'internal',
+      status: 'installed',
+    });
+    containerConnection = {
+      connectionType: 'container',
+      name: 'connection',
+      displayName: 'connection',
+      type: 'podman',
+      endpoint: {
+        socketPath: '/endpoint1.sock',
+      },
+      canStart: false,
+      canStop: false,
+      canRestart: false,
+      canEdit: false,
+      canDelete: false,
+      status: 'started',
+    };
+
+    provider.registerContainerProviderConnection({
+      name: 'connection',
+      displayName: 'connection',
+      type: 'podman',
+      lifecycle: {
+        start: startMock,
+        stop: stopMock,
+        restart: restartMock,
+      },
+      endpoint: {
+        socketPath: '/endpoint1.sock',
+      },
+      status() {
+        return 'started';
+      },
+    });
+  });
+
+  test('should expose restart in the lifecycle methods', () => {
+    const [providerInfo] = providerRegistry.getProviderInfos();
+
+    expect(providerInfo?.containerConnections[0]?.lifecycleMethods).toEqual(['start', 'stop', 'restart']);
+  });
+
+  test('should set canRestart when the connection implements restart', () => {
+    const [providerInfo] = providerRegistry.getProviderInfos();
+
+    expect(providerInfo?.containerConnections[0]?.canRestart).toBe(true);
+  });
+
+  test('should call restart and send stopped, starting then started events for a container connection', async () => {
+    vi.mocked(containerRegistry.isApiAttached).mockReturnValue(true);
+    const statuses: string[] = [];
+    providerRegistry.onDidUpdateContainerConnection(event => statuses.push(event.status));
+
+    await providerRegistry.restartProviderConnection('0', containerConnection);
+
+    expect(restartMock).toHaveBeenCalledOnce();
+    expect(startMock).not.toHaveBeenCalled();
+    expect(stopMock).not.toHaveBeenCalled();
+    expect(statuses).toEqual(['stopped', 'starting', 'started']);
+  });
+
+  test('should wait for the API to be attached again before sending the started event', async () => {
+    vi.mocked(containerRegistry.isApiAttached).mockReturnValue(false);
+    let apiAttached: ((id: string) => void) | undefined;
+    vi.mocked(containerRegistry.onApiAttached).mockImplementation(callback => {
+      apiAttached = callback;
+      return Disposable.noop();
+    });
+    const statuses: string[] = [];
+    providerRegistry.onDidUpdateContainerConnection(event => statuses.push(event.status));
+
+    await providerRegistry.restartProviderConnection('0', containerConnection);
+    expect(statuses).toEqual(['stopped', 'starting']);
+
+    apiAttached?.('internal.connection');
+    expect(statuses).toEqual(['stopped', 'starting', 'started']);
+  });
+
+  test('should persist the error and rethrow when restart fails', async () => {
+    restartMock.mockRejectedValue(new Error('restart failed'));
+    const onDidUpdateMock = vi.fn();
+    providerRegistry.onDidUpdateContainerConnection(onDidUpdateMock);
+
+    await expect(providerRegistry.restartProviderConnection('0', containerConnection)).rejects.toThrow(
+      'restart failed',
+    );
+
+    expect(onDidUpdateMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: 'starting',
+        error: 'restart failed',
+      }),
+    );
+    const [providerInfo] = providerRegistry.getProviderInfos();
+    expect(providerInfo?.containerConnections[0]?.error).toBe('restart failed');
+  });
+
+  test('should clear a previous error when restart succeeds', async () => {
+    vi.mocked(containerRegistry.isApiAttached).mockReturnValue(true);
+    restartMock.mockRejectedValueOnce(new Error('restart failed'));
+    await expect(providerRegistry.restartProviderConnection('0', containerConnection)).rejects.toThrow();
+
+    await providerRegistry.restartProviderConnection('0', containerConnection);
+
+    const [providerInfo] = providerRegistry.getProviderInfos();
+    expect(providerInfo?.containerConnections[0]?.error).toBeUndefined();
+  });
+
+  test('should send stopped then started events for a Kubernetes connection', async () => {
+    const provider = providerRegistry.createProvider('id2', 'name2', {
+      id: 'internal2',
+      name: 'internal2',
+      status: 'installed',
+    });
+    provider.registerKubernetesProviderConnection({
+      name: 'kube',
+      lifecycle: {
+        restart: restartMock,
+      },
+      endpoint: {
+        apiURL: 'endpoint',
+      },
+      status() {
+        return 'started';
+      },
+    });
+    const kubernetesConnection: ProviderKubernetesConnectionInfo = {
+      connectionType: 'kubernetes',
+      name: 'kube',
+      endpoint: { apiURL: 'endpoint' },
+      canStart: false,
+      canStop: false,
+      canRestart: false,
+      canEdit: false,
+      canDelete: false,
+      status: 'started',
+    };
+    const statuses: string[] = [];
+    providerRegistry.onDidUpdateKubernetesConnection(event => statuses.push(event.status));
+
+    await providerRegistry.restartProviderConnection('1', kubernetesConnection);
+
+    expect(restartMock).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['stopped', 'started']);
+  });
+
+  test('should throw when the connection does not support restart', async () => {
+    const provider = providerRegistry.createProvider('id2', 'name2', {
+      id: 'internal2',
+      name: 'internal2',
+      status: 'installed',
+    });
+    provider.registerContainerProviderConnection({
+      name: 'no-restart',
+      type: 'podman',
+      lifecycle: {
+        start: startMock,
+        stop: stopMock,
+      },
+      endpoint: {
+        socketPath: '/endpoint2.sock',
+      },
+      status() {
+        return 'started';
+      },
+    });
+
+    await expect(
+      providerRegistry.restartProviderConnection('1', {
+        ...containerConnection,
+        name: 'no-restart',
+        endpoint: { socketPath: '/endpoint2.sock' },
+      }),
+    ).rejects.toThrow('The container connection does not support restart lifecycle');
+    expect(restartMock).not.toHaveBeenCalled();
   });
 });

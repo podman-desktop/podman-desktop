@@ -127,6 +127,14 @@ interface JSONEvent {
   Actor?: { ID: string };
 }
 
+// listeners added on a container stream by attachContainer()
+interface AttachStreamListeners {
+  stream: NodeJS.ReadWriteStream;
+  data: (chunk: Buffer) => void;
+  error: (err: unknown) => void;
+  end: () => void;
+}
+
 @injectable()
 export class ContainerProviderRegistry {
   private readonly _onEvent = new Emitter<containerDesktopAPI.ContainerJSONEvent>();
@@ -183,6 +191,8 @@ export class ContainerProviderRegistry {
   // map of streams per container id
   protected streamsPerContainerId: Map<string, NodeJS.ReadWriteStream> = new Map();
   protected streamsOutputPerContainerId: Map<string, Buffer[]> = new Map();
+  // listeners added by the latest attachContainer() call per container id
+  protected attachListenersPerContainerId: Map<string, AttachStreamListeners> = new Map();
 
   useLibpodApiForImageList(): boolean {
     return this.configurationRegistry
@@ -272,12 +282,23 @@ export class ContainerProviderRegistry {
 
     api.getEvents((err, stream) => {
       if (err) {
+        // only log the first failure to avoid flooding the console while the engine is unreachable,
+        // but always report it so the provider keeps retrying
         if (this.notify) {
           console.log('error is', err);
-          errorCallback(new Error('Error in handling events', err));
           this.notify = false;
         }
+        errorCallback(new Error('Error in handling events', err));
       }
+
+      // a stream that ends without an error (for example when the engine goes away)
+      // must also trigger a reconnect, otherwise no more events are received
+      stream?.on('end', () => {
+        errorCallback(new Error('Events stream ended'));
+      });
+      stream?.on('close', () => {
+        errorCallback(new Error('Events stream closed'));
+      });
 
       stream?.on('error', error => {
         console.error('/event stream received an error.', error);
@@ -309,6 +330,7 @@ export class ContainerProviderRegistry {
     const cleanStreamMap = (containerId: unknown): void => {
       this.streamsPerContainerId.delete(String(containerId));
       this.streamsOutputPerContainerId.delete(String(containerId));
+      this.attachListenersPerContainerId.delete(String(containerId));
     };
 
     this.apiSender.receive('container-stopped-event', (containerId: unknown) => {
@@ -351,27 +373,40 @@ export class ContainerProviderRegistry {
       return;
     }
 
-    internalProvider.api = new Dockerode({ socketPath: containerProviderConnection.endpoint.socketPath });
+    const api = new Dockerode({ socketPath: containerProviderConnection.endpoint.socketPath });
+    internalProvider.api = api;
     if (containerProviderConnection.type === 'podman') {
-      internalProvider.libpodApi = internalProvider.api as unknown as LibPod;
+      internalProvider.libpodApi = api as unknown as LibPod;
     }
 
     // in case of errors reported during handling events like the connection is aborted, etc.
     // we need to reconnect the provider
     const errorHandler = (error: Error): void => {
-      console.warn('Error when handling events', error, 'Will reconnect in 5s', error);
+      // ignore failures of a subscription that has already been replaced (or already reported):
+      // they must not tear down a newer, healthy connection
+      if (internalProvider.api !== api) {
+        return;
+      }
+      // failures repeat on every retry while the engine is unreachable:
+      // only log the first one until events are received again
+      if (this.notify) {
+        console.warn('Error when handling events', error, `Will reconnect in ${this.retryDelayEvents}ms`);
+        this.notify = false;
+      }
       internalProvider.api = undefined;
       internalProvider.libpodApi = undefined;
 
       // ok we had some errors so we need to reconnect the provider
       // delay the reconnection to avoid too many reconnections
-      // retry in 5 seconds
       setTimeout(() => {
-        this.setupConnectionAPI(internalProvider, containerProviderConnection);
+        // skip when the provider has been removed or the periodic status check already reconnected it
+        if (!internalProvider.api && this.internalProviders.get(internalProvider.id) === internalProvider) {
+          this.setupConnectionAPI(internalProvider, containerProviderConnection);
+        }
       }, this.retryDelayEvents);
     };
 
-    this.handleEvents(internalProvider.api, errorHandler);
+    this.handleEvents(api, errorHandler);
     this.apiSender.send('provider-change', {});
     this._onApiAttached.fire(internalProvider.id);
   }
@@ -1871,7 +1906,9 @@ export class ContainerProviderRegistry {
         ...originalConfiguration,
         ...overrideParameters,
       };
-      return libPod.createPodmanContainer(configuration);
+      const result = await libPod.createPodmanContainer(configuration);
+      // libpod serializes a nil Go slice as `null`, normalize it to match the declared type
+      return { ...result, Warnings: result.Warnings ?? [] };
     } catch (error) {
       telemetryOptions = { error: error };
       throw error;
@@ -2390,17 +2427,36 @@ export class ContainerProviderRegistry {
     let attachStream = this.streamsPerContainerId.get(containerId);
 
     const setupStream = (stream: NodeJS.ReadWriteStream): void => {
-      stream.on('data', chunk => {
-        onData(chunk.toString('utf-8'));
-      });
+      // remove only the listeners added by a previous call on this stream,
+      // the ones added by attachToContainer() need to stay
+      const previousListeners = this.attachListenersPerContainerId.get(containerId);
+      if (previousListeners?.stream === stream) {
+        stream.off('data', previousListeners.data);
+        stream.off('error', previousListeners.error);
+        stream.off('end', previousListeners.end);
+        // the previous caller will not receive anything anymore, let it clean up
+        previousListeners.end();
+      }
 
-      stream.on('error', err => {
-        onError(String(err));
-      });
-
-      stream.on('end', () => {
-        onEnd();
-      });
+      const listeners: AttachStreamListeners = {
+        stream,
+        data: (chunk: Buffer): void => {
+          onData(chunk.toString('utf-8'));
+        },
+        error: (err: unknown): void => {
+          onError(String(err));
+        },
+        end: (): void => {
+          if (this.attachListenersPerContainerId.get(containerId) === listeners) {
+            this.attachListenersPerContainerId.delete(containerId);
+          }
+          onEnd();
+        },
+      };
+      stream.on('data', listeners.data);
+      stream.on('error', listeners.error);
+      stream.on('end', listeners.end);
+      this.attachListenersPerContainerId.set(containerId, listeners);
 
       // do we have previous data?
       const previousData = this.streamsOutputPerContainerId.get(containerId);
@@ -2579,10 +2635,11 @@ export class ContainerProviderRegistry {
     }
 
     // convert env from array of string to an object with key being the env name
+    // the value may be empty or contain '=' signs, entries without '=' are skipped
     const updatedEnv = options.Env?.reduce((acc: { [key: string]: string }, env) => {
-      const [key, value] = env.split('=');
-      if (key && value) {
-        acc[key] = value;
+      const [key, ...values] = env.split('=');
+      if (key && values.length > 0) {
+        acc[key] = values.join('=');
       }
       return acc;
     }, {});
@@ -2954,12 +3011,12 @@ export class ContainerProviderRegistry {
       }
 
       const containerObject = provider.api.getContainer(id);
-      this.statsConsumerId++;
+      const consumerId = ++this.statsConsumerId;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let stream: any;
       try {
         stream = (await containerObject.stats({ stream: true })) as unknown as NodeJS.ReadableStream;
-        this.statsConsumer.set(this.statsConsumerId, stream);
+        this.statsConsumer.set(consumerId, stream);
 
         const pipeline = stream?.pipe(streamValues.withParserAsStream());
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2967,7 +3024,7 @@ export class ContainerProviderRegistry {
           console.error('Error while grabbing stats', error);
           try {
             stream?.destroy();
-            this.statsConsumer.delete(this.statsConsumerId);
+            this.statsConsumer.delete(consumerId);
           } catch (error) {
             console.error('Error while destroying stream', error);
           }
@@ -2985,10 +3042,10 @@ export class ContainerProviderRegistry {
       } catch (error) {
         // try to destroy the stream
         stream?.destroy();
-        this.statsConsumer.delete(this.statsConsumerId);
+        this.statsConsumer.delete(consumerId);
       }
 
-      return this.statsConsumerId;
+      return consumerId;
     } catch (error) {
       telemetryOptions = { error: error };
       throw error;

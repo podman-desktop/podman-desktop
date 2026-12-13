@@ -1,4 +1,5 @@
 <script context="module" lang="ts">
+import { faRobot } from '@fortawesome/free-solid-svg-icons';
 import { Dropdown } from '@podman-desktop/ui-svelte';
 import { type Args, defineMeta, type StoryContext } from '@storybook/addon-svelte-csf';
 import { fn } from 'storybook/test';
@@ -53,6 +54,19 @@ const { Story } = defineMeta({
   args={{
     value: 'Disabled dropdown',
     disabled: true,
+  }} />
+
+<Story
+  name="Truncated labels"
+  args={{
+    truncate: true,
+    class: 'w-48 grow-0',
+    value: 'ai',
+    options: [
+      { value: 'ai', label: 'Artificial intelligence and machine learning', icon: faRobot },
+      { value: 'containers', label: 'Container development and Kubernetes orchestration' },
+      { value: 'other', label: 'Other' },
+    ],
   }} />
 
 <Story name="Left snippet">

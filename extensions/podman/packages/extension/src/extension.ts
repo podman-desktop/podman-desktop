@@ -62,6 +62,7 @@ import { MacKrunkitPodmanMachineCreationCheck, MacPodmanInstallCheck } from './c
 import { PodmanCleanupMacOS } from './cleanup/podman-cleanup-macos';
 import { PodmanCleanupWindows } from './cleanup/podman-cleanup-windows';
 import { KrunkitHelper } from './helpers/krunkit-helper';
+import { LinuxSocketWaiter } from './helpers/linux-socket-waiter';
 import { PodmanBinaryLocationHelper } from './helpers/podman-binary-location-helper';
 import { PodmanInfoHelper } from './helpers/podman-info-helper';
 import { QemuHelper } from './helpers/qemu-helper';
@@ -72,6 +73,7 @@ import { PodmanRemoteConnections } from './remote/podman-remote-connections';
 import { ExtensionNotifications } from './utils/notifications';
 import { getPodmanCli } from './utils/podman-cli';
 import { PodmanConfiguration } from './utils/podman-configuration';
+import { PodmanMachineLifecycle } from './utils/podman-machine-lifecycle';
 import { ProviderConnectionShellAccessImpl } from './utils/podman-machine-stream';
 import { RegistrySetup } from './utils/registry-setup';
 import { ROSETTA_ENABLE_FILE, RosettaProvisioner } from './utils/rosetta';
@@ -120,10 +122,9 @@ let telemetryLogger: extensionApi.TelemetryLogger;
 let winPlatform: WinPlatform;
 let podmanBinary: PodmanBinary;
 let rosettaProvisioner: RosettaProvisioner;
+let linuxSocketWaiter: LinuxSocketWaiter;
+let podmanMachineLifecycle: PodmanMachineLifecycle;
 let socketCompatibility: SocketCompatibility | undefined;
-
-let certificateDetectionService: CertificateDetectionService | undefined;
-let certificateDetectionInterval: NodeJS.Timeout | undefined;
 
 const wslHelper = new WslHelper();
 const qemuHelper = new QemuHelper();
@@ -828,11 +829,13 @@ export async function registerProviderFor(
   socketPath: string,
 ): Promise<void> {
   const isHyperVMachine = extensionApi.env.isWindows && machineInfo.vmType === VMTYPE.HYPERV;
+  // `podman machine set` supports --cpus, --memory, --disk-size and --rootful for QEMU machines on Linux
+  const isLinuxQemuMachine = extensionApi.env.isLinux && machineInfo.vmType === VMTYPE.QEMU;
 
-  const isEditMemorySupported = extensionApi.env.isMac || isHyperVMachine;
-  const isEditCPUSupported = extensionApi.env.isMac || isHyperVMachine;
-  const isEditDiskSizeSupported = extensionApi.env.isMac;
-  const isEditRootfulSupported = extensionApi.env.isMac || extensionApi.env.isWindows;
+  const isEditMemorySupported = extensionApi.env.isMac || isHyperVMachine || isLinuxQemuMachine;
+  const isEditCPUSupported = extensionApi.env.isMac || isHyperVMachine || isLinuxQemuMachine;
+  const isEditDiskSizeSupported = extensionApi.env.isMac || isLinuxQemuMachine;
+  const isEditRootfulSupported = extensionApi.env.isMac || extensionApi.env.isWindows || isLinuxQemuMachine;
 
   const podmanInstallation = await podmanBinary.getBinaryInfo();
   const podmanVersion = podmanInstallation?.version;
@@ -870,6 +873,21 @@ export async function registerProviderFor(
         throw err;
       }
     },
+    restart: async (context, logger): Promise<void> => {
+      try {
+        const podmanVersion = (await podmanBinary.getBinaryInfo())?.version;
+        await podmanMachineLifecycle.restart({
+          machineName: machineInfo.name,
+          vmType: machineInfo.vmType,
+          podmanVersion,
+          runOptions: { logger: new LoggerDelegator(context, logger) },
+        });
+        containerProviderConnection.error = undefined;
+      } catch (err) {
+        containerProviderConnection.error = err instanceof Error ? err.message : String(err);
+        throw err;
+      }
+    },
     delete: async (logger): Promise<void> => {
       try {
         await execPodman(['machine', 'rm', '-f', machineInfo.name], machineInfo.vmType, {
@@ -882,7 +900,7 @@ export async function registerProviderFor(
       }
     },
   };
-  // support edit only on MacOS and Windows with limited editing capabilities for HyperV and WSL machines
+  // support edit on MacOS, Windows (limited capabilities for HyperV and WSL machines) and QEMU machines on Linux
   if (isEditSupported) {
     lifecycle.edit = async (context, params, logger, _token): Promise<void> => {
       let effective = false;
@@ -1000,12 +1018,19 @@ export async function startMachine(
 
   try {
     // start the machine
+    const startLogger = new LoggerDelegator(context, logger);
     const runOptions: extensionApi.RunOptions = {
-      logger: new LoggerDelegator(context, logger),
+      logger: startLogger,
     };
 
     if (autoStart) {
       runOptions.detached = true;
+    }
+
+    // a stale API socket left behind by a Windows restart prevents the API forwarding from starting
+    // only clean it up for a stopped machine: a running one may own the socket
+    if (extensionApi.env.isWindows && podmanMachinesStatuses.get(machineInfo.name) === 'stopped') {
+      telemetryRecords.staleApiSocketRemoved = await winPlatform.removeStaleApiSocket(machineInfo.name, startLogger);
     }
 
     await execPodman(['machine', 'start', machineInfo.name], machineInfo.vmType, runOptions);
@@ -1421,6 +1446,8 @@ export async function initInversify(
   winPlatform = inversifyContainer.get(WinPlatform);
   podmanBinary = inversifyContainer.get(PodmanBinary);
   rosettaProvisioner = inversifyContainer.get(RosettaProvisioner);
+  linuxSocketWaiter = inversifyContainer.get(LinuxSocketWaiter);
+  podmanMachineLifecycle = inversifyContainer.get(PodmanMachineLifecycle);
   socketCompatibility = inversifyContainer.get(SocketCompatibility, { optional: true });
   extensionNotifications = inversifyContainer.get(ExtensionNotifications);
   const podmanProvider = await inversifyContainer.getAsync(PodmanProvider);
@@ -1669,22 +1696,7 @@ export async function start(
       console.error('Failed to spawn process.', err);
     });
 
-    // check for up to 5s to see if the socket is being made available
-    const socketPath = getLinuxSocketPath();
-    let socketFound = false;
-    for (let i = 0; i < 50; i++) {
-      if (fs.existsSync(socketPath)) {
-        socketFound = true;
-        break;
-      }
-      await timeout(100);
-    }
-    if (!socketFound) {
-      console.error(
-        'Podman extension:',
-        `Could not find the socket at ${socketPath} after 5s. The command podman system service --time=0 did not work to start the podman socket.`,
-      );
-    }
+    await linuxSocketWaiter.waitForSocket(getLinuxSocketPath());
 
     provider.updateStatus('ready');
     const disposable = extensionApi.Disposable.create(() => {
@@ -1746,6 +1758,7 @@ export async function start(
           result.push({
             name: check.title,
             successful: checkResult.successful,
+            severity: checkResult.severity,
             description: checkResult.description,
             docLinks: checkResult.docLinks,
             docLinksDescription: checkResult.docLinksDescription,
@@ -1776,7 +1789,7 @@ export async function start(
 
       for (const res of result) {
         const warning = {
-          state: res.successful ? 'successful' : 'failed',
+          state: res.successful ? 'successful' : res.severity === 'warning' ? 'warning' : 'failed',
           description: res.description ?? res.name,
           docDescription: res.docLinksDescription,
           docLinks: res.docLinks,
@@ -1896,22 +1909,14 @@ export async function calcPodmanMachineSetting(): Promise<void> {
   extensionApi.context.setValue(PODMAN_MACHINE_DISK_SUPPORTED_KEY, diskSupported);
 }
 
-// Function that checks to see if the default machine is running and return a string
-export async function findRunningMachine(): Promise<string | undefined> {
-  let runningMachine: string | undefined;
-
+// Returns the first running machine, if any
+export async function findRunningMachine(): Promise<MachineJSON | undefined> {
   // Find the machines
   const machineListOutput = await getJSONMachineList();
   const machines = machineListOutput.list;
 
   // Find the machine that is running
-  const found: MachineJSON | undefined = machines.find(machine => machine?.Running);
-
-  if (found) {
-    runningMachine = found.Name;
-  }
-
-  return runningMachine;
+  return machines.find(machine => machine?.Running);
 }
 
 async function stopAutoStartedMachine(): Promise<void> {
@@ -2017,12 +2022,6 @@ export async function deactivate(): Promise<void> {
 
   await inversifyBinding?.dispose();
   inversifyBinding = undefined;
-
-  if (certificateDetectionInterval) {
-    clearInterval(certificateDetectionInterval);
-    certificateDetectionInterval = undefined;
-  }
-  certificateDetectionService = undefined;
 }
 
 const PODMAN_MINIMUM_VERSION_FOR_NOW_FLAG_INIT = '4.0.0';
@@ -2250,6 +2249,17 @@ export async function createMachine(
 
   const podmanInstallation = await podmanBinary.getBinaryInfo();
   const version = podmanInstallation?.version;
+
+  // WSL machines do not work when WSL is too old for the Podman version, fail early with a meaningful message
+  if (extensionApi.env.isWindows && provider === 'wsl' && version) {
+    const result = await winPlatform.wslPodmanVersionCheck.executeFor(version);
+    if (!result.successful) {
+      telemetryRecords.errorCode = 'ErrUnsupportedWSLVersion';
+      sendTelemetryRecords('podman.machine.init', telemetryRecords, false);
+      throw new Error(`${result.description} ${result.docLinksDescription}`);
+    }
+  }
+
   // check for podman major version
   const isPodmanV5OrLater = version ? isPodman5OrLater(version) : false;
   // image
@@ -2434,26 +2444,11 @@ export function updateWSLHyperVEnabledContextValue(value: boolean): void {
 }
 
 async function initializeCertificateDetection(telemetryLogger: extensionApi.TelemetryLogger): Promise<void> {
-  certificateDetectionService = new CertificateDetectionService(telemetryLogger, {
-    enableTelemetry: true,
+  const certificateDetectionService = new CertificateDetectionService(telemetryLogger, {
+    enableTelemetry: extensionApi.env.isTelemetryEnabled,
   });
 
-  // Initial detection
-  _doDetectCustomCertificates(certificateDetectionService);
-
-  // Set up periodic detection (every 24 hours)
-  certificateDetectionInterval = setInterval(
-    () => {
-      if (certificateDetectionService) {
-        _doDetectCustomCertificates(certificateDetectionService);
-      }
-    },
-    24 * 60 * 60 * 1000,
-  );
-}
-
-function _doDetectCustomCertificates(certificateService: CertificateDetectionService): void {
-  certificateService.detectCustomCertificates().catch((error: unknown) => {
+  certificateDetectionService.detectCustomCertificates().catch((error: unknown) => {
     console.warn(`Can't detect custom registry certificates: ${error}`);
   });
 }

@@ -65,12 +65,12 @@ jobs:
 
       - name: Install Podman v5 using external action
         # Use the action from the other repository
-        uses: redhat-actions/podman-install@4a5b244246ee7d71f896e53bbde9d98a503ddb9b
+        uses: redhat-actions/podman-install@9dae63d3196a33b7e35516387f5adb6a409bdff3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup testenv using external action
-        uses: podman-desktop/e2e/.github/actions/pde2e-testenv-prepare@13e2c57c759137bfc1f437f221967461e8a98e2a
+        uses: podman-desktop/e2e/.github/actions/pde2e-testenv-prepare@b88d2d400b93a6050b4bcd36426aa191168cc5aa
 
       - name: Remove pre-installed Docker images
         run: |
@@ -86,7 +86,7 @@ jobs:
         with:
           run_install: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'

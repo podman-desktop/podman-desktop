@@ -61,6 +61,7 @@ function createProviderConnection(
     },
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     type: 'podman',

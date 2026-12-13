@@ -43,6 +43,7 @@ const pInfo: ProviderContainerConnectionInfo = {
   },
   canStart: false,
   canStop: false,
+  canRestart: false,
   canEdit: false,
   canDelete: false,
   type: 'podman',

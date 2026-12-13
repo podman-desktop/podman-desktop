@@ -375,6 +375,31 @@ test('initDropdown registers dropdown-border', async () => {
   expect(dropdownBorderDark?.value).toBe('transparent');
 });
 
+test('initDropdown registers dropdown-separator and dropdown-label-text', async () => {
+  colorRegistry.initColors();
+
+  const expected = {
+    'dropdown-separator': {
+      light: tailwindColorPalette.gray[600],
+      dark: tailwindColorPalette.charcoal[400],
+      'hc-light': tailwindColorPalette.black,
+      'hc-dark': tailwindColorPalette.white,
+    },
+    'dropdown-label-text': {
+      light: tailwindColorPalette.charcoal[100],
+      dark: tailwindColorPalette.gray[800],
+      'hc-light': tailwindColorPalette.black,
+      'hc-dark': tailwindColorPalette.white,
+    },
+  };
+  for (const [id, themes] of Object.entries(expected)) {
+    for (const [theme, value] of Object.entries(themes)) {
+      const color = colorRegistry.listColors(theme).find(c => c.id === id);
+      expect(color?.value, `${id} ${theme}`).toBe(value);
+    }
+  }
+});
+
 describe('registerColor', () => {
   test('registerColor not yet defined', async () => {
     // spy notifyUpdate
@@ -1498,6 +1523,19 @@ describe('initStatusColors', () => {
     expect(definition?.hcDark).toBe(tailwindColorPalette.white);
     expect(definition?.hcLight).toBe(tailwindColorPalette.black);
   });
+
+  test.each(['status-running', 'status-starting', 'status-connected'])(
+    'registers %s with darker hc-light and lighter hc-dark green values',
+    (id: string) => {
+      const call = vi.mocked(colorRegistry.registerColor).mock.calls.find(c => c?.[0] === id);
+      expect(call).toBeDefined();
+      const definition = call?.[1];
+      expect(definition?.dark).toBe(tailwindColorPalette.green[400]);
+      expect(definition?.light).toBe(tailwindColorPalette.green[500]);
+      expect(definition?.hcDark).toBe(tailwindColorPalette.green[300]);
+      expect(definition?.hcLight).toBe(tailwindColorPalette.green[700]);
+    },
+  );
 
   test('registers status-contrast with dark and light values', () => {
     const call = vi.mocked(colorRegistry.registerColor).mock.calls.find(c => c?.[0] === 'status-contrast');

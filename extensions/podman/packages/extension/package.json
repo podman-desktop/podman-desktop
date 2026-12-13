@@ -3,7 +3,7 @@
   "name": "podman",
   "displayName": "Podman",
   "description": "Integration for Podman and Podman Machines",
-  "version": "1.31.0-next",
+  "version": "1.32.0-next",
   "icon": "icon.png",
   "type": "module",
   "publisher": "podman-desktop",
@@ -18,6 +18,9 @@
     "podman-desktop": "^0.0.1"
   },
   "main": "./dist/extension.cjs",
+  "product": {
+    "dockerCompatibilityGuide": "https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility"
+  },
   "contributes": {
     "commands": [
       {
@@ -459,6 +462,39 @@
           "when": "!onboardingContext:podmanMachineExists && !onboardingContext:podmanRemoteConnectionExists && !isLinux"
         },
         {
+          "id": "checkHyperVPrepCommand",
+          "title": "Checking Hyper-V preparation",
+          "when": "!onboardingContext:podmanMachineExists && !onboardingContext:podmanRemoteConnectionExists && isWindows",
+          "command": "podman.onboarding.checkHyperVPrep",
+          "completionEvents": [
+            "onCommand:podman.onboarding.checkHyperVPrep"
+          ]
+        },
+        {
+          "id": "hypervPrepView",
+          "title": "Prepare Hyper-V for non-administrator use",
+          "when": "podman.hypervPrepNotApplied && onboardingContext:hypervPrepAvailable",
+          "content": [
+            [
+              {
+                "value": "${onboardingContext:hypervPrepSummary}"
+              }
+            ],
+            [
+              {
+                "value": "With Podman 6 or later, prepare Hyper-V once to manage Hyper-V machines without administrator privileges. The command requests administrator approval (UAC).\n\nThis step is optional. Click **Next** to continue without preparing Hyper-V, for example if you plan to use WSL.",
+                "when": "onboardingContext:hypervPrepOutcome == pending"
+              }
+            ],
+            [
+              {
+                "value": ":button[Prepare Hyper-V]{command=podman.onboarding.hypervPrep}",
+                "when": "onboardingContext:hypervPrepOutcome == pending"
+              }
+            ]
+          ]
+        },
+        {
           "id": "createPodmanMachineCommand",
           "title": "Create a Podman machine",
           "when": "!onboardingContext:podmanMachineExists && !onboardingContext:podmanRemoteConnectionExists && !isLinux",
@@ -513,12 +549,13 @@
     "@podman-desktop/api": "workspace:*",
     "@podman-desktop/podman-extension-api": "workspace:*",
     "async-mutex": "^0.5.0",
-    "inversify": "^8.2.4",
+    "inversify": "^8.3.1",
     "mustache": "^4.2.0",
     "ps-list": "^9.0.0",
     "semver": "^7.8.6",
     "smol-toml": "1.9.1",
     "ssh2": "^1.17.0",
+    "string-argv": "^0.4.0",
     "winreg": "^1.2.5"
   },
   "devDependencies": {
@@ -528,11 +565,11 @@
     "adm-zip": "^0.6.1",
     "hasha": "^7.0.0",
     "mkdirp": "^3.0.1",
-    "msw": "^3.0.4",
-    "octokit": "^5.0.5",
+    "msw": "^3.0.9",
+    "octokit": "^5.0.7",
     "sshpk": "^1.18.0",
     "tsx": "^4.23.15",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

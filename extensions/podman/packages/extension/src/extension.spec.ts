@@ -23,7 +23,7 @@ import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import * as http from 'node:http';
-import { arch } from 'node:os';
+import { arch, userInfo } from 'node:os';
 import path from 'node:path';
 
 import type { Configuration, ContainerEngineInfo, ContainerProviderConnection } from '@podman-desktop/api';
@@ -33,6 +33,7 @@ import type { Container as InversifyContainer, ServiceIdentifier } from 'inversi
 import type { Mock } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { CertificateDetectionService } from '/@/certificate-detection/certificate-detection-service';
 import { SocketCompatibility } from '/@/compatibility-mode/socket-compatibility';
 import {
   CLEANUP_REQUIRED_MACHINE_KEY,
@@ -49,6 +50,7 @@ import {
   WSL_HYPERV_ENABLED_KEY,
 } from '/@/constants';
 import { KrunkitHelper } from '/@/helpers/krunkit-helper';
+import { LinuxSocketWaiter } from '/@/helpers/linux-socket-waiter';
 import { PodmanBinaryLocationHelper } from '/@/helpers/podman-binary-location-helper';
 import { PodmanInfoHelper } from '/@/helpers/podman-info-helper';
 import { QemuHelper } from '/@/helpers/qemu-helper';
@@ -78,6 +80,7 @@ import type { PodmanRemoteConnections } from './remote/podman-remote-connections
 import { ExtensionNotifications } from './utils/notifications';
 import * as podmanCli from './utils/podman-cli';
 import type { PodmanConfiguration } from './utils/podman-configuration';
+import { PodmanMachineLifecycle } from './utils/podman-machine-lifecycle';
 import { RosettaProvisioner } from './utils/rosetta';
 import * as util from './utils/util';
 import { getAssetsFolder, LIBKRUN_LABEL, LoggerDelegator, VMTYPE } from './utils/util';
@@ -189,6 +192,7 @@ vi.mock(import('./configuration/registry-configuration'), async () => {
 });
 
 const PODMAN_INSTALL_MOCK: PodmanInstall = {
+  getInstallChecks: vi.fn(),
   getUpdatePreflightChecks: vi.fn(),
   isAbleToInstall: vi.fn(),
   doInstallPodman: vi.fn(),
@@ -197,6 +201,10 @@ const PODMAN_INSTALL_MOCK: PodmanInstall = {
 const WIN_PLATFORM_MOCK: WinPlatform = {
   isWSLEnabled: vi.fn(),
   isHyperVEnabled: vi.fn(),
+  removeStaleApiSocket: vi.fn(),
+  wslPodmanVersionCheck: {
+    executeFor: vi.fn(),
+  },
 } as unknown as WinPlatform;
 const PODMAN_BINARY_MOCK: PodmanBinary = {
   getBinaryInfo: vi.fn(),
@@ -208,6 +216,9 @@ const ROSETTA_PROVISIONER_MOCK: RosettaProvisioner = {
   enableRosettaInMachine: vi.fn(),
   provisionAndRestartForRosetta: vi.fn(),
 } as unknown as RosettaProvisioner;
+const LINUX_SOCKET_WAITER_MOCK: LinuxSocketWaiter = {
+  waitForSocket: vi.fn(),
+} as unknown as LinuxSocketWaiter;
 const SOCKET_COMPATIBILITY_MOCK: SocketCompatibility = {
   isEnabled: vi.fn(),
   enable: vi.fn(),
@@ -262,6 +273,7 @@ beforeEach(async () => {
   };
   vi.resetAllMocks();
   (extensionApi.env.createTelemetryLogger as Mock).mockReturnValue(telemetryLogger);
+  vi.mocked(WIN_PLATFORM_MOCK.wslPodmanVersionCheck.executeFor).mockResolvedValue({ successful: true });
 
   // Mock withProgress to execute the task immediately
   vi.mocked(extensionApi.window.withProgress).mockImplementation((_options, task) => {
@@ -278,6 +290,7 @@ beforeEach(async () => {
   });
 
   vi.mocked(PODMAN_BINARY_MOCK.getBinaryInfo).mockResolvedValue(undefined);
+  vi.mocked(LINUX_SOCKET_WAITER_MOCK.waitForSocket).mockResolvedValue(true);
 
   // each init() returns a new container, with its own ExtensionNotifications singleton
   function createContainer(): InversifyContainer {
@@ -295,6 +308,10 @@ beforeEach(async () => {
           return PODMAN_PROVIDER_MOCK;
         case RosettaProvisioner:
           return ROSETTA_PROVISIONER_MOCK;
+        case LinuxSocketWaiter:
+          return LINUX_SOCKET_WAITER_MOCK;
+        case PodmanMachineLifecycle:
+          return new PodmanMachineLifecycle();
         case SocketCompatibility:
           // only bound on macOS
           return extensionApi.env.isMac ? SOCKET_COMPATIBILITY_MOCK : undefined;
@@ -359,14 +376,17 @@ vi.mock(import('node:os'), async () => {
     release: vi.fn(),
     platform: vi.fn(),
     arch: vi.fn(),
+    userInfo: vi.fn(),
   };
 });
 
+vi.mock(import('/@/certificate-detection/certificate-detection-service'));
 vi.mock(import('./helpers/qemu-helper'));
 vi.mock(import('./helpers/krunkit-helper'));
 vi.mock(import('./helpers/podman-binary-location-helper'));
 vi.mock(import('./helpers/podman-info-helper'));
 vi.mock(import('./utils/rosetta'));
+vi.mock(import('./utils/podman-machine-lifecycle'));
 
 vi.mock(import('./utils/util'), async importOriginal => {
   const original = await importOriginal();
@@ -383,9 +403,18 @@ beforeEach(() => {
   console.warn = consoleWarnMock;
   console.trace = consoleTraceMock;
   vi.mocked(extensionApi.configuration.getConfiguration).mockReturnValue(config);
+  // fixed Linux user, the real uid is -1 on Windows
+  vi.mocked(userInfo).mockReturnValue({
+    username: 'user',
+    uid: 1000,
+    gid: 1000,
+    shell: '/bin/bash',
+    homedir: '/home/user',
+  });
   vi.mocked(extensionApi.env).isMac = false;
   vi.mocked(extensionApi.env).isLinux = false;
   vi.mocked(extensionApi.env).isWindows = false;
+  vi.mocked(extensionApi.env).isTelemetryEnabled = false;
 
   vi.mocked(spawn).mockReturnValue({
     on: vi.fn(),
@@ -394,6 +423,12 @@ beforeEach(() => {
   vi.mocked(SOCKET_COMPATIBILITY_MOCK.isEnabled).mockReturnValue(false);
 
   vi.mocked(PodmanInfoHelper.prototype.updateWithPodmanInfoRecords).mockResolvedValue(undefined);
+  vi.mocked(CertificateDetectionService.prototype.detectCustomCertificates).mockResolvedValue({
+    hasCustomCertificates: false,
+    certificateCount: 0,
+    scanDurationMs: 0,
+    errors: [],
+  });
 });
 
 afterEach(async () => {
@@ -885,6 +920,71 @@ describe('createMachine on windows without an explicit provider', () => {
   });
 });
 
+describe('createMachine on windows with a WSL version incompatible with Podman', () => {
+  const machineParams = {
+    'podman.factory.machine.cpus': '2',
+    'podman.factory.machine.image': 'path',
+  };
+
+  beforeEach(() => {
+    vi.mocked(extensionApi.env).isWindows = true;
+    vi.mocked(PODMAN_BINARY_MOCK.getBinaryInfo).mockResolvedValue({ version: '6.1.4' });
+    vi.mocked(WIN_PLATFORM_MOCK.wslPodmanVersionCheck.executeFor).mockResolvedValue({
+      successful: false,
+      description: 'WSL is too old.',
+      docLinksDescription: 'Update WSL.',
+    });
+  });
+
+  test('fails early for a WSL machine', async () => {
+    await expect(
+      extension.createMachine({ ...machineParams, 'podman.factory.machine.win.provider': 'wsl' }, podmanConfiguration),
+    ).rejects.toThrow('WSL is too old. Update WSL.');
+
+    expect(WIN_PLATFORM_MOCK.wslPodmanVersionCheck.executeFor).toHaveBeenCalledWith('6.1.4');
+
+    expect(extensionApi.process.exec).not.toHaveBeenCalledWith(
+      podmanCli.getPodmanCli(),
+      expect.arrayContaining(['machine', 'init']),
+      expect.anything(),
+    );
+    await waitTelemetryLoggerUsage();
+    expect(telemetryLogger.logUsage).toBeCalledWith(
+      'podman.machine.init',
+      expect.objectContaining({ provider: 'wsl', errorCode: 'ErrUnsupportedWSLVersion' }),
+    );
+  });
+
+  test('creates a Hyper-V machine', async () => {
+    await extension.createMachine(
+      { ...machineParams, 'podman.factory.machine.win.provider': 'hyperv' },
+      podmanConfiguration,
+    );
+
+    expect(WIN_PLATFORM_MOCK.wslPodmanVersionCheck.executeFor).not.toHaveBeenCalled();
+    expect(extensionApi.process.exec).toHaveBeenCalledWith(
+      podmanCli.getPodmanCli(),
+      expect.arrayContaining(['machine', 'init']),
+      expect.objectContaining({ env: { CONTAINERS_MACHINE_PROVIDER: 'hyperv' } }),
+    );
+  });
+
+  test('creates a WSL machine when WSL is compatible', async () => {
+    vi.mocked(WIN_PLATFORM_MOCK.wslPodmanVersionCheck.executeFor).mockResolvedValue({ successful: true });
+
+    await extension.createMachine(
+      { ...machineParams, 'podman.factory.machine.win.provider': 'wsl' },
+      podmanConfiguration,
+    );
+
+    expect(extensionApi.process.exec).toHaveBeenCalledWith(
+      podmanCli.getPodmanCli(),
+      expect.arrayContaining(['machine', 'init']),
+      expect.objectContaining({ env: { CONTAINERS_MACHINE_PROVIDER: 'wsl' } }),
+    );
+  });
+});
+
 test.each([
   { architecture: 'arm64', expectedProvider: VMTYPE.LIBKRUN },
   { architecture: 'arm64', expectedProvider: VMTYPE.APPLEHV },
@@ -1088,6 +1188,63 @@ test('if autoStart is true, machine start uses detached mode', async () => {
   });
 
   expect(spyUpdateStatus).toHaveBeenCalledWith('started');
+});
+
+describe('startMachine stale API socket on Windows', () => {
+  beforeEach(() => {
+    extension.podmanMachinesStatuses.clear();
+    extension.podmanMachinesStatuses.set('name', 'stopped');
+    vi.mocked(extensionApi.env).isWindows = true;
+    vi.mocked(extensionApi.process.exec).mockResolvedValue({} as extensionApi.RunResult);
+  });
+
+  test.each([
+    { autoStart: false, label: 'manual start' },
+    { autoStart: true, label: 'autostart' },
+  ])('removes the stale API socket before starting the machine ($label)', async ({ autoStart }) => {
+    await extension.startMachine(
+      provider,
+      podmanConfiguration,
+      machineInfo,
+      undefined,
+      undefined,
+      undefined,
+      autoStart,
+    );
+
+    expect(WIN_PLATFORM_MOCK.removeStaleApiSocket).toHaveBeenCalledWith('name', expect.any(LoggerDelegator));
+    expect(vi.mocked(WIN_PLATFORM_MOCK.removeStaleApiSocket).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(extensionApi.process.exec).mock.invocationCallOrder[0],
+    );
+  });
+
+  test.each([true, false])('reports staleApiSocketRemoved %s in the start telemetry', async removed => {
+    vi.mocked(WIN_PLATFORM_MOCK.removeStaleApiSocket).mockResolvedValue(removed);
+
+    await extension.startMachine(provider, podmanConfiguration, machineInfo);
+
+    await waitTelemetryLoggerUsage();
+    expect(telemetryLogger.logUsage).toHaveBeenCalledWith(
+      'podman.machine.start',
+      expect.objectContaining({ staleApiSocketRemoved: removed }),
+    );
+  });
+
+  test.each(['started', 'starting'] as const)('does not remove the API socket when the machine is %s', async status => {
+    extension.podmanMachinesStatuses.set('name', status);
+
+    await extension.startMachine(provider, podmanConfiguration, machineInfo);
+
+    expect(WIN_PLATFORM_MOCK.removeStaleApiSocket).not.toHaveBeenCalled();
+  });
+
+  test('does not remove the API socket on other platforms', async () => {
+    vi.mocked(extensionApi.env).isWindows = false;
+
+    await extension.startMachine(provider, podmanConfiguration, machineInfo);
+
+    expect(WIN_PLATFORM_MOCK.removeStaleApiSocket).not.toHaveBeenCalled();
+  });
 });
 
 test('if a machine is successfully reporting telemetry', async () => {
@@ -2300,7 +2457,50 @@ test.each([
   }
 });
 
-test('provider is registered without edit capabilities on Linux', async () => {
+test('provider is registered with edit capabilities on Linux for QEMU machines', async () => {
+  vi.mocked(extensionApi.env).isLinux = true;
+  extension.initExtensionContext({ subscriptions: [] } as unknown as extensionApi.ExtensionContext);
+  vi.mocked(extensionApi.process.exec).mockImplementation(
+    (_command, args) =>
+      new Promise<extensionApi.RunResult>((resolve, reject) => {
+        if (args?.[0] === 'machine' && args?.[1] === 'inspect') {
+          resolve({
+            stdout: JSON.stringify([{ Name: fakeMachineJSON[0].Name, Rootful: false }]),
+          } as extensionApi.RunResult);
+        } else if (args?.[0] === 'machine' && args?.[1] === 'set') {
+          resolve({ stdout: '' } as extensionApi.RunResult);
+        } else {
+          reject(new Error('Unexpected command'));
+        }
+      }),
+  );
+  let registeredConnection: ContainerProviderConnection | undefined;
+  vi.mocked(provider.registerContainerProviderConnection).mockImplementation(connection => {
+    registeredConnection = connection;
+    return Disposable.from({ dispose: () => {} });
+  });
+
+  await extension.registerProviderFor(provider, podmanConfiguration, { ...machineInfo, vmType: VMTYPE.QEMU }, 'socket');
+  assert(registeredConnection?.lifecycle?.edit);
+  expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_CPU, true);
+  expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_MEMORY, true);
+  expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_DISK_SIZE, true);
+  expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_ROOTFUL, true);
+
+  await registeredConnection.lifecycle.edit({} as unknown as extensionApi.LifecycleContext, {
+    'podman.machine.cpus': 2,
+    'podman.machine.memory': 4 * 1024 * 1024 * 1024,
+    'podman.machine.diskSize': 100 * 1024 * 1024 * 1024,
+    'podman.machine.rootful': true,
+  });
+  expect(extensionApi.process.exec).toBeCalledWith(
+    'podman',
+    ['machine', 'set', machineInfo.name, '--cpus', 2, '--memory', '4096', '--disk-size', '100', '--rootful=true'],
+    expect.objectContaining({ env: expect.objectContaining({ CONTAINERS_MACHINE_PROVIDER: VMTYPE.QEMU }) }),
+  );
+});
+
+test('provider is registered without edit capabilities on Linux for non-QEMU machines', async () => {
   vi.mocked(extensionApi.env).isLinux = true;
   extension.initExtensionContext({ subscriptions: [] } as unknown as extensionApi.ExtensionContext);
   const spyExecPromise = vi.spyOn(extensionApi.process, 'exec');
@@ -2330,6 +2530,7 @@ test('provider is registered without edit capabilities on Linux', async () => {
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_CPU, false);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_MEMORY, false);
   expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_DISK_SIZE, false);
+  expect(extensionApi.context.setValue).toBeCalledWith(PODMAN_MACHINE_EDIT_ROOTFUL, false);
 });
 
 describe('connection error property on lifecycle methods', () => {
@@ -2410,6 +2611,55 @@ describe('connection error property on lifecycle methods', () => {
       'stop failed',
     );
     expect(registeredConnection!.error).toBe('stop failed');
+  });
+
+  describe('restart lifecycle', () => {
+    const installedPodman: InstalledPodman = { version: '6.1.0' };
+    const lifecycleContext: extensionApi.LifecycleContext = {
+      log: { log: vi.fn(), error: vi.fn(), warn: vi.fn() },
+    };
+
+    beforeEach(() => {
+      vi.mocked(extensionApi.env).isMac = true;
+      vi.mocked(PODMAN_BINARY_MOCK.getBinaryInfo).mockResolvedValue(installedPodman);
+    });
+
+    test('restarts the machine through PodmanMachineLifecycle', async () => {
+      spySetup();
+      await registerConnection();
+      assert(registeredConnection?.lifecycle?.restart);
+
+      await registeredConnection.lifecycle.restart(lifecycleContext);
+
+      expect(PodmanMachineLifecycle.prototype.restart).toHaveBeenCalledExactlyOnceWith({
+        machineName: machineInfo.name,
+        vmType: machineInfo.vmType,
+        podmanVersion: installedPodman.version,
+        runOptions: { logger: expect.any(LoggerDelegator) },
+      });
+    });
+
+    test('clears the connection error on success', async () => {
+      spySetup();
+      await registerConnection();
+      assert(registeredConnection?.lifecycle?.restart);
+      registeredConnection.error = 'previous error';
+
+      await registeredConnection.lifecycle.restart(lifecycleContext);
+
+      expect(registeredConnection.error).toBeUndefined();
+    });
+
+    test('sets the connection error and rethrows on failure', async () => {
+      spySetup();
+      await registerConnection();
+      assert(registeredConnection?.lifecycle?.restart);
+      vi.mocked(PodmanMachineLifecycle.prototype.restart).mockRejectedValue(new Error('restart failed'));
+
+      await expect(registeredConnection.lifecycle.restart(lifecycleContext)).rejects.toThrow('restart failed');
+
+      expect(registeredConnection.error).toBe('restart failed');
+    });
   });
 
   test('delete lifecycle clears error on success', async () => {
@@ -2792,6 +3042,128 @@ describe('registerOnboardingMachineExistsCommand', () => {
 
     // check called with podman machine exists being false as there is no machine
     expect(extensionApi.context.setValue).toBeCalledWith('podmanMachineExists', false, 'onboarding');
+  });
+});
+
+describe('start on Linux', () => {
+  beforeEach(() => {
+    vi.mocked(extensionApi.env).isLinux = true;
+    vi.mocked(extensionApi.env).isWindows = false;
+    vi.mocked(extensionApi.env).isMac = false;
+    // only pretend the Linux socket exists.
+    // The containers.conf file must not exist, otherwise reading it would hang on the mocked fs callback
+    vi.mocked(fs.existsSync).mockImplementation((path: fs.PathLike) => path.toString().endsWith('/podman/podman.sock'));
+  });
+
+  test('starts podman system service and waits for its socket', async () => {
+    await extension.activate(getContextMock());
+
+    // the start() function is not awaited by activate()
+    await vi.waitFor(() => {
+      expect(LINUX_SOCKET_WAITER_MOCK.waitForSocket).toHaveBeenCalledWith('/run/user/1000/podman/podman.sock');
+    });
+    expect(spawn).toHaveBeenCalledWith('podman', ['system', 'service', '--time=0']);
+  });
+});
+
+describe('podman.onboarding.checkRequirementsCommand', () => {
+  beforeEach(() => {
+    vi.mocked(extensionApi.env).isLinux = true;
+    vi.mocked(extensionApi.env).isWindows = false;
+    vi.mocked(extensionApi.env).isMac = false;
+    vi.mocked(PODMAN_INSTALL_MOCK.isAbleToInstall).mockReturnValue(false);
+    // only pretend the Linux socket exists, so the extension does not wait for it.
+    // The containers.conf file must not exist, otherwise reading it would hang on the mocked fs callback
+    vi.mocked(fs.existsSync).mockImplementation((path: fs.PathLike) => path.toString().endsWith('/podman/podman.sock'));
+  });
+
+  async function activateAndGetCommand(): Promise<() => Promise<void>> {
+    await extension.activate(getContextMock());
+
+    const commandName = 'podman.onboarding.checkRequirementsCommand';
+
+    // the start() function is not awaited by activate(), wait for the commands to be registered
+    await vi.waitFor(() => {
+      expect(extensionApi.commands.registerCommand).toHaveBeenCalledWith(commandName, expect.any(Function));
+    });
+
+    const registered = vi
+      .mocked(extensionApi.commands.registerCommand)
+      .mock.calls.find(([command]) => command === commandName);
+    assert(registered);
+    return registered[1];
+  }
+
+  test('reports optional check failures as warnings without blocking the setup', async () => {
+    vi.mocked(PODMAN_INSTALL_MOCK.getInstallChecks).mockReturnValue([
+      {
+        title: 'Required check',
+        execute: vi.fn().mockResolvedValue({ successful: true } satisfies extensionApi.CheckResult),
+      },
+      {
+        title: 'Optional check',
+        execute: vi.fn().mockResolvedValue({
+          successful: false,
+          severity: 'warning',
+          description: 'optional check failed',
+        } satisfies extensionApi.CheckResult),
+      },
+    ] satisfies extensionApi.InstallCheck[]);
+
+    const command = await activateAndGetCommand();
+    await command();
+
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith('requirementsStatus', 'warnings', 'onboarding');
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith(
+      'warningsMarkdown',
+      [
+        {
+          state: 'successful',
+          description: 'Required check',
+          docDescription: undefined,
+          docLinks: undefined,
+          command: undefined,
+        },
+        {
+          state: 'warning',
+          description: 'optional check failed',
+          docDescription: undefined,
+          docLinks: undefined,
+          command: undefined,
+        },
+      ],
+      'onboarding',
+    );
+  });
+
+  test('reports blocking check failures as failures', async () => {
+    vi.mocked(PODMAN_INSTALL_MOCK.getInstallChecks).mockReturnValue([
+      {
+        title: 'Required check',
+        execute: vi.fn().mockResolvedValue({
+          successful: false,
+          description: 'blocking check failed',
+        } satisfies extensionApi.CheckResult),
+      },
+    ] satisfies extensionApi.InstallCheck[]);
+
+    const command = await activateAndGetCommand();
+    await command();
+
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith('requirementsStatus', 'failed', 'onboarding');
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith(
+      'warningsMarkdown',
+      [
+        {
+          state: 'failed',
+          description: 'blocking check failed',
+          docDescription: undefined,
+          docLinks: undefined,
+          command: undefined,
+        },
+      ],
+      'onboarding',
+    );
   });
 });
 
@@ -4449,6 +4821,17 @@ describe('activate sets PODMAN_IMPORT_NATIVE_CA_SUPPORTED_KEY', () => {
     } as unknown as UpdateCheck);
     await extension.activate(getContextMock());
     expect(extensionApi.context.setValue).toHaveBeenCalledWith(PODMAN_IMPORT_NATIVE_CA_SUPPORTED_KEY, supported);
+  });
+});
+
+describe('activate detects custom registry certificates', () => {
+  test.each([true, false])('passes isTelemetryEnabled=%s to the certificate detection service', async enabled => {
+    vi.mocked(extensionApi.env).isTelemetryEnabled = enabled;
+
+    await extension.activate(getContextMock());
+
+    expect(CertificateDetectionService).toHaveBeenCalledWith(telemetryLogger, { enableTelemetry: enabled });
+    expect(CertificateDetectionService.prototype.detectCustomCertificates).toHaveBeenCalledOnce();
   });
 });
 

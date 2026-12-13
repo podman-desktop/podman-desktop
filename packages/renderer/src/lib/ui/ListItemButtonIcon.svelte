@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { IconDefinition } from '@fortawesome/fontawesome-common-types';
-import { DropdownMenu } from '@podman-desktop/ui-svelte';
+import { DropdownMenu, tooltip as tooltipAttachment } from '@podman-desktop/ui-svelte';
 import { onDestroy } from 'svelte';
 import type { Unsubscriber } from 'svelte/store';
 
@@ -82,6 +82,14 @@ const buttonClass =
 const buttonDisabledClass =
   'text-[var(--pd-action-button-disabled-text)] font-medium rounded-full items-center px-2 py-2 text-center';
 
+// a getter, so a visible tooltip updates its text in place when the props change
+function getTooltipText(): string {
+  // always read title, the aria-label the attachment compares the text with,
+  // so a title-only change also updates aria-describedby
+  const ariaLabel = title;
+  return tooltip || ariaLabel;
+}
+
 function handleClick(): void {
   if (enabled && !inProgress) {
     onClick();
@@ -112,14 +120,14 @@ const styleClass = $derived(
 {:else}
   <!-- enabled button -->
   <button
-    title={title}
     aria-label={title}
     onclick={handleClick}
     class="{styleClass} relative"
     class:disabled={inProgress}
     class:hidden={hidden}
     class:inline-flex={!hidden}
-    disabled={!enabled}>
+    disabled={!enabled}
+    {@attach tooltipAttachment(getTooltipText, { placement: 'bottom' })}>
     <LoadingIcon
       icon={icon}
       loading={inProgress}

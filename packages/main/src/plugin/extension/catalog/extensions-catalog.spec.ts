@@ -25,12 +25,15 @@ import { delay, http, HttpResponse } from 'msw';
 import { type SetupServer, setupServer } from 'msw/node';
 import { createProxy } from 'proxy';
 import { ProxyAgent } from 'undici';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import type { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
+import { ExtensionPlatformService } from '/@/plugin/extension/extension-platform.js';
 
 import { ExtensionsCatalog } from './extensions-catalog.js';
+
+vi.mock(import('/@/plugin/extension/extension-platform.js'));
 
 let extensionsCatalog: ExtensionsCatalog;
 
@@ -156,7 +159,12 @@ const configurationRegistry: ConfigurationRegistry = {
 
 const originalConsoleError = console.error;
 beforeEach(() => {
-  extensionsCatalog = new ExtensionsCatalog(configurationRegistry, apiSender, extensionApiVersion);
+  extensionsCatalog = new ExtensionsCatalog(
+    configurationRegistry,
+    apiSender,
+    extensionApiVersion,
+    new ExtensionPlatformService(),
+  );
   vi.resetAllMocks();
   console.error = vi.fn();
   vi.mocked(configurationRegistry.getConfiguration).mockReturnValue({
@@ -594,6 +602,75 @@ test('should get proper unlisted fields', async () => {
 
   // no error
   expect(console.error).not.toBeCalled();
+});
+
+test('should get the targetPlatforms field', async () => {
+  const declaredExtension = { ...fakePublishedExtension1, targetPlatforms: ['darwin/arm64'] };
+  server = setupServer(
+    http.get(ExtensionsCatalog.DEFAULT_EXTENSIONS_URL, () =>
+      HttpResponse.json({ extensions: [declaredExtension, fakePublishedExtension2] }),
+    ),
+  );
+  server.listen({ onUnhandledFrame: 'error' });
+
+  const allExtensions = await extensionsCatalog.getExtensions();
+  expect(allExtensions).toBeDefined();
+  expect(allExtensions.length).toBe(2);
+
+  // check data
+  const declaredPlatformsExtension = allExtensions.find(e => e.id === 'foo.fooName');
+  expect(declaredPlatformsExtension).toBeDefined();
+  expect(declaredPlatformsExtension?.targetPlatforms).toStrictEqual(['darwin/arm64']);
+
+  const missingPlatformsExtension = allExtensions.find(e => e.id === 'foo2.fooName2');
+  expect(missingPlatformsExtension).toBeDefined();
+  expect(missingPlatformsExtension?.targetPlatforms).toBeUndefined();
+
+  // no error
+  expect(console.error).not.toBeCalled();
+});
+
+describe('target platforms', () => {
+  const unsupportedExtension = { ...fakePublishedExtension1, targetPlatforms: ['linux/amd64'] };
+
+  beforeEach(() => {
+    vi.mocked(ExtensionPlatformService.prototype.checkPlatform).mockImplementation(extension =>
+      extension instanceof Object &&
+      'extensionName' in extension &&
+      extension.extensionName === unsupportedExtension.extensionName
+        ? 'supports linux/amd64 and cannot run on darwin/arm64'
+        : undefined,
+    );
+    server = setupServer(
+      http.get(ExtensionsCatalog.DEFAULT_EXTENSIONS_URL, () =>
+        HttpResponse.json({ extensions: [unsupportedExtension, fakePublishedExtension3] }),
+      ),
+    );
+    server.listen({ onUnhandledFrame: 'error' });
+  });
+
+  test('getExtensions hides the extensions that do not support the current platform', async () => {
+    const extensions = await extensionsCatalog.getExtensions();
+
+    expect(extensions.map(extension => extension.id)).toStrictEqual(['foo3.fooName3']);
+    expect(ExtensionPlatformService.prototype.checkPlatform).toHaveBeenCalledWith(
+      expect.objectContaining({ targetPlatforms: ['linux/amd64'] }),
+    );
+    expect(console.error).not.toBeCalled();
+  });
+
+  test('getFetchableExtensions hides the extensions that do not support the current platform', async () => {
+    const fetchableExtensions = await extensionsCatalog.getFetchableExtensions();
+
+    expect(fetchableExtensions.map(extension => extension.extensionId)).toStrictEqual(['foo3.fooName3']);
+    expect(console.error).not.toBeCalled();
+  });
+
+  test('fetchReadme rejects an extension that does not support the current platform', async () => {
+    await expect(extensionsCatalog.fetchReadme('foo.fooName')).rejects.toThrow(
+      'No extension with id foo.fooName found',
+    );
+  });
 });
 
 test('should fetch alternate link', async () => {

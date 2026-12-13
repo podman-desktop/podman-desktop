@@ -17,9 +17,11 @@
  ***********************************************************************/
 
 import { ContainerState } from '/@/model/core/states';
+import { PodmanVirtualizationProviders } from '/@/model/core/types';
 import { NetworksPage } from '/@/model/pages/networks-page';
 import { expect as playExpect, test } from '/@/utility/fixtures';
 import { deleteContainer, deleteImage, deleteNetwork, isPodmanCliVersionAtLeast } from '/@/utility/operations';
+import { getVirtualizationProvider } from '/@/utility/provider';
 import { waitForPodmanMachineStartup } from '/@/utility/wait';
 
 const defaultNetworkName = 'bridge';
@@ -178,6 +180,14 @@ test.describe('Network smoke tests', { tag: ['@smoke'] }, () => {
   });
 
   test('Delete network from details page and verify it was removed', async ({ navigationBar }) => {
+    // Podman 6 machines mount the host config dir at /etc/containers. On Hyper-V that mount is served by
+    // 'podman machine server9p', which returns EIO when deleting a network config file right after creating it.
+    // See https://github.com/hugelgupf/p9/issues/114 and https://github.com/podman-container-tools/podman/issues/30134
+    test.skip(
+      getVirtualizationProvider() === PodmanVirtualizationProviders.HyperV,
+      'Deleting a just-created network fails with EIO on Hyper-V (podman machine server9p issue)',
+    );
+
     const networksPage = await navigationBar.openNetworks();
     await playExpect(networksPage.heading).toBeVisible();
 

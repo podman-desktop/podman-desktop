@@ -18,19 +18,26 @@
 
 import '@testing-library/jest-dom/vitest';
 
+import { type ExtensionInfo, ExtensionLoaderSettings } from '@desktop-framework/api';
 import type { CatalogExtension } from '@desktop-framework/api/extension-catalog';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { type CombinedExtensionInfoUI } from '/@/stores/all-installed-extensions';
 import { catalogExtensionInfos } from '/@/stores/catalog-extensions';
+import { extensionDevelopmentFolders } from '/@/stores/extensionDevelopmentFolders';
 import { extensionInfos } from '/@/stores/extensions';
 
+import { CatalogInstallStatusFilter } from './catalog-install-status-filter';
 import ExtensionList from './ExtensionList.svelte';
+
+vi.mock(import('./catalog-install-status-filter'), { spy: true });
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(window.getConfigurationValue).mockResolvedValue(true);
+  extensionDevelopmentFolders.set([]);
 });
 
 export const aFakeExtension: CatalogExtension = {
@@ -283,32 +290,483 @@ test('Switching tabs keeps only terms in search term', async () => {
   expect(myExtension1).toBeInTheDocument();
 });
 
-test('Catalog search is below the tabs and outside the page header', async () => {
-  render(ExtensionList, { screen: 'catalog' });
+test.each(['installed', 'catalog', 'development'] as const)(
+  '%s search is below all tabs and outside the page header',
+  async currentScreen => {
+    render(ExtensionList, { screen: currentScreen });
 
-  const catalogTab = await screen.findByRole('button', { name: 'Catalog' });
-  const searchInput = screen.getByRole('textbox', { name: 'search extensions' });
-  expect(screen.getAllByRole('textbox', { name: 'search extensions' })).toHaveLength(1);
-  expect(catalogTab.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'content' })).toContainElement(searchInput);
-});
+    const lastTab = await screen.findByRole('button', { name: 'Local extensions' });
+    const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+    expect(screen.getAllByRole('textbox', { name: 'search extensions' })).toHaveLength(1);
+    expect(lastTab.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'content' })).toContainElement(searchInput);
+  },
+);
 
-test('Catalog search stays above scrolling content with an opaque themed background', async () => {
-  render(ExtensionList, { screen: 'catalog' });
+test.each(['installed', 'catalog', 'development'] as const)(
+  '%s search stays above scrolling content with an opaque themed background',
+  async currentScreen => {
+    render(ExtensionList, { screen: currentScreen });
+
+    const searchRegion = await screen.findByRole('region', { name: 'search' });
+    expect(searchRegion).toHaveClass('sticky', 'top-0', 'z-10', 'shrink-0', 'bg-(--pd-content-bg)');
+    expect(screen.getByRole('region', { name: 'content' })).toContainElement(searchRegion);
+  },
+);
+
+test.each(['installed', 'catalog', 'development'] as const)(
+  '%s keeps the filter status mounted before filtering and after clearing',
+  async currentScreen => {
+    catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
+    extensionInfos.set(combined);
+    extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }, { path: '/dev/baz' }]);
+    render(ExtensionList, { screen: currentScreen });
+
+    const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+    const searchRegion = within(screen.getByRole('region', { name: 'search' }));
+    const filterStatus = searchRegion.getByRole('status');
+    expect(filterStatus).toBeEmptyDOMElement();
+
+    await fireEvent.input(searchInput, { target: { value: 'no-match' } });
+
+    expect(searchRegion.getByRole('status')).toBe(filterStatus);
+    expect(filterStatus).toHaveTextContent(
+      {
+        installed: 'Filtered out 1 items of 1',
+        catalog: 'Filtered out 2 items of 2',
+        development: 'Filtered out 3 items of 3',
+      }[currentScreen],
+    );
+
+    await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+
+    expect(searchRegion.getByRole('status')).toBe(filterStatus);
+    expect(filterStatus).toBeEmptyDOMElement();
+  },
+);
+
+test('Local search does not show the Catalog status control', async () => {
+  render(ExtensionList, { screen: 'development' });
 
   const searchRegion = await screen.findByRole('region', { name: 'search' });
-  expect(searchRegion).toHaveClass('sticky', 'top-0', 'z-10', 'shrink-0', 'bg-(--pd-content-bg)');
-  expect(screen.getByRole('region', { name: 'content' })).toContainElement(searchRegion);
+  expect(within(searchRegion).queryByRole('button', { name: /^Install status / })).not.toBeInTheDocument();
 });
 
-test.each(['installed', 'development'] as const)('%s keeps search above the tabs', async currentScreen => {
-  render(ExtensionList, { screen: currentScreen });
+test('Catalog install status shares the sticky search row', async () => {
+  render(ExtensionList, { screen: 'catalog' });
 
-  const catalogTab = await screen.findByRole('button', { name: 'Catalog' });
+  const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
+  expect(dropdown).toHaveTextContent('All statuses');
+  expect(screen.getByRole('region', { name: 'search' })).toContainElement(dropdown);
+});
+
+test('Installed search keeps its layout without the Catalog status control', async () => {
+  render(ExtensionList, { screen: 'installed' });
+
+  const searchRegion = await screen.findByRole('region', { name: 'search' });
+  expect(within(searchRegion).queryByRole('button', { name: /^Install status / })).not.toBeInTheDocument();
+  expect(searchRegion).not.toHaveClass('flex-wrap');
+  const filterStatus = within(searchRegion).getByRole('status');
+  expect(filterStatus).toHaveClass('flex-1');
+  expect(filterStatus).not.toHaveClass('whitespace-nowrap');
+});
+
+test('Catalog install status choices filter results through the search input', async () => {
+  catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
+  const searchInput = screen.getByRole('textbox', { name: 'search extensions' });
+  const searchRow = within(screen.getByRole('region', { name: 'search' }));
+  screen.getByRole('group', { name: 'A Extension' });
+  screen.getByRole('group', { name: 'B Extension' });
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(searchRow.getByRole('button', { name: 'Installed' }));
+  expect(searchInput).toHaveValue('is:installed');
+  screen.getByRole('group', { name: 'A Extension' });
+  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+  screen.getByText('Filtered out 1 items of 2');
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'Not installed' }));
+  expect(searchInput).toHaveValue('not:installed');
+  expect(screen.queryByRole('group', { name: 'A Extension' })).not.toBeInTheDocument();
+  screen.getByRole('group', { name: 'B Extension' });
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'All statuses' }));
+  expect(searchInput).toHaveValue('');
+  screen.getByRole('group', { name: 'A Extension' });
+  screen.getByRole('group', { name: 'B Extension' });
+  expect(screen.queryByText('Filtered out 1 items of 2')).not.toBeInTheDocument();
+});
+
+test('Catalog install status preserves text and unrelated filters', async () => {
+  catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'bar category:foo is:featured keyword:cloud' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'Not installed' }));
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue(
+    'bar category:foo is:featured keyword:cloud not:installed',
+  );
+
+  await fireEvent.click(dropdown);
+  await fireEvent.click(screen.getByRole('button', { name: 'All statuses' }));
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue(
+    'bar category:foo is:featured keyword:cloud',
+  );
+});
+
+test('Catalog install status reflects typed tokens and clearing the search', async () => {
+  render(ExtensionList, { screen: 'catalog' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  for (const [searchTerm, label] of [
+    ['bar IS:Installed', 'Installed'],
+    ['not:installed category:foo', 'Not installed'],
+    ['not:installed is:installed', 'Installed'],
+    ['is:featured', 'All statuses'],
+  ]) {
+    await fireEvent.input(searchInput, { target: { value: searchTerm } });
+    screen.getByRole('button', { name: `Install status ${label}` });
+  }
+
+  await fireEvent.input(searchInput, { target: { value: 'is:installed' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+  screen.getByRole('button', { name: 'Install status All statuses' });
+});
+
+test.each([
+  {
+    searchTerm: `is:installed "a 'b" c' not:installed`,
+    option: 'All statuses',
+    expected: `"a 'b" c' not:installed`,
+  },
+  { searchTerm: 'mini -', option: 'Installed', expected: 'is:installed mini -' },
+  { searchTerm: 'mini -', option: 'Not installed', expected: 'not:installed mini -' },
+])('selecting $option preserves query context in $searchTerm', async ({ searchTerm, option, expected }) => {
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  const searchRow = within(screen.getByRole('region', { name: 'search' }));
+  await fireEvent.click(searchRow.getByRole('button', { name: /^Install status / }));
+  await fireEvent.click(searchRow.getByRole('button', { name: option }));
+
+  expect(searchInput).toHaveValue(expected);
+  searchRow.getByRole('button', { name: `Install status ${option}` });
+});
+
+test('a rejected status edit keeps the dropdown and results in sync with the search', async () => {
+  const searchTerm = 'is:installed';
+  catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
+  extensionInfos.set(combined);
+  vi.mocked(CatalogInstallStatusFilter.prototype.withStatus).mockReturnValue(searchTerm);
+  render(ExtensionList, { screen: 'catalog', searchTerm });
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  const searchRow = within(screen.getByRole('region', { name: 'search' }));
+  await fireEvent.click(searchRow.getByRole('button', { name: 'Install status Installed' }));
+  await fireEvent.click(searchRow.getByRole('button', { name: 'Not installed' }));
+
+  expect(vi.mocked(CatalogInstallStatusFilter.prototype.withStatus)).toHaveBeenCalledWith('not-installed');
+  expect(searchInput).toHaveValue(searchTerm);
+  searchRow.getByRole('button', { name: 'Install status Installed' });
+  screen.getByRole('group', { name: 'A Extension' });
+  expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
+});
+
+test('Typing and clearing local extensions search updates results and the filtered count', async () => {
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }]);
+  render(ExtensionList, { screen: 'development' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  await screen.findByText('/dev/foo');
+  screen.getByText('/dev/bar');
+
+  await fireEvent.input(searchInput, { target: { value: 'BAR' } });
+
+  screen.getByText('/dev/bar');
+  expect(screen.queryByText('/dev/foo')).not.toBeInTheDocument();
+  const filteredCount = screen.getByRole('status');
+  expect(filteredCount).toHaveTextContent('Filtered out 1 items of 2');
+  expect(screen.getByRole('region', { name: 'search' })).toContainElement(filteredCount);
+
+  await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+
+  expect(searchInput).toHaveValue('');
+  screen.getByText('/dev/foo');
+  screen.getByText('/dev/bar');
+  expect(filteredCount).toBeEmptyDOMElement();
+});
+
+test('Local search reacts to loaded extension names and tracked folder changes', async () => {
+  extensionInfos.set([]);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
+  render(ExtensionList, { screen: 'development', searchTerm: 'DELTA' });
+
+  await screen.findByText(`No extensions matching 'DELTA' found`);
+  screen.getByText('Filtered out 1 items of 1');
+
+  const loadedExtension: ExtensionInfo = {
+    id: 'idDelta',
+    name: 'Delta Extension',
+    displayName: 'Delta Extension',
+    description: 'Local test extension',
+    publisher: 'test',
+    removable: false,
+    devMode: true,
+    bundled: false,
+    version: '1.0.0',
+    state: 'started',
+    path: '/dev/foo',
+    readme: '',
+  };
+  extensionInfos.set([loadedExtension]);
+
+  await screen.findByText('/dev/foo');
+  screen.getByText('Delta Extension');
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }]);
+
+  await screen.findByText('Filtered out 1 items of 2');
+  expect(screen.queryByText('/dev/bar')).not.toBeInTheDocument();
+
+  extensionInfos.set([]);
+
+  await screen.findByText(`No extensions matching 'DELTA' found`);
+  screen.getByText('Filtered out 2 items of 2');
+});
+
+test('Clearing the Local no-match state restores results and keyboard focus to search', async () => {
+  const user = userEvent.setup();
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
+  render(ExtensionList, { screen: 'development', searchTerm: 'no-match' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  await screen.findByText(`No extensions matching 'no-match' found`);
+  screen.getByText('Filtered out 1 items of 1');
+
+  const clearFilter = screen.getByRole('button', { name: 'Clear filter' });
+  clearFilter.focus();
+  expect(clearFilter).toHaveFocus();
+
+  await user.keyboard('{Enter}');
+
+  expect(searchInput).toHaveValue('');
+  expect(searchInput).toHaveFocus();
+  screen.getByText('/dev/foo');
+  expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+});
+
+test('Local sorting survives a no-match search and clearing', async () => {
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }]);
+  render(ExtensionList, { screen: 'development' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  const table = await screen.findByRole('table', { name: 'extensions' });
+  expect(
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.getAttribute('aria-label')),
+  ).toEqual(['/dev/bar', '/dev/foo']);
+
+  await fireEvent.click(within(table).getByRole('columnheader', { name: 'Name' }));
+
+  expect(
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.getAttribute('aria-label')),
+  ).toEqual(['/dev/foo', '/dev/bar']);
+
+  await fireEvent.input(searchInput, { target: { value: 'no-match' } });
+
+  screen.getByText(`No extensions matching 'no-match' found`);
+  expect(table).not.toBeVisible();
+  expect(screen.queryByRole('table', { name: 'extensions' })).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+
+  expect(screen.getByRole('table', { name: 'extensions' })).toBe(table);
+  expect(
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.getAttribute('aria-label')),
+  ).toEqual(['/dev/foo', '/dev/bar']);
+});
+
+test('Local selection survives search edits but resets after leaving the tab', async () => {
+  extensionInfos.set([]);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }]);
+  render(ExtensionList, { screen: 'development' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  const selectedRow = await screen.findByRole('row', { name: '/dev/foo' });
+  await fireEvent.click(within(selectedRow).getByRole('checkbox', { name: 'Toggle extensions' }));
+
+  expect(within(selectedRow).getByRole('checkbox', { name: 'Toggle extensions' })).toBeChecked();
+
+  await fireEvent.input(searchInput, { target: { value: 'bar' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+
+  expect(
+    within(screen.getByRole('row', { name: '/dev/foo' })).getByRole('checkbox', { name: 'Toggle extensions' }),
+  ).toBeChecked();
+  screen.getByText('On 1 selected items.');
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
+
+  const restoredRow = await screen.findByRole('row', { name: '/dev/foo' });
+  expect(within(restoredRow).getByRole('checkbox', { name: 'Toggle extensions' })).not.toBeChecked();
+  expect(screen.queryByText('On 1 selected items.')).not.toBeInTheDocument();
+});
+
+test.each(['-foo', 'is:installed', 'category:containers'])(
+  'Local and Installed preserve the literal query "%s" across a round trip',
+  async searchTerm => {
+    extensionInfos.set([]);
+    const matchingPath = `/dev/${searchTerm}`;
+    extensionDevelopmentFolders.set([{ path: matchingPath }, { path: '/dev/other' }]);
+    render(ExtensionList, { screen: 'development', searchTerm });
+
+    const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+    await screen.findByText(matchingPath);
+    expect(screen.queryByText('/dev/other')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
+
+    expect(searchInput).toHaveValue(searchTerm);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
+
+    expect(searchInput).toHaveValue(searchTerm);
+    await screen.findByText(matchingPath);
+    expect(screen.queryByText('/dev/other')).not.toBeInTheDocument();
+    screen.getByText('Filtered out 1 items of 2');
+  },
+);
+
+test.each(['Installed', 'Local extensions'])('Leaving Catalog for %s still removes Catalog filters', async tab => {
+  extensionInfos.set(combined);
+  extensionDevelopmentFolders.set([{ path: '/dev/bar' }]);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'bar category:foo not:installed' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  await fireEvent.click(screen.getByRole('button', { name: tab }));
+
+  expect(searchInput).toHaveValue('bar');
+  expect(screen.queryByRole('button', { name: /^Install status / })).not.toBeInTheDocument();
+});
+
+test.each([
+  { currentScreen: 'catalog', configurationKey: 'extensions.catalog.enabled', tab: 'Catalog' },
+  { currentScreen: 'development', configurationKey: 'extensions.localExtensions.enabled', tab: 'Local extensions' },
+] as const)('Hides search for a disabled $tab screen', async ({ currentScreen, configurationKey, tab }) => {
+  vi.mocked(window.getConfigurationValue).mockImplementation(async key => key !== configurationKey);
+  catalogExtensionInfos.set([aFakeExtension]);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
+  render(ExtensionList, { screen: currentScreen, searchTerm: 'no-match' });
+
+  await screen.findByRole('button', { name: 'Installed' });
+  expect(screen.queryByRole('button', { name: tab })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'search' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'search extensions' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Install status / })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+});
+
+test.each([false, undefined])(
+  'Local setup prompt does not announce filtered folders when Development Mode is %s',
+  async developmentMode => {
+    vi.mocked(window.getConfigurationValue).mockImplementation(async key =>
+      key === `${ExtensionLoaderSettings.SectionName}.${ExtensionLoaderSettings.DevelopmentMode}`
+        ? developmentMode
+        : true,
+    );
+    extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
+    render(ExtensionList, { screen: 'development', searchTerm: 'no-match' });
+
+    await screen.findByText('Enable Preferences > Extensions > Development Mode to test local extensions');
+    const filterStatus = within(screen.getByRole('region', { name: 'search' })).getByRole('status');
+    expect(filterStatus).toBeEmptyDOMElement();
+    expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'extensions' })).not.toBeInTheDocument();
+  },
+);
+
+test('Installed search remains below the tabs when optional extension features are disabled', async () => {
+  vi.mocked(window.getConfigurationValue).mockResolvedValue(false);
+  render(ExtensionList);
+
+  const installedTab = await screen.findByRole('button', { name: 'Installed' });
   const searchInput = screen.getByRole('textbox', { name: 'search extensions' });
   expect(screen.getAllByRole('textbox', { name: 'search extensions' })).toHaveLength(1);
-  expect(searchInput.compareDocumentPosition(catalogTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'content' })).not.toContainElement(searchInput);
+  expect(installedTab.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'content' })).toContainElement(searchInput);
+  expect(screen.queryByRole('button', { name: 'Catalog' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Local extensions' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Install custom' })).not.toBeInTheDocument();
+});
+
+test('Typing and clearing installed search updates results and the filtered count', async () => {
+  catalogExtensionInfos.set([]);
+  extensionInfos.set([
+    ...combined,
+    ...combined.map(extension => ({
+      ...extension,
+      id: 'idBInstalled',
+      displayName: 'B installed Extension',
+      description: 'this is short B',
+    })),
+  ]);
+  render(ExtensionList);
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  screen.getByRole('region', { name: 'idAInstalled' });
+  screen.getByRole('region', { name: 'idBInstalled' });
+  expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+
+  await fireEvent.input(searchInput, { target: { value: 'bar' } });
+
+  screen.getByRole('region', { name: 'idAInstalled' });
+  expect(screen.queryByRole('region', { name: 'idBInstalled' })).not.toBeInTheDocument();
+  const filteredCount = screen.getByText('Filtered out 1 items of 2');
+  expect(filteredCount).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('region', { name: 'search' })).toContainElement(filteredCount);
+
+  await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+
+  expect(searchInput).toHaveValue('');
+  screen.getByRole('region', { name: 'idAInstalled' });
+  screen.getByRole('region', { name: 'idBInstalled' });
+  expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+});
+
+test('Clearing the installed no-match state restores the search input and results', async () => {
+  catalogExtensionInfos.set([]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { searchTerm: 'no-match' });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  screen.getByText(`No extensions matching 'no-match' found`);
+  screen.getByText('Filtered out 1 items of 1');
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+
+  expect(searchInput).toHaveValue('');
+  screen.getByRole('region', { name: 'idAInstalled' });
+  expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
 });
 
 test('Typing and clearing catalog search updates results and the filtered count', async () => {
@@ -322,7 +780,10 @@ test('Typing and clearing catalog search updates results and the filtered count'
   screen.getByRole('group', { name: 'A Extension' });
   expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
   const filteredCount = screen.getByText('Filtered out 1 items of 2');
+  expect(filteredCount).toHaveAttribute('role', 'status');
   expect(screen.getByRole('region', { name: 'search' })).toContainElement(filteredCount);
+  expect(filteredCount).toHaveClass('whitespace-nowrap');
+  expect(filteredCount).not.toHaveClass('flex-1');
 
   await fireEvent.click(screen.getByRole('button', { name: 'clear' }));
 
@@ -332,9 +793,33 @@ test('Typing and clearing catalog search updates results and the filtered count'
   expect(screen.queryByText('Filtered out 1 items of 2')).not.toBeInTheDocument();
 });
 
-test('Switching tabs preserves search text between the header and catalog inputs', async () => {
+test('Switching tabs updates the filter summary for the active extension list', async () => {
   catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
   extensionInfos.set(combined);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }, { path: '/dev/baz' }]);
+  render(ExtensionList, { searchTerm: 'no-match' });
+
+  await screen.findByText('Filtered out 1 items of 1');
+  await fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+
+  screen.getByText('Filtered out 2 items of 2');
+  expect(screen.queryByText('Filtered out 1 items of 1')).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
+
+  screen.getByText('Filtered out 3 items of 3');
+  expect(screen.queryByText('Filtered out 2 items of 2')).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
+
+  screen.getByText('Filtered out 1 items of 1');
+  expect(screen.queryByText('Filtered out 2 items of 2')).not.toBeInTheDocument();
+});
+
+test('Switching tabs preserves search text between installed, catalog and local inputs', async () => {
+  catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
+  extensionInfos.set(combined);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }, { path: '/dev/bar' }]);
   render(ExtensionList);
 
   const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
@@ -345,9 +830,19 @@ test('Switching tabs preserves search text between the header and catalog inputs
   screen.getByRole('group', { name: 'A Extension' });
   expect(screen.queryByRole('group', { name: 'B Extension' })).not.toBeInTheDocument();
 
+  await fireEvent.click(screen.getByRole('button', { name: 'Local extensions' }));
+
+  const localSearchInput = screen.getByRole('textbox', { name: 'search extensions' });
+  expect(localSearchInput).toHaveValue('bar');
+  expect(screen.getAllByRole('textbox', { name: 'search extensions' })).toHaveLength(1);
+  expect(screen.getByRole('region', { name: 'content' })).toContainElement(localSearchInput);
+  await screen.findByText('/dev/bar');
+  expect(screen.queryByText('/dev/foo')).not.toBeInTheDocument();
+
   await fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
 
   expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue('bar');
+  expect(screen.getAllByRole('textbox', { name: 'search extensions' })).toHaveLength(1);
   screen.getByRole('region', { name: 'idAInstalled' });
 });
 

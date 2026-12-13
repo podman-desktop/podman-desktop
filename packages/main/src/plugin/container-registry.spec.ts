@@ -42,7 +42,7 @@ import { type SetupServer, setupServer } from 'msw/node';
 import type { Headers, PackOptions } from 'tar-fs';
 import * as tarstream from 'tar-stream';
 import type { MockInstance } from 'vitest';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Certificates } from '/@/plugin/certificates.js';
 import type { InternalContainerProvider } from '/@/plugin/container-registry.js';
@@ -372,6 +372,10 @@ class TestContainerProviderRegistry extends ContainerProviderRegistry {
     this.internalProviders.set(name, provider);
   }
 
+  removeInternalProvider(name: string): void {
+    this.internalProviders.delete(name);
+  }
+
   addContainerProvider(name: string, provider: podmanDesktopAPI.ContainerProviderConnection): void {
     this.containerProviders.set(name, provider);
   }
@@ -396,6 +400,10 @@ class TestContainerProviderRegistry extends ContainerProviderRegistry {
 
   setStreamsPerContainerId(id: string, data: NodeJS.ReadWriteStream): void {
     this.streamsPerContainerId.set(id, data);
+  }
+
+  hasAttachListeners(id: string): boolean {
+    return this.attachListenersPerContainerId.has(id);
   }
 
   setRetryDelayEvents(delay: number): void {
@@ -1441,6 +1449,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1529,6 +1538,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1619,6 +1629,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1726,6 +1737,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1834,6 +1846,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -1918,6 +1931,7 @@ describe('buildImage', () => {
       status: 'started',
       canStart: false,
       canStop: false,
+      canRestart: false,
       canEdit: false,
       canDelete: false,
     };
@@ -3753,6 +3767,98 @@ describe('attach container', () => {
 
     expect(telemetry.track).toHaveBeenCalled();
   });
+
+  test('re-attaching to the same container keeps only the latest listeners on the stream', async () => {
+    const stream = new PassThrough();
+    const engine = {
+      name: 'podman1',
+      id: 'podman1',
+      connection: {
+        type: 'podman',
+      },
+      libpodApi: { podmanAttach: vi.fn().mockResolvedValue(stream) } as unknown as LibPod,
+    } as InternalContainerProvider;
+    const container = {
+      id: '1234',
+    } as unknown as Dockerode.Container;
+
+    // keep the stream and the replay buffer of the container, like when it starts
+    await containerRegistry.attachToContainer(engine, container, true, true);
+    const internalDataListeners = stream.listenerCount('data');
+    const internalErrorListeners = stream.listenerCount('error');
+    const internalEndListeners = stream.listenerCount('end');
+
+    stream.write('previous output');
+    await vi.waitFor(() => expect(containerRegistry.getStreamsOutputPerContainerId().get(container.id)).toBeDefined());
+
+    // attach more times than the default max listeners (10)
+    const previousCallbacks = Array.from({ length: 20 }, () => ({ onData: vi.fn(), onError: vi.fn(), onEnd: vi.fn() }));
+    for (const { onData, onError, onEnd } of previousCallbacks) {
+      await containerRegistry.attachContainer('podman1', container.id, onData, onError, onEnd);
+    }
+    const latestCallbacks = { onData: vi.fn(), onError: vi.fn(), onEnd: vi.fn() };
+    await containerRegistry.attachContainer(
+      'podman1',
+      container.id,
+      latestCallbacks.onData,
+      latestCallbacks.onError,
+      latestCallbacks.onEnd,
+    );
+
+    expect(stream.listenerCount('data')).toBe(internalDataListeners + 1);
+    expect(stream.listenerCount('error')).toBe(internalErrorListeners + 1);
+    expect(stream.listenerCount('end')).toBe(internalEndListeners + 1);
+
+    // every attach got the replayed output, and the replaced ones were ended
+    for (const { onData, onEnd } of previousCallbacks) {
+      expect(onData).toHaveBeenCalledExactlyOnceWith('previous output');
+      expect(onEnd).toHaveBeenCalledOnce();
+    }
+    expect(latestCallbacks.onData).toHaveBeenCalledExactlyOnceWith('previous output');
+    expect(latestCallbacks.onEnd).not.toHaveBeenCalled();
+
+    // new output and errors only reach the latest callbacks
+    stream.write('new output');
+    await vi.waitFor(() => expect(latestCallbacks.onData).toHaveBeenLastCalledWith('new output'));
+    stream.emit('error', new Error('attach error'));
+    expect(latestCallbacks.onError).toHaveBeenCalledExactlyOnceWith('Error: attach error');
+    for (const { onData, onError } of previousCallbacks) {
+      expect(onData).not.toHaveBeenCalledWith('new output');
+      expect(onError).not.toHaveBeenCalled();
+    }
+
+    // the replay buffer still gets the output
+    const output = containerRegistry.getStreamsOutputPerContainerId().get(container.id) ?? [];
+    expect(Buffer.concat(output).toString('utf-8')).toBe('previous outputnew output');
+
+    stream.end();
+    await vi.waitFor(() => expect(latestCallbacks.onEnd).toHaveBeenCalledOnce());
+    for (const { onEnd } of previousCallbacks) {
+      expect(onEnd).toHaveBeenCalledOnce();
+    }
+
+    // the stream cleanup still runs and the attach listeners are forgotten
+    expect(containerRegistry.getStreamsPerContainerId().get(container.id)).toBeUndefined();
+    expect(containerRegistry.getStreamsOutputPerContainerId().get(container.id)).toBeUndefined();
+    expect(containerRegistry.hasAttachListeners(container.id)).toBeFalsy();
+  });
+
+  test('attach listeners are forgotten when the container stream is dropped', async () => {
+    const stream = new PassThrough();
+    containerRegistry.setStreamsPerContainerId('1234', stream);
+
+    await containerRegistry.attachContainer('podman', '1234', vi.fn(), vi.fn(), vi.fn());
+    expect(containerRegistry.hasAttachListeners('1234')).toBeTruthy();
+
+    const onContainerStopped = vi
+      .mocked(apiSender.receive)
+      .mock.calls.find(([channel]) => channel === 'container-stopped-event')?.[1];
+    expect(onContainerStopped).toBeDefined();
+    onContainerStopped?.('1234');
+
+    expect(containerRegistry.getStreamsPerContainerId().get('1234')).toBeUndefined();
+    expect(containerRegistry.hasAttachListeners('1234')).toBeFalsy();
+  });
 });
 
 describe('attachToContainer', () => {
@@ -3868,6 +3974,30 @@ describe('attachToContainer', () => {
     // check that the data has been cleaned-up
     expect(containerRegistry.getStreamsOutputPerContainerId().get(container.id)).toBeUndefined();
     expect(containerRegistry.getStreamsPerContainerId().get(container.id)).toBeUndefined();
+  });
+
+  test('container attach stream LIBPOD API fails when podmanAttach rejects', async () => {
+    const attachMock = vi.fn().mockRejectedValue(new Error('attach failed'));
+
+    const fakeLibPod = {
+      podmanAttach: attachMock,
+    } as unknown as LibPod;
+
+    const engine = {
+      name: 'podman1',
+      id: 'podman1',
+      connection: {
+        type: 'podman',
+      },
+      libpodApi: fakeLibPod,
+    } as InternalContainerProvider;
+
+    const container = {
+      id: '1234',
+    } as unknown as Dockerode.Container;
+
+    await expect(containerRegistry.attachToContainer(engine, container, true, true)).rejects.toThrow('attach failed');
+    expect(attachMock).toBeCalledWith(container.id);
   });
 
   test('container do not attach stream as no tty', async () => {
@@ -4037,6 +4167,8 @@ test('setupConnectionAPI with errors', async () => {
   // check that api is being added
   expect(internalContainerProvider.api).toBeUndefined();
   expect(internalContainerProvider.libpodApi).toBeUndefined();
+  // reconnects only happen for registered providers
+  containerRegistry.addInternalProvider('podman1', internalContainerProvider);
   containerRegistry.setupConnectionAPI(internalContainerProvider, providerConnectionInfo);
 
   // change delay of setRetryDelayEvents to be 200ms
@@ -4083,13 +4215,15 @@ test('setupConnectionAPI with errors', async () => {
   expect(allCalls).toBeDefined();
 
   // filter calls to find the one with container-started-event
+  // the provider reconnected to the new stream, so the event must have been received
   const containerStartedEventCalls = allCalls.filter(call => call[0] === 'container-started-event');
-  expect(containerStartedEventCalls).toHaveLength(0);
-
-  stream2.end();
-
+  expect(containerStartedEventCalls).toHaveLength(1);
   // it should have reconnect to the stream now and add again the api object
   expect(internalContainerProvider.api).toBeDefined();
+
+  // unregister the provider so that ending the stream does not keep reconnecting after the test
+  containerRegistry.removeInternalProvider('podman1');
+  stream2.end();
 });
 
 test('setupConnectionAPI with errors after machine being removed', async () => {
@@ -4440,10 +4574,155 @@ test('check handleEvents calls errorCallback and destroys pipeline on parse erro
   consoleErrorSpy.mockRestore();
 });
 
+describe('events stream reconnect', () => {
+  const providerConnectionInfo: podmanDesktopAPI.ContainerProviderConnection = {
+    name: 'podman',
+    displayName: 'podman',
+    type: 'podman',
+    endpoint: { socketPath: '/endpoint1.sock' },
+    status: () => 'started',
+  };
+
+  let internalContainerProvider: InternalContainerProvider;
+
+  // replace handleEvents to capture the error callback of each events subscription instead of connecting to an engine
+  function captureEventsSubscriptions(): ((error: Error) => void)[] {
+    const errorCallbacks: ((error: Error) => void)[] = [];
+    containerRegistry.handleEvents = vi.fn((_api: Dockerode, errorCallback: (error: Error) => void): void => {
+      errorCallbacks.push(errorCallback);
+    });
+    return errorCallbacks;
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('console', { ...console, log: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
+    internalContainerProvider = {
+      name: 'podman',
+      id: 'podman1',
+      connection: providerConnectionInfo,
+    };
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('check handleEvents reports the end of the events stream so the provider reconnects', async () => {
+    let eventsMockCallback: ((ignored: unknown, stream: PassThrough) => void) | undefined;
+    const fakeDockerode = {
+      getEvents: vi.fn((callback: (ignored: unknown, stream: PassThrough) => void) => {
+        eventsMockCallback = callback;
+      }),
+    } as unknown as Dockerode;
+    const errorCallback = vi.fn();
+
+    containerRegistry.handleEvents(fakeDockerode, errorCallback);
+    assert(eventsMockCallback);
+    const passThrough = new PassThrough();
+    eventsMockCallback(undefined, passThrough);
+
+    // end the stream without any error (engine went away)
+    passThrough.end();
+    passThrough.resume();
+
+    await vi.waitFor(() =>
+      expect(errorCallback).toHaveBeenCalledWith(expect.objectContaining({ message: 'Events stream ended' })),
+    );
+  });
+
+  test('check handleEvents reports every getEvents failure so the provider keeps retrying', () => {
+    const fakeDockerode = {
+      getEvents: vi.fn((callback: (err: unknown, stream?: PassThrough) => void) => {
+        callback(new Error('connection refused'));
+      }),
+    } as unknown as Dockerode;
+    const errorCallback = vi.fn();
+
+    containerRegistry.handleEvents(fakeDockerode, errorCallback);
+    containerRegistry.handleEvents(fakeDockerode, errorCallback);
+
+    expect(errorCallback).toHaveBeenCalledTimes(2);
+    // only the first failure is logged
+    expect(console.log).toHaveBeenCalledTimes(1);
+  });
+
+  test('setupConnectionAPI ignores errors from a superseded events subscription', () => {
+    const errorCallbacks = captureEventsSubscriptions();
+
+    // first subscription, then a second one replacing it (e.g. periodic status check)
+    containerRegistry.setupConnectionAPI(internalContainerProvider, providerConnectionInfo);
+    containerRegistry.setupConnectionAPI(internalContainerProvider, providerConnectionInfo);
+    const currentApi = internalContainerProvider.api;
+    assert(currentApi);
+    const [staleCallback, currentCallback] = errorCallbacks;
+    assert(staleCallback);
+    assert(currentCallback);
+
+    // late error from the first, stale subscription
+    staleCallback(new Error('stale'));
+    expect(internalContainerProvider.api).toBe(currentApi);
+
+    // error from the current subscription resets the connection, reporting twice is harmless
+    currentCallback(new Error('current'));
+    currentCallback(new Error('current again'));
+    expect(internalContainerProvider.api).toBeUndefined();
+    expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+
+  test('setupConnectionAPI logs only the first of repeated reconnect failures', () => {
+    vi.useFakeTimers();
+    const errorCallbacks = captureEventsSubscriptions();
+    containerRegistry.addInternalProvider(internalContainerProvider.id, internalContainerProvider);
+    containerRegistry.setupConnectionAPI(internalContainerProvider, providerConnectionInfo);
+
+    const [firstCallback] = errorCallbacks;
+    assert(firstCallback);
+    firstCallback(new Error('Events stream ended'));
+
+    // the delayed retry subscribes again, and fails again
+    vi.advanceTimersByTime(5000);
+    const [, secondCallback] = errorCallbacks;
+    assert(secondCallback);
+    secondCallback(new Error('Error in handling events'));
+
+    expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+
+  test('registerContainerConnection does not reconnect a disposed connection', () => {
+    vi.useFakeTimers();
+    const errorCallbacks = captureEventsSubscriptions();
+    const setupConnectionAPI = vi.fn(containerRegistry.setupConnectionAPI.bind(containerRegistry));
+    containerRegistry.setupConnectionAPI = setupConnectionAPI;
+
+    const podmanProvider = { name: 'podman', id: 'podman' } as unknown as podmanDesktopAPI.Provider;
+    const providerRegistry = {
+      onBeforeDidUpdateContainerConnection: vi.fn().mockReturnValue({ dispose: vi.fn() }),
+    } as unknown as ProviderRegistry;
+
+    const disposable = containerRegistry.registerContainerConnection(
+      podmanProvider,
+      providerConnectionInfo,
+      providerRegistry,
+    );
+    expect(setupConnectionAPI).toHaveBeenCalledTimes(1);
+
+    // the stream fails, then the connection is removed before the delayed reconnect runs
+    const [errorCallback] = errorCallbacks;
+    assert(errorCallback);
+    errorCallback(new Error('Events stream ended'));
+    disposable.dispose();
+
+    vi.advanceTimersByTime(5000);
+
+    expect(setupConnectionAPI).toHaveBeenCalledTimes(1);
+  });
+});
+
 test('check volume mounted is replicated when executing replicatePodmanContainer with named volume', async () => {
   const dockerAPI = new Dockerode({ protocol: 'http', host: 'localhost' });
 
-  const createPodmanContainerMock = vi.fn();
+  const createPodmanContainerMock = vi.fn().mockResolvedValue({ Id: 'new-container', Warnings: [] });
   const fakeLibPod = {
     createPodmanContainer: createPodmanContainerMock,
   } as unknown as LibPod;
@@ -4491,7 +4770,7 @@ test('check volume mounted is replicated when executing replicatePodmanContainer
 test('check volume mounted is replicated when executing replicatePodmanContainer', async () => {
   const dockerAPI = new Dockerode({ protocol: 'http', host: 'localhost' });
 
-  const createPodmanContainerMock = vi.fn();
+  const createPodmanContainerMock = vi.fn().mockResolvedValue({ Id: 'new-container', Warnings: [] });
   const fakeLibPod = {
     createPodmanContainer: createPodmanContainerMock,
   } as unknown as LibPod;
@@ -4567,6 +4846,30 @@ function addPortBindingReplicationProvider(
 
   return vi.mocked(libpodAPI.createPodmanContainer);
 }
+
+describe('replicatePodmanContainer warnings', () => {
+  const source = { engineId: 'podman1', id: 'id' };
+  const target = { engineId: 'podman1' };
+
+  test('returns an empty array when libpod reports null Warnings', async () => {
+    const createPodmanContainerMock = addPortBindingReplicationProvider();
+    // libpod encodes a nil Go slice as null
+    createPodmanContainerMock.mockResolvedValue({ Id: 'new-container', Warnings: null as unknown as string[] });
+
+    const result = await containerRegistry.replicatePodmanContainer(source, target, {});
+
+    expect(result).toEqual({ Id: 'new-container', Warnings: [] });
+  });
+
+  test('returns the Warnings reported by libpod unchanged', async () => {
+    const createPodmanContainerMock = addPortBindingReplicationProvider();
+    createPodmanContainerMock.mockResolvedValue({ Id: 'new-container', Warnings: ['a warning'] });
+
+    const result = await containerRegistry.replicatePodmanContainer(source, target, {});
+
+    expect(result).toEqual({ Id: 'new-container', Warnings: ['a warning'] });
+  });
+});
 
 describe('replicatePodmanContainer into a pod', () => {
   test('does not copy published ports from the source container', async () => {
@@ -4941,6 +5244,7 @@ test('check createPod uses running podman connection if ProviderContainerConnect
     type: 'podman',
     canStart: false,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
   };
@@ -5546,6 +5850,53 @@ describe('createContainerLibPod', () => {
       expect.objectContaining({
         secrets: [{ Source: 'my-secret', Target: '/run/secrets/my-secret' }],
         secret_env: { FOO_DATA: 'foo-data' },
+      }),
+    );
+  });
+
+  test('check that empty env values and values containing = are kept', async () => {
+    const dockerAPI = {
+      createContainer: vi.fn(),
+      getContainer: vi.fn(),
+    } as unknown as Dockerode;
+    const libpodAPI = {
+      createPodmanContainer: vi.fn(),
+    } as unknown as LibPod;
+
+    containerRegistry.addInternalProvider('podman1', {
+      name: 'podman',
+      id: 'podman1',
+      api: dockerAPI,
+      libpodApi: libpodAPI,
+      connection: {
+        type: 'podman',
+      },
+    } as unknown as InternalContainerProvider);
+
+    vi.mocked(dockerAPI.getContainer).mockResolvedValue({
+      start: vi.fn(),
+    } as unknown as Dockerode.Container);
+
+    vi.mocked(libpodAPI.createPodmanContainer).mockResolvedValue({
+      Id: 'id',
+      Warnings: [],
+    });
+
+    vi.spyOn(containerRegistry, 'attachToContainer').mockResolvedValue();
+
+    const options: ContainerCreateOptions = {
+      Image: 'image',
+      name: 'name',
+      pod: 'pod',
+      Env: ['EMPTY=', 'WITH_EQ=a=b', 'NO_EQUAL_SIGN'],
+    };
+
+    await containerRegistry.createContainer('podman1', options);
+
+    expect(dockerAPI.createContainer).not.toHaveBeenCalled();
+    expect(libpodAPI.createPodmanContainer).toBeCalledWith(
+      expect.objectContaining({
+        env: { EMPTY: '', WITH_EQ: 'a=b' },
       }),
     );
   });
@@ -8735,5 +9086,58 @@ describe('getImageInfo', () => {
     await expect(containerRegistry.getImageInfo('podman1', 'sha256:dummyImageId')).rejects.toThrow(
       'no running provider for the matching container',
     );
+  });
+});
+
+describe('getContainerStats', () => {
+  let firstStream: PassThrough;
+  let secondStream: PassThrough;
+
+  beforeEach(() => {
+    firstStream = new PassThrough();
+    secondStream = new PassThrough();
+    const stats = vi.fn().mockResolvedValueOnce(firstStream).mockResolvedValueOnce(secondStream);
+
+    containerRegistry.addInternalProvider('podman1', {
+      name: 'podman',
+      id: 'podman1',
+      api: { getContainer: vi.fn().mockReturnValue({ stats }) } as unknown as Dockerode,
+      connection: { type: 'podman' },
+    } as InternalContainerProvider);
+  });
+
+  test('a failing stream does not unregister a stream started afterwards', async () => {
+    const consoleErrorMock = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const firstId = await containerRegistry.getContainerStats('podman1', 'container1', vi.fn());
+    const secondId = await containerRegistry.getContainerStats('podman1', 'container2', vi.fn());
+
+    // invalid JSON makes the parser of the first stream fail
+    firstStream.write('}');
+    await vi.waitFor(() =>
+      expect(consoleErrorMock).toHaveBeenCalledWith('Error while grabbing stats', expect.anything()),
+    );
+    expect(secondStream.destroyed).toBeFalsy();
+
+    await containerRegistry.stopContainerStats(secondId);
+
+    expect(secondId).not.toBe(firstId);
+    expect(secondStream.destroyed).toBeTruthy();
+  });
+
+  test('concurrent calls each return the id of their own stream', async () => {
+    const [firstId, secondId] = await Promise.all([
+      containerRegistry.getContainerStats('podman1', 'container1', vi.fn()),
+      containerRegistry.getContainerStats('podman1', 'container2', vi.fn()),
+    ]);
+
+    await containerRegistry.stopContainerStats(firstId);
+
+    expect(firstStream.destroyed).toBeTruthy();
+    expect(secondStream.destroyed).toBeFalsy();
+
+    await containerRegistry.stopContainerStats(secondId);
+
+    expect(secondStream.destroyed).toBeTruthy();
   });
 });

@@ -75,6 +75,7 @@ async function renderWithImages(imageList: ImageInfo[]): Promise<void> {
           endpoint: { socketPath: '/podman.sock' },
           canStart: false,
           canStop: true,
+          canRestart: false,
           canEdit: false,
           canDelete: false,
           name: 'podman-machine-default',

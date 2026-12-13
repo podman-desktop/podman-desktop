@@ -18,6 +18,9 @@
 
 export const STATUS_BAR_UPDATED_EVENT_NAME = 'status-bar-updated';
 
+// hidden experimental flag gating the status bar redesign (registered under the Appearance settings section)
+export const STATUSBAR_REDESIGN_CONFIGURATION_KEY = 'statusbar.redesign';
+
 export interface StatusBarEntryDescriptor {
   priority: number;
   alignLeft: boolean;

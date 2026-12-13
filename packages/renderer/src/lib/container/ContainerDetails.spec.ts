@@ -71,7 +71,7 @@ const myContainerUI: ContainerInfoUI = {
   displayPort: '',
   command: '',
   hasPublicPort: false,
-  openingUrl: '',
+  openingUrls: [],
   groupInfo: {
     name: 'name0',
     type: ContainerGroupInfoTypeUI.STANDALONE,

@@ -212,6 +212,7 @@ test('check navigateToProviderConnection for a container connection', () => {
     endpoint: { socketPath: '/machine.sock' },
     canStart: true,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
     type: 'podman',
@@ -238,6 +239,7 @@ test('check navigateToProviderConnection for a Kubernetes connection', () => {
     endpoint: { apiURL: 'https://kind.example.test' },
     canStart: true,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
   };
@@ -260,6 +262,7 @@ test('check navigateToProviderConnection for a VM connection', () => {
     status: 'stopped',
     canStart: true,
     canStop: false,
+    canRestart: false,
     canEdit: false,
     canDelete: false,
   };

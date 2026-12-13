@@ -15,29 +15,56 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
-import type { App as ElectronApp } from 'electron';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { IConfigurationRegistry } from '@desktop-framework/api/configuration';
+import type { App as ElectronApp, BrowserWindow, Menu as ElectronMenu } from 'electron';
+import { Menu } from 'electron';
+import { Container } from 'inversify';
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { AppPlugin } from '/@/plugin/app-ready/app-plugin.js';
-import { DefaultProtocolClient } from '/@/plugin/app-ready/default-protocol-client.js';
-import { WindowPlugin } from '/@/plugin/app-ready/window-plugin.js';
-import { SecurityRestrictions } from '/@/security-restrictions.js';
-import { isLinux, isMac, isWindows } from '/@/util.js';
+import { module as appModule } from '/@/app/$module.js';
+import type { AppPlugin } from '/@/app/app-plugin.js';
+import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
+import { WindowPlugin } from '/@/app/window-plugin.js';
+import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
+import { restoreWindow } from '/@/mainWindow.js';
+import { MainWindowDeferred } from '/@/plugin/api.js';
+import type { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
+import { isLinux, isMac, isWindows, stoppedExtensions } from '/@/util.js';
 import product from '/@product.json' with { type: 'json' };
 
+import { ApplicationMenuBuilder } from './application-menu-builder.js';
 import { Main } from './main.js';
+import type { Emitter } from './plugin/events/emitter.js';
+import { PluginSystem } from './plugin/index.js';
+import { readShowTrayIconSetting } from './plugin/util/read-tray-setting.js';
+import { AnimatedDevTray } from './tray-animate-dev-icon.js';
+import { TrayMenu } from './tray-menu.js';
 
-vi.mock(import('/@/plugin/app-ready/app-identity-plugin.js'));
-vi.mock(import('/@/plugin/app-ready/dev-icon-builder.js'));
+// mocking inversify
+vi.mock(import('/@/app/$module.js'));
+vi.mock(import('/@/app/security-restrictions.js'));
+vi.mock(import('/@/app/default-protocol-client.js'));
+
+vi.mock(import('/@/app/app-identity-plugin.js'));
+vi.mock(import('/@/app/dev-icon-builder.js'));
 vi.mock(import('/@/util.js'));
-vi.mock(import('/@/security-restrictions.js'));
+vi.mock(import('/@/mainWindow.js'));
+vi.mock(import('/@/app/protocol-launcher.js'));
+vi.mock(import('./plugin/index.js'));
+vi.mock(import('electron-util/main'), () => ({ aboutMenuItem: vi.fn() }));
+vi.mock(import('./application-menu-builder.js'));
+vi.mock(import('./plugin/zoom-level-handler.js'));
+vi.mock(import('./system/window/window-handler.js'));
+vi.mock(import('./system/startup-install.js'));
+vi.mock(import('./plugin/util/read-tray-setting.js'));
+vi.mock(import('./tray-menu.js'));
+vi.mock(import('./tray-animate-dev-icon.js'));
 vi.mock(import('electron-context-menu'), () => ({
   default: vi.fn(),
 }));
 
 // App Plugin
-vi.mock(import('/@/plugin/app-ready/default-protocol-client.js'));
-vi.mock(import('/@/plugin/app-ready/window-plugin.js'));
+vi.mock(import('/@/app/window-plugin.js'));
 vi.mock(import('/@product.json'));
 
 const ELECTRON_APP_MOCK: ElectronApp = {
@@ -48,6 +75,7 @@ const ELECTRON_APP_MOCK: ElectronApp = {
   setAppUserModelId: vi.fn(),
   quit: vi.fn(),
   on: vi.fn(),
+  once: vi.fn(),
   whenReady: vi.fn(),
   setAsDefaultProtocolClient: vi.fn(),
   isReady: vi.fn(),
@@ -57,22 +85,34 @@ const ELECTRON_APP_MOCK: ElectronApp = {
 } as unknown as ElectronApp;
 
 let PROCESS_EXIT_ORIGINAL: typeof process.exit;
+let CONSOLE_ERROR_ORIGINAL: typeof console.error;
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(product).appId = 'io.test_app.TestApp';
 
+  // mock app module
+  vi.mocked(appModule.load).mockImplementation(options => {
+    options
+      .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
+      .toConstantValue(Promise.withResolvers<BrowserWindow>());
+  });
+
   // mock process.exit
   PROCESS_EXIT_ORIGINAL = process.exit;
   (process.exit as unknown) = vi.fn();
+
+  // keep console.error to restore it, some tests mock it
+  CONSOLE_ERROR_ORIGINAL = console.error;
 
   // mock current being primary instance
   vi.mocked(ELECTRON_APP_MOCK.requestSingleInstanceLock).mockReturnValue(true);
 });
 
 afterEach(() => {
-  // restore proper process.exit
+  // restore proper process.exit and console.error
   process.exit = PROCESS_EXIT_ORIGINAL;
+  console.error = CONSOLE_ERROR_ORIGINAL;
 });
 
 test('running main for non-primary instance should quit application', () => {
@@ -93,11 +133,25 @@ test('hardware acceleration should be disabled', async () => {
   expect(ELECTRON_APP_MOCK.disableHardwareAcceleration).toHaveBeenCalledOnce();
 });
 
-test('security restriction should be initialized', async () => {
+test('startup services should be instantiated', async () => {
+  const getAllAsync = vi.spyOn(Container.prototype, 'getAllAsync');
+
   const code = new Main(ELECTRON_APP_MOCK);
   code.main([]);
 
-  expect(SecurityRestrictions.prototype.init).toHaveBeenCalledOnce();
+  expect(getAllAsync).toHaveBeenCalledWith(StartupService);
+});
+
+test('startup services failure should be logged', async () => {
+  const error = new Error('startup failure');
+  vi.spyOn(Container.prototype, 'getAllAsync').mockRejectedValue(error);
+  console.error = vi.fn();
+
+  const code = new Main(ELECTRON_APP_MOCK);
+  code.main([]);
+
+  await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(`failed to init ${product.name}`, error));
+  expect(ELECTRON_APP_MOCK.whenReady).not.toHaveBeenCalled();
 });
 
 test('on windows setAppUserModelId should be called', async () => {
@@ -152,6 +206,182 @@ function getElectronAppListener(event: string): Listener {
   return listener;
 }
 
+describe('ElectronApp#on second-instance', () => {
+  beforeEach(() => {
+    vi.mocked(restoreWindow).mockResolvedValue(undefined);
+    new Main(ELECTRON_APP_MOCK).main([]);
+  });
+
+  test('should restore the window', () => {
+    getElectronAppListener('second-instance')({}, [], '', undefined);
+
+    expect(restoreWindow).toHaveBeenCalledOnce();
+  });
+
+  test.each(['windows', 'linux'])('should handle the protocol arguments on %s', platform => {
+    vi.mocked(isWindows).mockReturnValue(platform === 'windows');
+    vi.mocked(isLinux).mockReturnValue(platform === 'linux');
+
+    getElectronAppListener('second-instance')({}, [], '', { argv: ['podman-desktop:extension/foo.bar'] });
+
+    expect(ProtocolLauncher.prototype.handleAdditionalProtocolLauncherArgs).toHaveBeenCalledWith([
+      'podman-desktop:extension/foo.bar',
+    ]);
+  });
+
+  test('should not handle the protocol arguments on macOS', () => {
+    vi.mocked(isWindows).mockReturnValue(false);
+    vi.mocked(isLinux).mockReturnValue(false);
+
+    getElectronAppListener('second-instance')({}, [], '', { argv: ['podman-desktop:extension/foo.bar'] });
+
+    expect(ProtocolLauncher.prototype.handleAdditionalProtocolLauncherArgs).not.toHaveBeenCalled();
+  });
+});
+
+describe('ElectronApp#on will-finish-launching', () => {
+  beforeEach(() => {
+    new Main(ELECTRON_APP_MOCK).main([]);
+  });
+
+  test('should not register the open-url listener before will-finish-launching', () => {
+    expect(ELECTRON_APP_MOCK.on).not.toHaveBeenCalledWith('open-url', expect.any(Function));
+  });
+
+  test('should delegate the open-url event to the protocol launcher', () => {
+    getElectronAppListener('will-finish-launching')();
+
+    const event = { preventDefault: vi.fn() };
+    getElectronAppListener('open-url')(event, 'podman-desktop:experimental');
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(ProtocolLauncher.prototype.handleOpenUrl).toHaveBeenCalledWith('podman-desktop:experimental');
+  });
+});
+
+describe('plugin system', () => {
+  let whenReady: PromiseWithResolvers<void>;
+
+  beforeEach(() => {
+    whenReady = Promise.withResolvers<void>();
+    vi.mocked(ELECTRON_APP_MOCK.whenReady).mockReturnValue(whenReady.promise);
+    vi.mocked(PluginSystem.prototype.initExtensions).mockResolvedValue({} as ExtensionLoader);
+  });
+
+  test('should set the application menu once the configuration registry and the window are ready', async () => {
+    const main = new Main(ELECTRON_APP_MOCK);
+    main.main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem.prototype.initExtensions).toHaveBeenCalledOnce());
+
+    const menu = {} as ElectronMenu;
+    vi.mocked(ApplicationMenuBuilder.prototype.build).mockReturnValue(menu);
+    const onDidCreateConfigurationRegistry = vi.mocked(PluginSystem.prototype.initExtensions).mock.calls[0]?.[0] as
+      | Emitter<IConfigurationRegistry>
+      | undefined;
+    assert(onDidCreateConfigurationRegistry);
+    onDidCreateConfigurationRegistry.fire({
+      getConfiguration: vi.fn().mockReturnValue({ get: vi.fn() }),
+    } as unknown as IConfigurationRegistry);
+    main.mainWindowDeferred.resolve({} as BrowserWindow);
+
+    await vi.waitFor(() => expect(Menu.setApplicationMenu).toHaveBeenCalledWith(menu));
+  });
+
+  test('should give the plugin system the application container', async () => {
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledWith(expect.anything(), expect.any(Container)));
+  });
+
+  test('should bind the Electron app in the application container', async () => {
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledOnce());
+
+    const container = vi.mocked(PluginSystem).mock.calls[0]?.[1];
+    assert(container);
+    expect(container.get<ElectronApp>(ElectronAppSymbol)).toBe(ELECTRON_APP_MOCK);
+  });
+
+  test('should share the main window deferred through the application container', async () => {
+    const main = new Main(ELECTRON_APP_MOCK);
+    main.main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem).toHaveBeenCalledOnce());
+
+    const container = vi.mocked(PluginSystem).mock.calls[0]?.[1];
+    assert(container);
+    expect(container.get(MainWindowDeferred)).toBe(main.mainWindowDeferred);
+  });
+
+  test('should stop the extensions before quitting', async () => {
+    const extensionLoader = { asyncDispose: vi.fn().mockResolvedValue(undefined) } as unknown as ExtensionLoader;
+    vi.mocked(PluginSystem.prototype.initExtensions).mockResolvedValue(extensionLoader);
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+    await vi.waitFor(() => expect(PluginSystem.prototype.initExtensions).toHaveBeenCalledOnce());
+
+    const beforeQuit = vi
+      .mocked(ELECTRON_APP_MOCK.once)
+      .mock.calls.find(([event]) => String(event) === 'before-quit')?.[1] as
+      | ((event: { preventDefault: () => void }) => void)
+      | undefined;
+    assert(beforeQuit);
+    const event = { preventDefault: vi.fn() };
+    beforeQuit(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    await vi.waitFor(() => expect(ELECTRON_APP_MOCK.quit).toHaveBeenCalled());
+    expect(extensionLoader.asyncDispose).toHaveBeenCalled();
+    expect(stoppedExtensions.val).toBe(true);
+  });
+
+  test('should mark the extensions as stopped when quitting before they are loaded', () => {
+    new Main(ELECTRON_APP_MOCK).main([]);
+
+    const beforeQuit = vi
+      .mocked(ELECTRON_APP_MOCK.once)
+      .mock.calls.find(([event]) => String(event) === 'before-quit')?.[1] as
+      | ((event: { preventDefault: () => void }) => void)
+      | undefined;
+    assert(beforeQuit);
+    stoppedExtensions.val = false;
+    const event = { preventDefault: vi.fn() };
+    beforeQuit(event);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(stoppedExtensions.val).toBe(true);
+  });
+
+  test('should not create a tray when the tray icon is disabled', async () => {
+    vi.mocked(readShowTrayIconSetting).mockReturnValue(false);
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+
+    await vi.waitFor(() => expect(TrayMenu).toHaveBeenCalledWith(undefined, undefined));
+    expect(AnimatedDevTray).not.toHaveBeenCalled();
+  });
+
+  test('should create the tray and dispose it on will-quit', async () => {
+    vi.mocked(readShowTrayIconSetting).mockReturnValue(true);
+    new Main(ELECTRON_APP_MOCK).main([]);
+    whenReady.resolve();
+
+    await vi.waitFor(() => expect(TrayMenu).toHaveBeenCalledOnce());
+    const [tray, animatedTray] = vi.mocked(TrayMenu).mock.calls[0] ?? [];
+    assert(tray);
+    expect(animatedTray).toBeInstanceOf(AnimatedDevTray);
+    expect(AnimatedDevTray.prototype.setTray).toHaveBeenCalledWith(tray);
+
+    getElectronAppListener('will-quit')();
+
+    expect(AnimatedDevTray.prototype.dispose).toHaveBeenCalledOnce();
+    expect(tray.destroy).toHaveBeenCalledOnce();
+  });
+});
+
 describe('ElectronApp#on window-all-closed', () => {
   let code: Main;
   beforeEach(() => {
@@ -191,7 +421,7 @@ describe('ElectronApp#on window-all-closed', () => {
 });
 
 describe('AppPlugin', () => {
-  const plugins: Array<AppPlugin> = [DefaultProtocolClient.prototype, WindowPlugin.prototype];
+  const plugins: Array<AppPlugin> = [WindowPlugin.prototype];
 
   let promiseWithResolvers: PromiseWithResolvers<void>;
 
