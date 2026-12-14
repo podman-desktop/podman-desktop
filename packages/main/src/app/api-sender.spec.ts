@@ -39,6 +39,8 @@ async function ready(): Promise<void> {
   mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow);
   extensionSystemReady.resolve();
 
+  apiSender.init();
+
   await vi.waitFor(() => {
     return expect(apiSender.ready).toBeTruthy();
   });

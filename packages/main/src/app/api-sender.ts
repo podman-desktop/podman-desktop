@@ -21,7 +21,7 @@ import { EventEmitter } from 'node:events';
 import type { IDisposable } from '@desktop-framework/api';
 import type { ApiSenderChannelMap, ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { BrowserWindow, WebContents } from 'electron';
-import { inject, injectable } from 'inversify';
+import { inject, injectable, postConstruct } from 'inversify';
 
 import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 
@@ -43,10 +43,13 @@ export class ApiSender implements ApiSenderType {
   }
 
   constructor(
-    @inject(MainWindowDeferred) mainWindowDeferred: PromiseWithResolvers<BrowserWindow>,
-    @inject(ExtensionSystemReady) extensionSystemReady: PromiseWithResolvers<void>,
-  ) {
-    Promise.all([mainWindowDeferred.promise, extensionSystemReady.promise])
+    @inject(MainWindowDeferred) private readonly mainWindowDeferred: PromiseWithResolvers<BrowserWindow>,
+    @inject(ExtensionSystemReady) private readonly extensionSystemReady: PromiseWithResolvers<void>,
+  ) {}
+
+  @postConstruct()
+  init(): void {
+    Promise.all([this.mainWindowDeferred.promise, this.extensionSystemReady.promise])
       .then(([mainWindow]) => {
         this.#webContents = mainWindow.webContents;
         this.#flushQueuedEvents();
