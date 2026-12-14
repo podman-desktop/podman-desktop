@@ -117,4 +117,4 @@ When changing UI:
 - **Contributing & development setup**: [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Architecture decisions**: [docs/adr/](docs/adr/)
 - **Extension API docs**: `website/docs/extensions/`
-- **Component library**: Run `pnpm --filter storybook dev`
+- **Component library**: Run `pnpm --filter @podman-desktop/storybook dev`

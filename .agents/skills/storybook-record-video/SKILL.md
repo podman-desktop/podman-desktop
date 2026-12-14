@@ -12,7 +12,7 @@ Record MP4 videos of a specific Storybook story across all four themes: light, d
 
 ## Prerequisites
 
-- Storybook dev server running on port 6006 (`pnpm --filter storybook dev`)
+- Storybook dev server running on port 6006 (`pnpm --filter @podman-desktop/storybook dev`)
 - `ffmpeg` available on the system PATH
 - Playwright MCP server available (`mcp__plugin_playwright_playwright__*` tools)
 

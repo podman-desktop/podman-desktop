@@ -13,7 +13,7 @@ Capture retina-quality (2x device scale factor) full-page PNG screenshots of a S
 
 ## Prerequisites
 
-- Storybook dev server running on port 6006 (`pnpm --filter storybook dev`)
+- Storybook dev server running on port 6006 (`pnpm --filter @podman-desktop/storybook dev`)
 - Playwright MCP server available (`mcp__plugin_playwright_playwright__*` tools)
 
 ## Required inputs
