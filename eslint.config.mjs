@@ -22,7 +22,7 @@ import js from '@eslint/js';
 import typescriptLint from 'typescript-eslint';
 import tsParser from '@typescript-eslint/parser';
 import svelteParser from 'svelte-eslint-parser';
-import importPlugin from 'eslint-plugin-import';
+import { importX } from 'eslint-plugin-import-x';
 import { fixupPluginRules } from '@eslint/compat';
 import unicorn from 'eslint-plugin-unicorn';
 import noNull from 'eslint-plugin-no-null';
@@ -74,8 +74,7 @@ export default [
   ...typescriptLint.configs.recommended,
   sonarjs.configs.recommended,
   ...svelte.configs['flat/recommended'],
-  importPlugin.flatConfigs.recommended,
-  importPlugin.flatConfigs.typescript,
+  importX.flatConfigs.typescript,
   {
     plugins: {
       // compliant v10 plug-ins
@@ -88,7 +87,7 @@ export default [
       vitest,
     },
     settings: {
-      'import/resolver': {
+      'import-x/resolver': {
         typescript: true,
         node: true,
 
@@ -176,6 +175,7 @@ export default [
       'import/default': 'off',
       'import/no-named-as-default-member': 'off',
       'import/no-named-as-default': 'off',
+      'import/export': 'error',
       'import/first': 'error',
       'import/newline-after-import': 'error',
       'import/no-extraneous-dependencies': 'error',
@@ -355,6 +355,10 @@ export default [
         ...Object.fromEntries(Object.entries(globals.node).map(([key]) => [key, 'off'])),
         ...globals.browser,
       },
+    },
+    rules: {
+      // the workspace package is named 'storybook', so 'storybook/test' is seen as a self-import
+      'import/no-extraneous-dependencies': ['error', { whitelist: ['storybook'] }],
     },
   },
   {
