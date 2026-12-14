@@ -18,7 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { render } from '@testing-library/svelte';
+import { render, within } from '@testing-library/svelte';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import type { CombinedExtensionInfoUI } from '/@/stores/all-installed-extensions';
@@ -76,5 +76,8 @@ test('Expect to see a div with extension id title', async () => {
   // get role Extension Badge
   const badge = await findByRole('region', { name: 'myExtensionId' });
   expect(badge).toBeInTheDocument();
-  expect(badge).toHaveTextContent('Bundled extension');
+  expect(badge).not.toHaveTextContent('Bundled extension');
+  within(badge).getByRole('img', { name: 'Built-in extension' });
+  // Keep the name and shield away from the card's column divider, even in narrow layouts.
+  expect(within(badge).getByRole('region', { name: 'Extension foo left actions' })).toHaveClass('shrink-0', 'pr-3');
 });

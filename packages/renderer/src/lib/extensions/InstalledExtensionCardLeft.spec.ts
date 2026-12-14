@@ -18,8 +18,9 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { render } from '@testing-library/svelte';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { faShieldHalved } from '@fortawesome/free-solid-svg-icons';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { assert, beforeAll, expect, test, vi } from 'vitest';
 
 import type { CombinedExtensionInfoUI } from '/@/stores/all-installed-extensions';
 
@@ -48,7 +49,7 @@ test('Expect to see icon, link, badge and actions', async () => {
     readme: '',
     icon: 'iconOfMyExtension.png',
   };
-  const { findByRole, findByText } = render(InstalledExtensionCardLeft, { extension });
+  const { findByRole, findByText, queryByText } = render(InstalledExtensionCardLeft, { extension });
 
   // get actions be there
   const actions = await findByRole('group', { name: 'Extension Actions' });
@@ -61,14 +62,102 @@ test('Expect to see icon, link, badge and actions', async () => {
   // get role Extension Badge
   const badge = await findByRole('region', { name: 'Extension Badge' });
   expect(badge).toBeInTheDocument();
-  expect(badge).toHaveTextContent('Bundled extension');
+  expect(queryByText('Bundled extension')).not.toBeInTheDocument();
+  const indicator = await findByRole('img', { name: 'Built-in extension' });
+  expect(indicator.querySelector('svg path')).toHaveAttribute('d', faShieldHalved.icon[4]);
+  expect(indicator.querySelector('svg')?.closest('[aria-hidden="true"]')).not.toBeNull();
 
   // check icon
-  const icon = await findByRole('img');
+  const icon = await findByRole('img', { name: 'foo' });
   expect(icon).toBeInTheDocument();
   expect(icon).toHaveAttribute('src', 'iconOfMyExtension.png');
 
   // and the link
   const detailsButton = await findByRole('button', { name: 'foo extension details' });
   expect(detailsButton).toBeInTheDocument();
+});
+
+test.each([
+  { origin: 'bundled', type: 'pd', devMode: false, bundled: true, removable: false, shield: true },
+  { origin: 'user-installed', type: 'pd', devMode: false, bundled: false, removable: true, shield: false },
+  {
+    origin: 'non-removable but not bundled',
+    type: 'pd',
+    devMode: false,
+    bundled: false,
+    removable: false,
+    shield: false,
+  },
+  { origin: 'non-removable development', type: 'pd', devMode: true, bundled: false, removable: false, shield: false },
+  {
+    origin: 'development taking precedence over bundled',
+    type: 'pd',
+    devMode: true,
+    bundled: true,
+    removable: false,
+    shield: false,
+  },
+  { origin: 'Docker Desktop', type: 'dd', devMode: false, bundled: true, removable: true, shield: false },
+] as const)(
+  'shows the name shield only for bundled Podman Desktop copies: $origin',
+  async ({ origin: _origin, shield, ...metadata }) => {
+    const extension: CombinedExtensionInfoUI = {
+      ...metadata,
+      id: 'example.extension',
+      name: 'example',
+      displayName: 'Example',
+      publisher: 'Example',
+      description: '',
+      version: '1.0.0',
+      state: 'started',
+      path: '',
+      readme: '',
+    };
+    render(InstalledExtensionCardLeft, { extension });
+
+    const indicator = screen.queryByRole('img', { name: 'Built-in extension' });
+    if (shield) {
+      assert(indicator);
+      const trigger = indicator.closest('[data-testid="tooltip-trigger"]');
+      assert(trigger);
+      await fireEvent.mouseEnter(trigger);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Bundled with the application');
+    } else {
+      expect(indicator).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText('Bundled extension')).not.toBeInTheDocument();
+    if (metadata.type === 'dd') {
+      screen.getByText('Docker Desktop extension');
+    } else if (metadata.devMode) {
+      screen.getByText('devMode Extension');
+    }
+  },
+);
+
+test('removes the shield when an installed update replaces a bundled copy and retains Overrides', async () => {
+  const extension: CombinedExtensionInfoUI = {
+    type: 'pd',
+    id: 'example.extension',
+    name: 'example',
+    displayName: 'Example',
+    publisher: 'Example',
+    description: '',
+    removable: false,
+    devMode: false,
+    bundled: true,
+    version: '1.0.0',
+    state: 'started',
+    path: '',
+    readme: '',
+  };
+  const { rerender } = render(InstalledExtensionCardLeft, { extension });
+  screen.getByRole('img', { name: 'Built-in extension' });
+
+  await rerender({
+    extension: { ...extension, bundled: false, removable: true, overrides: { id: extension.id, version: '1.0.0' } },
+  });
+
+  expect(screen.queryByRole('img', { name: 'Built-in extension' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Bundled extension')).not.toBeInTheDocument();
+  within(screen.getByRole('region', { name: 'Extension Badge' })).getByText('Overrides');
 });
