@@ -68,6 +68,13 @@ test.each(allStatuses.filter(status => status !== 'downloadable'))(
   },
 );
 
+test('Expect healthy status to render a healthy colored icon', () => {
+  render(StatusDotIcon, { status: 'healthy' });
+  const svg = screen.getByTestId('status-dot-icon');
+  expect(svg).toHaveAttribute('aria-label', 'Healthy');
+  expect(svg.querySelector('path')).toHaveAttribute('fill', 'var(--pd-status-healthy)');
+});
+
 test('Expect downloadable status to preserve notification dot color', () => {
   render(StatusDotIcon, { status: 'downloadable' });
   expect(screen.getByTestId('status-dot-icon').querySelector('path')).toHaveAttribute(

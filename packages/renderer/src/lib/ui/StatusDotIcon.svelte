@@ -12,6 +12,7 @@ let { status, size = '12', class: className = '', decorative = false }: Props = 
 
 const statusCssVars: Record<string, string> = {
   running: 'var(--pd-status-running)',
+  healthy: 'var(--pd-status-healthy)',
   terminated: 'var(--pd-status-terminated)',
   waiting: 'var(--pd-status-waiting)',
   progressing: 'var(--pd-status-progressing)',
@@ -41,6 +42,10 @@ let ariaHidden = $derived(decorative ? true : undefined);
 {#if status === 'running'}
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 12 12" {role} aria-label={ariaLabel} aria-hidden={ariaHidden} class={className} data-testid="status-dot-icon">
     <path fill={fillColor} d="M6 0a6 6 0 1 1 0 12A6 6 0 0 1 6 0m.767 5.53c-1.365-2.22-4.763-1.48-5.08 1.106a.901.901 0 0 0 1.787.218c.11-.895 1.287-1.152 1.76-.383 1.364 2.22 4.762 1.479 5.08-1.107a.901.901 0 0 0-1.788-.218c-.11.895-1.287 1.151-1.76.383" />
+  </svg>
+{:else if status === 'healthy'}
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="2 2 12 12" {role} aria-label={ariaLabel} aria-hidden={ariaHidden} class={className} data-testid="status-dot-icon">
+    <path fill={fillColor} fill-rule="evenodd" d="M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2M6.682 5.056A.5.5 0 0 0 6 5.475v5.031a.5.5 0 0 0 .682.419l4.09-2.516a.5.5 0 0 0 0-.853z" />
   </svg>
 {:else if status === 'terminated'}
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 12 12" {role} aria-label={ariaLabel} aria-hidden={ariaHidden} class={className} data-testid="status-dot-icon">
