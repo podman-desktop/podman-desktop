@@ -33,13 +33,12 @@ beforeEach(() => {
   webContents = { send: vi.fn(), isDestroyed: vi.fn().mockReturnValue(false) } as unknown as WebContents;
 
   apiSender = new ApiSender(mainWindowDeferred, extensionSystemReady);
+  apiSender.init();
 });
 
 async function ready(): Promise<void> {
   mainWindowDeferred.resolve({ webContents } as unknown as BrowserWindow);
   extensionSystemReady.resolve();
-
-  apiSender.init();
 
   await vi.waitFor(() => {
     return expect(apiSender.ready).toBeTruthy();
