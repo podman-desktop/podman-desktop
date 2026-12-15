@@ -3,7 +3,7 @@ import type { StatusBarEntry } from '@desktop-framework/api';
 import { ExperimentalTasksSettings } from '@desktop-framework/api';
 import { onMount } from 'svelte';
 
-import TaskIndicator from '/@/lib/statusbar/TaskIndicator.svelte';
+import TaskIndicator from '/@/lib/statusbar-themed/TaskIndicator.svelte';
 import { isHighContrast } from '/@/stores/appearance';
 import { statusBarEntries } from '/@/stores/statusbar';
 

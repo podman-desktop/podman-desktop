@@ -23,10 +23,10 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import ProviderButton from '/@/lib/statusbar/ProviderButton.svelte';
-import ProviderButtonStatus from '/@/lib/statusbar/ProviderButtonStatus.svelte';
+import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
+import ProviderButtonStatus from '/@/lib/statusbar-themed/ProviderButtonStatus.svelte';
 
-vi.mock(import('/@/lib/statusbar/ProviderButtonStatus.svelte'));
+vi.mock(import('/@/lib/statusbar-themed/ProviderButtonStatus.svelte'));
 
 const PROVIDER_MOCK = {
   name: 'provider1',

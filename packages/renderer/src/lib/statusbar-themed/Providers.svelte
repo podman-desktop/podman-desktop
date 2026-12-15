@@ -3,7 +3,7 @@ import type { ProviderInfo } from '@desktop-framework/api';
 import { STATUS_BAR_PIN_CONSTANTS } from '@desktop-framework/api/status-bar';
 import { tooltip } from '@podman-desktop/ui-svelte';
 
-import ProviderWidget from '/@/lib/statusbar/ProviderWidget.svelte';
+import ProviderWidget from '/@/lib/statusbar-themed/ProviderWidget.svelte';
 import { providerInfos } from '/@/stores/providers';
 import { statusBarPinned } from '/@/stores/statusbar-pinned';
 

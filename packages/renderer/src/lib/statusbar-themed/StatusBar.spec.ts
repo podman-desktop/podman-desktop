@@ -22,8 +22,8 @@ import { ExperimentalTasksSettings } from '@desktop-framework/api';
 import { render } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import Providers from '/@/lib/statusbar/Providers.svelte';
-import StatusBar from '/@/lib/statusbar/StatusBar.svelte';
+import Providers from '/@/lib/statusbar-themed/Providers.svelte';
+import StatusBar from '/@/lib/statusbar-themed/StatusBar.svelte';
 import { isHighContrast } from '/@/stores/appearance';
 import { statusBarEntries } from '/@/stores/statusbar';
 import { tasksInfo } from '/@/stores/tasks';

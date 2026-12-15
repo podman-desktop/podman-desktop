@@ -3,7 +3,7 @@ import type { ProviderInfo } from '@desktop-framework/api';
 import { Tooltip } from '@podman-desktop/ui-svelte';
 import { router } from 'tinro';
 
-import ProviderButton from '/@/lib/statusbar/ProviderButton.svelte';
+import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
 
 import ProviderWidgetStatus from './ProviderWidgetStatus.svelte';
 import ProviderWidgetStatusStyle from './ProviderWidgetStatusStyle.svelte';

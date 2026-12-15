@@ -26,8 +26,8 @@ import { STATUS_BAR_PIN_CONSTANTS } from '@desktop-framework/api/status-bar';
 import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import Providers from '/@/lib/statusbar/Providers.svelte';
-import ProviderWidget from '/@/lib/statusbar/ProviderWidget.svelte';
+import Providers from '/@/lib/statusbar-themed/Providers.svelte';
+import ProviderWidget from '/@/lib/statusbar-themed/ProviderWidget.svelte';
 import { providerInfos } from '/@/stores/providers';
 import { statusBarPinned } from '/@/stores/statusbar-pinned';
 

@@ -21,7 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import TaskIndicator from '/@/lib/statusbar/TaskIndicator.svelte';
+import TaskIndicator from '/@/lib/statusbar-themed/TaskIndicator.svelte';
 import { type TaskInfoUI, tasksInfo } from '/@/stores/tasks';
 
 beforeAll(() => {
