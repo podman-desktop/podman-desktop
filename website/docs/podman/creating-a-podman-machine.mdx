@@ -29,6 +29,8 @@ Consider creating a custom Podman machine to:
 
   :::
 
+- To create a Hyper-V machine without running Podman Desktop as an administrator, [enable and prepare Hyper-V on Windows](/docs/installation/windows-install#use-hyper-v-as-machine-provider).
+
 #### Procedure
 
 1. Go to **Settings > Resources**.
@@ -51,7 +53,7 @@ Consider creating a custom Podman machine to:
    1. Additional settings based on your operating system:
       - (On Windows)
         - **User mode networking (traffic relayed by a user process)**: Enable to route the traffic through the network connection from your Windows session. This setting is required to access resources behind your VPN connection.
-        - **Provider Type**: The setting is visible only to administrators, and its default value is `wsl`.
+        - **Provider Type**: When both WSL and Hyper-V are available, `wsl` is the default. Select `hyperv` to create a Hyper-V machine. With Podman 6 or later, you can select `hyperv` without administrator privileges once your Windows account belongs to the **Hyper-V Administrators** group. With Podman 5, run Podman Desktop as an administrator to use Hyper-V.
       - (On macOS) **Provider Type**:
         - For the macOS ARM64 platform, the default value is `GPU enabled (LibKrun)`. However, you can switch to `Apple HyperVisor` when needed.
         - For the macOS AMD64 platform, the default value is `Apple HyperVisor`, and you cannot use the `GPU enabled (LibKrun)` provider.
