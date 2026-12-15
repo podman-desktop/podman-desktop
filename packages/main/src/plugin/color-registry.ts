@@ -38,6 +38,7 @@ const {
   accent1,
   amber,
   black,
+  blue,
   charcoal,
   dustypurple,
   fuchsia,
@@ -2074,6 +2075,20 @@ export class ColorRegistry {
       light: green[500],
       hcDark: green[300],
       hcLight: green[700],
+    });
+
+    this.registerColor(`${status}healthy`, {
+      dark: green[400],
+      light: green[500],
+      hcDark: green[300],
+      hcLight: green[700],
+    });
+
+    this.registerColor(`${status}progressing`, {
+      dark: blue[400],
+      light: blue[500],
+      hcDark: blue[500],
+      hcLight: blue[600],
     });
 
     // Stopped & Exited are the same color / same thing in the eyes of statuses
