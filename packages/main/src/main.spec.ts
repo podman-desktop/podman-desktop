@@ -96,6 +96,7 @@ beforeEach(() => {
     options
       .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
       .toConstantValue(Promise.withResolvers<BrowserWindow>());
+    options.bind<ProtocolLauncher>(ProtocolLauncher).toConstantValue(new ProtocolLauncher(Promise.withResolvers()));
   });
 
   // mock process.exit

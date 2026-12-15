@@ -23,6 +23,7 @@ import { expect, test, vi } from 'vitest';
 
 import { ApiSender } from '/@/app/api-sender.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
+import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
 import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
@@ -57,6 +58,16 @@ test('should bind ApiSenderType to the ApiSender singleton', () => {
 
   expect(apiSender).toBeInstanceOf(ApiSender);
   expect(container.get(ApiSender)).toBe(apiSender);
+});
+
+test('should bind ProtocolLauncher as a singleton', () => {
+  const container = new Container();
+  container.load(module);
+
+  const protocolLauncher = container.get<ProtocolLauncher>(ProtocolLauncher);
+
+  expect(protocolLauncher).toBeInstanceOf(ProtocolLauncher);
+  expect(container.get(ProtocolLauncher)).toBe(protocolLauncher);
 });
 
 test.each<{ service: unknown; name: string }>([
