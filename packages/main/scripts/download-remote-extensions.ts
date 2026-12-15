@@ -15,7 +15,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************/
-// eslint-disable-next-line import/no-extraneous-dependencies
+// eslint-disable-next-line import-x/no-extraneous-dependencies
 import 'reflect-metadata';
 
 import { existsSync } from 'node:fs';
