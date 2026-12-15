@@ -16,15 +16,15 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 
 import { ContainerfileParser } from './containerfile-parser.js';
+
+vi.mock(import('node:fs/promises'));
 
 let containerFileParser: ContainerfileParser;
 
@@ -110,6 +110,8 @@ describe('Should parse info from container files', () => {
   });
 
   test('should throw error if file does not exist', async () => {
+    vi.mocked(readFile).mockRejectedValue(new Error('ENOENT: no such file or directory'));
+
     await expect(containerFileParser.parseContainerFile('/tmp/nonexistent-Containerfile')).rejects.toThrow(
       'ENOENT: no such file or directory',
     );
@@ -117,31 +119,25 @@ describe('Should parse info from container files', () => {
 });
 
 describe('parseContainerFile', () => {
-  let tmpDir: string;
-
-  beforeEach(async () => {
-    tmpDir = await mkdtemp(join(tmpdir(), 'containerfile-parser-'));
-  });
-
-  afterEach(async () => {
-    await rm(tmpDir, { recursive: true, force: true });
-  });
-
   test('reads and parses an absolute path', async () => {
-    const containerfilePath = join(tmpDir, 'Containerfile');
-    await writeFile(containerfilePath, 'FROM alpine AS build\nFROM build AS final\n');
+    vi.mocked(readFile).mockResolvedValue('FROM alpine AS build\nFROM build AS final\n');
 
-    const info = await containerFileParser.parseContainerFile(containerfilePath);
+    const info = await containerFileParser.parseContainerFile('/project/Containerfile');
 
+    expect(readFile).toHaveBeenCalledWith('/project/Containerfile', 'utf-8');
     expect(info).toEqual({ targets: ['build', 'final'] });
   });
 
   test.each(['Containerfile', './Containerfile', '../other/Containerfile', ''])(
     'rejects the non-absolute path %j',
     async containerfilePath => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
       await expect(containerFileParser.parseContainerFile(containerfilePath)).rejects.toThrow(
-        'Containerfile path must be absolute',
+        /^Containerfile path must be absolute$/,
       );
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`'${containerfilePath}'`));
+      expect(readFile).not.toHaveBeenCalled();
     },
   );
 });

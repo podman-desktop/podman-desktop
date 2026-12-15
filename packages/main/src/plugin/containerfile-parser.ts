@@ -38,7 +38,8 @@ export class ContainerfileParser {
 
   async parseContainerFile(containerfilePath: string): Promise<ContainerfileInfo> {
     if (!isAbsolute(containerfilePath)) {
-      throw new Error(`Containerfile path must be absolute, got '${containerfilePath}'`);
+      console.error(`containerfile:getInfo rejected non-absolute path '${containerfilePath}'`);
+      throw new Error('Containerfile path must be absolute');
     }
     const content = await readFile(containerfilePath, 'utf-8');
     return this.parseContent(content);
