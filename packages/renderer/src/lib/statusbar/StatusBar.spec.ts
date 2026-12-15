@@ -35,6 +35,7 @@ import { tasksInfo } from '/@/stores/tasks';
 vi.mock(import('./Providers.svelte'));
 // mock the redesigned status bar
 vi.mock(import('/@/lib/statusbar-themed/StatusBar.svelte'));
+vi.mock(import('./PopoverItem.svelte'));
 
 const TASKS_KEY = `${ExperimentalTasksSettings.SectionName}.${ExperimentalTasksSettings.StatusBar}`;
 
@@ -188,4 +189,20 @@ test('legacy status bar is swapped in live when the redesign flag is disabled at
   await vi.waitFor(() => {
     expect(Providers).toHaveBeenCalled();
   });
+});
+
+test('the system overview entry is rendered by the popover item instead of a plain status bar item', () => {
+  statusBarEntries.set([
+    {
+      alignLeft: false,
+      priority: 0,
+      entry: { text: 'System overview text', enabled: true, command: 'system-overview.popover' },
+    },
+    { alignLeft: false, priority: 1, entry: { text: 'Plain entry', enabled: true } },
+  ]);
+
+  const { queryByText, getByText } = render(StatusBar);
+
+  getByText('Plain entry');
+  expect(queryByText('System overview text')).not.toBeInTheDocument();
 });
