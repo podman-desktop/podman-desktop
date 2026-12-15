@@ -1492,6 +1492,8 @@ describe('initStatusColors', () => {
     'status-terminated',
     'status-waiting',
     'status-starting',
+    'status-healthy',
+    'status-progressing',
     'status-stopped',
     'status-exited',
     'status-not-running',
@@ -1524,7 +1526,7 @@ describe('initStatusColors', () => {
     expect(definition?.hcLight).toBe(tailwindColorPalette.black);
   });
 
-  test.each(['status-running', 'status-starting', 'status-connected'])(
+  test.each(['status-running', 'status-starting', 'status-healthy', 'status-connected'])(
     'registers %s with darker hc-light and lighter hc-dark green values',
     (id: string) => {
       const call = vi.mocked(colorRegistry.registerColor).mock.calls.find(c => c?.[0] === id);
@@ -1537,6 +1539,16 @@ describe('initStatusColors', () => {
     },
   );
 
+  test('registers status-progressing with blue values', () => {
+    const call = vi.mocked(colorRegistry.registerColor).mock.calls.find(c => c?.[0] === 'status-progressing');
+    expect(call).toBeDefined();
+    const definition = call?.[1];
+    expect(definition?.dark).toBe(tailwindColorPalette.blue[400]);
+    expect(definition?.light).toBe(tailwindColorPalette.blue[500]);
+    expect(definition?.hcDark).toBe(tailwindColorPalette.blue[500]);
+    expect(definition?.hcLight).toBe(tailwindColorPalette.blue[600]);
+  });
+
   test('registers status-contrast with dark and light values', () => {
     const call = vi.mocked(colorRegistry.registerColor).mock.calls.find(c => c?.[0] === 'status-contrast');
     expect(call).toBeDefined();
@@ -1545,8 +1557,8 @@ describe('initStatusColors', () => {
     expect(definition?.light).toBeDefined();
   });
 
-  test('registers exactly 17 solid status colors', () => {
-    expect(vi.mocked(colorRegistry.registerColor)).toHaveBeenCalledTimes(17);
+  test('registers exactly 19 solid status colors', () => {
+    expect(vi.mocked(colorRegistry.registerColor)).toHaveBeenCalledTimes(19);
   });
 });
 

@@ -27,6 +27,7 @@ const allStatuses = [
   'running',
   'terminated',
   'waiting',
+  'progressing',
   'stopped',
   'paused',
   'exited',
