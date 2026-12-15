@@ -2224,6 +2224,18 @@ declare module '@podman-desktop/api' {
     readonly webviewPanel: WebviewPanel;
   }
 
+  /**
+   * The URI handler of an extension, registered with `window.registerUriHandler`.
+   */
+  export interface UriHandler {
+    /**
+     * Handle the provided URI.
+     *
+     * @param uri the URI to handle.
+     */
+    handleUri(uri: Uri): ProviderResult<void>;
+  }
+
   export namespace window {
     /**
      * Show an information message. Optionally provide an array of items which will be presented as
@@ -2467,6 +2479,15 @@ declare module '@podman-desktop/api' {
     export function createWebviewPanel(viewType: string, title: string, options?: WebviewOptions): WebviewPanel;
 
     export function listWebviews(): Promise<WebviewInfo[]>;
+
+    /**
+     * Register the URI handler of this extension. An extension has at most one registered URI handler at a time.
+     *
+     * @param handler the URI handler to register.
+     * @returns A disposable that unregisters this URI handler when being disposed.
+     * @throws if a URI handler is already registered for this extension.
+     */
+    export function registerUriHandler(handler: UriHandler): Disposable;
   }
 
   export namespace kubernetes {

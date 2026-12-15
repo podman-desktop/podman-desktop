@@ -85,8 +85,10 @@ import { ExtensionLoader } from './extension-loader.js';
 import type { ExtensionManifest } from './extension-manifest-schema.js';
 import type { ExtensionWatcher } from './extension-watcher.js';
 import type { ExtensionsExternal } from './local/extensions-external.js';
+import { UriHandlerRegistry } from './uri-handler-registry.js';
 
 vi.mock(import('node:fs'));
+vi.mock(import('./uri-handler-registry.js'));
 
 class TestExtensionLoader extends ExtensionLoader {
   public override async setupScanningDirectory(): Promise<void> {
@@ -364,6 +366,8 @@ const extensionsExternal = {
   all: vi.fn(),
 } as unknown as ExtensionsExternal;
 
+const uriHandlerRegistry = new UriHandlerRegistry();
+
 const createApi = (disposables?: { dispose(): unknown }[]): typeof containerDesktopAPI => {
   const analyzedExtension = {
     path: '/path',
@@ -437,6 +441,7 @@ beforeEach(() => {
     featureRegistry,
     extensionsBundle,
     extensionsExternal,
+    uriHandlerRegistry,
   );
 });
 
@@ -3206,6 +3211,35 @@ test('when registering a navigation route, should be pushed to disposables', () 
   expect(disposables.length).toBe(0);
   api.navigation.register('dummy-route-id', 'dummy-command-id');
   expect(disposables.length).toBe(1);
+});
+
+test('window.registerUriHandler registers the handler for the extension and pushes the registration to disposables', () => {
+  const disposables: IDisposable[] = [];
+  const registration = Disposable.create(() => {});
+  const handler: containerDesktopAPI.UriHandler = { handleUri: vi.fn() };
+  vi.mocked(uriHandlerRegistry.registerUriHandler).mockReturnValue(registration);
+
+  const api = createApi(disposables);
+  const result = api.window.registerUriHandler(handler);
+
+  expect(uriHandlerRegistry.registerUriHandler).toHaveBeenCalledOnce();
+  expect(uriHandlerRegistry.registerUriHandler).toHaveBeenCalledWith('publisher.extension-name', handler);
+  expect(result).toBe(registration);
+  expect(disposables).toEqual([registration]);
+});
+
+test('window.registerUriHandler throws the registry error to the extension and pushes nothing to disposables', () => {
+  const disposables: IDisposable[] = [];
+  const error = new Error('A URI handler for extension publisher.extension-name is already registered.');
+  const handler: containerDesktopAPI.UriHandler = { handleUri: vi.fn() };
+  vi.mocked(uriHandlerRegistry.registerUriHandler).mockImplementation(() => {
+    throw error;
+  });
+
+  const api = createApi(disposables);
+
+  expect(() => api.window.registerUriHandler(handler)).toThrow(error);
+  expect(disposables).toEqual([]);
 });
 
 test('when registering a navigation route with searchEntry, the searchEntry should be passed through', () => {
