@@ -16,10 +16,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { App as ElectronApp } from 'electron';
 import { Container } from 'inversify';
 import { expect, test, vi } from 'vitest';
 
+import { ApiSender } from '/@/app/api-sender.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
@@ -45,6 +47,16 @@ test('should bind a single extension system ready deferred', () => {
 
   expect(deferred.promise).toBeInstanceOf(Promise);
   expect(container.get(ExtensionSystemReady)).toBe(deferred);
+});
+
+test('should bind ApiSenderType to the ApiSender singleton', () => {
+  const container = new Container();
+  container.load(module);
+
+  const apiSender = container.get<ApiSenderType>(ApiSenderType);
+
+  expect(apiSender).toBeInstanceOf(ApiSender);
+  expect(container.get(ApiSender)).toBe(apiSender);
 });
 
 test.each<{ service: unknown; name: string }>([

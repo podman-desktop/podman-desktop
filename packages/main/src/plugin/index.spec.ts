@@ -37,6 +37,7 @@ import { Container as InversifyContainer } from 'inversify';
 import type { MockInstance } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { ApiSender } from '/@/app/api-sender.js';
 import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { Updater } from '/@/plugin/updater.js';
@@ -175,6 +176,8 @@ beforeEach(async () => {
   applicationContainer.bind(MainWindowDeferred).toConstantValue(mainWindowDeferred);
   extensionSystemReady = Promise.withResolvers<void>();
   applicationContainer.bind(ExtensionSystemReady).toConstantValue(extensionSystemReady);
+  applicationContainer.bind(ApiSender).toSelf().inSingletonScope();
+  applicationContainer.bind(ApiSenderType).toService(ApiSender);
   pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, applicationContainer);
 
   vi.mocked(ipcMain.handle).mockImplementation((channel: string, listener: unknown) => {
@@ -252,48 +255,6 @@ test('apply macOS preferences before the registry event', async () => {
   expect(container.get(ManagedConfiguration)).toBe(container.get(MacManagedConfiguration));
 });
 
-test('Should queue events until we are ready', async () => {
-  const apiSender = pluginSystem.getApiSender(webContents);
-  expect(apiSender).toBeDefined();
-
-  // try to send data
-  apiSender.send('foo', 'hello-world');
-
-  // data should not be sent because it is not yet ready
-  expect(webContents.send).not.toBeCalled();
-
-  // ready on server side
-  pluginSystem.markAsReady();
-
-  // notify the app is loaded on client side
-  emitter.emit('dom-ready');
-
-  // data should be sent when flushing queue
-  expect(webContents.send).toBeCalledWith('api-sender', 'foo', 'hello-world');
-});
-
-test('Should drop the queued events when the window has been destroyed while they were queued', async () => {
-  const apiSender = pluginSystem.getApiSender(webContents);
-  pluginSystem.markAsReady();
-
-  // the UI has not reported being ready yet, so the event is queued
-  apiSender.send('foo', 'hello-world');
-  expect(webContents.send).not.toHaveBeenCalled();
-
-  // the user closes the window while the event is still queued
-  vi.mocked(webContents.isDestroyed).mockReturnValue(true);
-
-  // flushing the queue must drop the events instead of sending to the destroyed window
-  expect(() => emitter.emit('dom-ready')).not.toThrow();
-  expect(webContents.send).not.toHaveBeenCalled();
-
-  // and the events are not kept around to be flushed again later
-  vi.mocked(webContents.isDestroyed).mockReturnValue(false);
-  apiSender.send('bar', 'hello-again');
-  expect(webContents.send).toHaveBeenCalledTimes(1);
-  expect(webContents.send).toHaveBeenCalledWith('api-sender', 'bar', 'hello-again');
-});
-
 test('initExtensions resolves ExtensionSystemReady', async () => {
   await expect(extensionSystemReady.promise).resolves.toBeUndefined();
 });
@@ -304,6 +265,8 @@ test('initExtensions resolves the services of the parent container', async () =>
   parent.bind(token).toConstantValue('from-parent');
   parent.bind(MainWindowDeferred).toConstantValue(Promise.withResolvers<BrowserWindow>());
   parent.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
+  parent.bind(ApiSender).toSelf().inSingletonScope();
+  parent.bind(ApiSenderType).toService(ApiSender);
   const childPluginSystem = new TestPluginSystem({} as unknown as TrayMenu, parent);
 
   await childPluginSystem.initExtensions(new Emitter<ConfigurationRegistry>());
@@ -472,22 +435,6 @@ test('Check SecurityRestrictions asks confirmation on open external files', asyn
 
   expect(showMessageBoxMock).toBeCalledWith(expect.objectContaining({ detail: 'file:///foobar' }));
   expect(shell.openExternal).not.toBeCalled();
-});
-
-test('Should apiSender handle local receive events', async () => {
-  const apiSender = pluginSystem.getApiSender(webContents);
-  expect(apiSender).toBeDefined();
-
-  let fooReceived = '';
-  apiSender.receive('foo', (data: unknown) => {
-    fooReceived = String(data);
-  });
-
-  // try to send data
-  apiSender.send('foo', 'hello-world');
-
-  // data should have been received
-  expect(fooReceived).toBe('hello-world');
 });
 
 test('Should return no AbortController if the token is undefined', async () => {
@@ -1182,36 +1129,6 @@ describe('getWebContentsSender', () => {
     expect(sender.isDestroyed()).toBe(true);
     expect(() => sender.send('api-sender', 'foo')).not.toThrow();
     expect(() => sender.on('dom-ready', vi.fn())).not.toThrow();
-  });
-});
-
-describe('getRequiredWebContentsSender', () => {
-  test('should return the webContents of the first window that is not destroyed', () => {
-    const destroyedWebContents = { send: vi.fn() } as unknown as WebContents;
-    vi.mocked(BrowserWindow.getAllWindows).mockReturnValue([
-      { isDestroyed: () => true, webContents: destroyedWebContents } as unknown as BrowserWindow,
-      { isDestroyed: () => false, webContents } as unknown as BrowserWindow,
-    ]);
-
-    expect(pluginSystem.getRequiredWebContentsSender()).toBe(webContents);
-  });
-
-  test.each([
-    { scenario: 'there is no window anymore', getWindows: (): BrowserWindow[] => [] },
-    {
-      scenario: 'every window is destroyed',
-      getWindows: (): BrowserWindow[] => [{ isDestroyed: () => true, webContents } as unknown as BrowserWindow],
-    },
-    {
-      scenario: 'the web contents of the window are destroyed',
-      getWindows: (): BrowserWindow[] => [
-        { isDestroyed: () => false, webContents: { isDestroyed: () => true } } as unknown as BrowserWindow,
-      ],
-    },
-  ])('should throw when $scenario', ({ getWindows }) => {
-    vi.mocked(BrowserWindow.getAllWindows).mockReturnValue(getWindows());
-
-    expect(() => pluginSystem.getRequiredWebContentsSender()).toThrow('Unable to find the main window');
   });
 });
 

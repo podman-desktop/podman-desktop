@@ -56,7 +56,6 @@ test.describe('Troubleshooting page verification', { tag: '@smoke' }, () => {
     const logs = await troubleshootingPage.getLogs();
     for (const logEntry of [
       /System ready. Loading extensions/,
-      /PluginSystem: received dom-ready event from the UI/,
       /Delayed startup, flushing/,
       /PluginSystem: initialization done/,
     ]) {
