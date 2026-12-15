@@ -15,7 +15,7 @@ interface Props {
 let { entry }: Props = $props();
 
 let open = $state(false);
-let button: HTMLButtonElement | undefined = $state();
+let button = $state<HTMLButtonElement>();
 
 let status = $derived($systemOverviewInfos.status.status);
 

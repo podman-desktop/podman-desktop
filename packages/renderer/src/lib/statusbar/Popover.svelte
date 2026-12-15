@@ -25,7 +25,7 @@ let { reference, onclose }: Props = $props();
 
 const helper = new PopoverUtils();
 
-let popoverElement: HTMLElement | undefined = $state();
+let popoverElement = $state<HTMLElement>();
 
 let entries = $derived(helper.getEntries($providerInfos));
 let groups = $derived(helper.groupEntries(entries));
