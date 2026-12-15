@@ -206,6 +206,34 @@ describe('system overview status', () => {
   });
 });
 
+describe('status bar entry', () => {
+  test('should register the popover entry for any status when the enhanced dashboard is enabled', async () => {
+    getProviderInfosMock.mockReturnValue([createProvider('started')]);
+    vi.mocked(experimentalConfigurationManagerMock.isExperimentalConfigurationEnabled).mockReturnValue(true);
+    const configCallback = vi.mocked(configurationRegistryMock.onDidChangeConfiguration).mock.calls[0]?.[0];
+    await configCallback?.({ key: ENHANCED_DASHBOARD_CONFIGURATION_KEY, value: true, scope: 'DEFAULT' });
+
+    expect(statusBarRegistryMock.setEntry).toHaveBeenCalledWith(
+      'system-overview-status',
+      false,
+      0,
+      'All systems operational',
+      'System overview',
+      undefined,
+      true,
+      SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND,
+    );
+    expect(statusBarRegistryMock.removeEntry).not.toHaveBeenCalled();
+  });
+
+  test('should remove the entry when the enhanced dashboard is disabled', () => {
+    triggerProviderChange();
+
+    expect(statusBarRegistryMock.removeEntry).toHaveBeenCalledWith('system-overview-status');
+    expect(statusBarRegistryMock.setEntry).not.toHaveBeenCalled();
+  });
+});
+
 describe('startup grace period', () => {
   test('should send progressing status for errored connections during grace period', () => {
     getProviderInfosMock.mockReturnValue([createProvider('stopped', 'connection failed')]);

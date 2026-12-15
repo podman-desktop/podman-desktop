@@ -248,25 +248,23 @@ export class DashboardService implements IDisposable {
     const statusInfo = this.getStatus();
     this.apiSender.send('dashboard:system-overview-status', statusInfo);
 
-    // Update statusbar (only for critical/progressing states)
+    // Update statusbar
     this.updateSystemOverviewStatusBar(statusInfo);
   }
 
   private updateSystemOverviewStatusBar(statusInfo: SystemOverviewStatusInfo): void {
-    if (statusInfo.status === HEALTH_MONITOR_STATUS.CRITICAL && this.isEnhancedDashboardEnabled) {
-      const errorText = 'System issues detected';
+    if (this.isEnhancedDashboardEnabled) {
       this.statusBarRegistry.setEntry(
         'system-overview-status',
-        true, // alignLeft
+        false, // alignLeft
         0, // priority
-        statusInfo.text ?? errorText, // text
-        errorText, // tooltip
-        'fas fa-triangle-exclamation', // icon
+        statusInfo.text, // text
+        'System overview', // tooltip
+        undefined, // icon
         true, // enabled
-        'navigateToResources', // command to navigate to resources page
+        SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND, // command toggling the system overview popover
       );
     } else {
-      // Remove statusbar entry for healthy/stable states
       this.statusBarRegistry.removeEntry('system-overview-status');
     }
   }
