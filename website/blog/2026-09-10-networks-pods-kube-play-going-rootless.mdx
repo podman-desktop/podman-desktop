@@ -547,7 +547,7 @@ On [Windows with WSL](https://podman-desktop.io/docs/installation/windows-instal
 A few spots still ask for elevated access, and it's worth knowing why:
 
 - **macOS**: the installer asks for your password once, to set up `podman-mac-helper`, a LaunchDaemon that forwards `/var/run/docker.sock` to your Podman socket, because `/var/run` is owned by the system. Podman Desktop itself just installs by dragging it to Applications.
-- **Windows with Hyper-V**: creating a Hyper-V VM needs administrator rights. WSL doesn't.
+- **Windows with Hyper-V**: with Podman 6 or later, you need administrator approval to [prepare Hyper-V once](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use). After that, you can create and manage Hyper-V Podman machines without administrator privileges.
 - **Docker-in-Docker style CI**: some pipelines expect a root daemon inside the container, and for those you can still create a rootful machine with `podman machine init --rootful`.
 - **Podman Desktop's default**: in the ["Create a Podman machine"](https://podman-desktop.io/docs/podman/creating-a-podman-machine) dialog, "Machine with root privileges" is on by default. Turn it off if you want a fully rootless machine from the start.
 

@@ -95,10 +95,12 @@ manager, ensuring large downloads never lock up the UI.
 
 On Windows systems with Podman 6.0.0 or later, Podman Desktop now checks `podman system hyperv-prep --status` to verify
 whether your account belongs to the Hyper-V Administrators group. When preparation has not yet been applied,
-a **Podman: Prepare Hyper-V** action appears on the Podman provider card in **Settings > Resources**. Triggering it
+a **Prepare Hyper-V** action appears on the Podman provider card in **Settings > Resources**. Triggering it
 requests a one-time administrator confirmation (UAC) to run `podman system hyperv-prep` in the background, hides
-the action once complete, and reminds you to sign out or restart Windows for the changes to take effect. Once
-preparation is complete, you no longer need to run Podman Desktop as an administrator to create a Hyper-V VM.
+the action once complete, and reminds you to sign out and sign back in or restart Windows. After that, you can create
+Hyper-V machines without running Podman Desktop as an administrator.
+
+See [Prepare Hyper-V for non-administrator use](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use) for the full procedure.
 
 <ThemedImage
   alt="Podman provider card in Settings > Resources showing the Prepare Hyper-V action"
