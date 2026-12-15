@@ -25,17 +25,22 @@ import { ExtensionDetailsPage } from './extension-details-page';
 export class ExtensionCatalogCardPage extends BasePage {
   readonly parent: Locator;
   readonly extensionName: string;
-  readonly detailsButton: Locator;
+  readonly detailsLink: Locator;
   readonly downloadButton: Locator;
   readonly status: Locator;
 
-  constructor(page: Page, extensionName: string) {
+  constructor(page: Page, extensionName: string, options?: { catalogId: string }) {
     super(page);
     this.extensionName = extensionName;
-    this.parent = this.page.getByRole('group', { name: this.extensionName });
-    this.detailsButton = this.parent.getByRole('button', {
-      name: 'More details',
-    });
+    const links = page.getByRole('link');
+    const detailsLink = options
+      ? links.and(page.locator(`a[href="/extensions/details/${options.catalogId}/"]`))
+      : links.filter({ has: page.getByText(extensionName, { exact: true }) });
+    this.parent = page
+      .getByRole('region', { name: 'Catalog Extensions', exact: true })
+      .getByTestId('catalog-extension-card')
+      .filter({ has: detailsLink });
+    this.detailsLink = this.parent.locator(detailsLink);
     this.downloadButton = this.parent.getByRole('button', { name: 'Install' });
     this.status = this.parent.getByRole('status', { name: 'Extension status', exact: true });
   }
@@ -43,8 +48,8 @@ export class ExtensionCatalogCardPage extends BasePage {
   public async openDetails(): Promise<ExtensionDetailsPage> {
     return test.step(`Open details for extension: ${this.extensionName}`, async () => {
       await this.parent.scrollIntoViewIfNeeded();
-      await playExpect(this.detailsButton).toBeVisible();
-      await this.detailsButton.click();
+      await playExpect(this.detailsLink).toBeVisible();
+      await this.detailsLink.click();
       return new ExtensionDetailsPage(this.page, this.extensionName);
     });
   }

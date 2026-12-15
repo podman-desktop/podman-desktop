@@ -23,6 +23,7 @@ import { TaskState } from '/@/model/core/states';
 import { StatusBar } from '/@/model/workbench/status-bar';
 
 import { ExtensionCardPage } from './extension-card-page';
+import { ExtensionCatalogCardPage } from './extension-catalog-card-page';
 import type { ExtensionDetailsPage } from './extension-details-page';
 
 export class ExtensionsPage {
@@ -169,7 +170,7 @@ export class ExtensionsPage {
 
   public async countCatalogExtensionCards(): Promise<number> {
     return test.step('Count catalog extension cards', async () => {
-      const cards = this.content.getByRole('group');
+      const cards = this.content.getByTestId('catalog-extension-card');
       return await cards.count();
     });
   }
@@ -180,8 +181,8 @@ export class ExtensionsPage {
       if ((await regionCard.count()) > 0) {
         return await regionCard.isVisible();
       }
-      const groupCard = this.content.getByRole('group', { name: label, exact: true });
-      return (await groupCard.count()) > 0 && (await groupCard.isVisible());
+      const catalogCard = new ExtensionCatalogCardPage(this.page, label);
+      return await catalogCard.parent.isVisible();
     });
   }
 }

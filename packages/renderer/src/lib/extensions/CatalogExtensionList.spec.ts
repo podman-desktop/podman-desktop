@@ -104,11 +104,10 @@ test('Check with 2 extensions', async () => {
   const region = screen.getByRole('region', { name: 'Catalog Extensions' });
   expect(region).toBeInTheDocument();
 
-  // get div using aria-label 'This is the display name1'
-  const extensionWidgetA = screen.getByRole('group', { name: 'This is the display name1' });
+  const extensionWidgetA = screen.getByRole('link', { name: /^This is the display name1\b/ });
   expect(extensionWidgetA).toBeInTheDocument();
 
-  const extensionWidgetB = screen.getByRole('group', { name: 'This is the display name2' });
+  const extensionWidgetB = screen.getByRole('link', { name: /^This is the display name2\b/ });
   expect(extensionWidgetB).toBeInTheDocument();
 
   // expect to see the refresh button
