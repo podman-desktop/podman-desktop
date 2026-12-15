@@ -55,6 +55,7 @@ import { Emitter } from '/@/plugin/events/emitter.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { ExtensionsBundle } from '/@/plugin/extension/local/extensions-bundle.js';
 import { ExtensionsExternal } from '/@/plugin/extension/local/extensions-external.js';
+import { UriHandlerRegistry } from '/@/plugin/extension/uri-handler-registry.js';
 import { FeatureRegistry } from '/@/plugin/feature-registry.js';
 import { FilesystemMonitoring } from '/@/plugin/filesystem-monitoring.js';
 import { IconRegistry } from '/@/plugin/icon-registry.js';
@@ -238,6 +239,8 @@ export class ExtensionLoader implements IAsyncDisposable {
     private extensionsBundle: ExtensionsBundle,
     @inject(ExtensionsExternal)
     private extensionsExternal: ExtensionsExternal,
+    @inject(UriHandlerRegistry)
+    private uriHandlerRegistry: UriHandlerRegistry,
   ) {
     this.pluginsDirectory = directories.getPluginsDirectory();
     this.pluginsScanDirectory = directories.getPluginsScanDirectory();
@@ -1278,6 +1281,11 @@ export class ExtensionLoader implements IAsyncDisposable {
         options?: containerDesktopAPI.SaveDialogOptions,
       ): Promise<containerDesktopAPI.Uri | undefined> => {
         return dialogRegistry.saveDialog(options);
+      },
+      registerUriHandler: (handler: containerDesktopAPI.UriHandler): containerDesktopAPI.Disposable => {
+        const registration = this.uriHandlerRegistry.registerUriHandler(extensionInfo.id, handler);
+        disposables.push(registration);
+        return registration;
       },
     };
 
