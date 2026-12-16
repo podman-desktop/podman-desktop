@@ -117,6 +117,29 @@ describe('HyperVPrepOnboarding', () => {
     );
   });
 
+  test('publishes the availability state and summary for partially applied preparation', async () => {
+    vi.mocked(HyperVPrep.prototype.refreshContext).mockResolvedValue(HyperVPrepStatus.PARTIALLY_APPLIED);
+    const service = createService();
+
+    await service.checkHyperVPrep();
+
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith(
+      HYPERV_PREP_AVAILABLE_ONBOARDING_KEY,
+      true,
+      'onboarding',
+    );
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith(
+      HYPERV_PREP_SUMMARY_ONBOARDING_KEY,
+      'Hyper-V preparation is only partially applied: some required vsock registry entries or Hyper-V Administrators group membership are missing.',
+      'onboarding',
+    );
+    expect(extensionApi.context.setValue).toHaveBeenCalledWith(
+      HYPERV_PREP_OUTCOME_ONBOARDING_KEY,
+      HyperVPrepOnboardingOutcome.PENDING,
+      'onboarding',
+    );
+  });
+
   test('does not offer preparation when status is already applied', async () => {
     vi.mocked(HyperVPrep.prototype.refreshContext).mockResolvedValue(HyperVPrepStatus.APPLIED);
     const service = createService();

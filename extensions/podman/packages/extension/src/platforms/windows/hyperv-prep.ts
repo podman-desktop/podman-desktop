@@ -34,7 +34,13 @@ import { execPodman } from '/@/utils/util';
 
 export enum HyperVPrepStatus {
   NOT_APPLIED = 'notApplied',
+  PARTIALLY_APPLIED = 'partiallyApplied',
   APPLIED = 'applied',
+}
+
+interface HyperVPrepStatusJson {
+  status: string;
+  isGroupMembershipActive: boolean;
 }
 
 export interface HyperVPrepOptions {
@@ -45,6 +51,8 @@ export interface HyperVPrepOptions {
 @injectable()
 export class HyperVPrep {
   private static readonly PODMAN_MINIMUM_VERSION = '6.0.0';
+  // shortcut: verify against the podman release shipping hyperv-prep --status --format (podman PR #30510)
+  private static readonly PODMAN_JSON_STATUS_MINIMUM_VERSION = '6.3.0';
   private static readonly MEMBERSHIP_HEADER = 'hyper-v administrators group membership:';
 
   @inject(PodmanBinary)
@@ -81,18 +89,25 @@ export class HyperVPrep {
   }
 
   async isSupported(): Promise<boolean> {
+    return this.isPodmanVersionAtLeast(HyperVPrep.PODMAN_MINIMUM_VERSION);
+  }
+
+  private async isPodmanVersionAtLeast(minimum: string): Promise<boolean> {
     const binaryInfo = await this.podmanBinary.getBinaryInfo();
     if (!binaryInfo) {
       return false;
     }
 
     const version = valid(binaryInfo.version);
-    return version !== null && gte(version, HyperVPrep.PODMAN_MINIMUM_VERSION);
+    return version !== null && gte(version, minimum);
+  }
+
+  private isJsonStatusSupported(): Promise<boolean> {
+    return this.isPodmanVersionAtLeast(HyperVPrep.PODMAN_JSON_STATUS_MINIMUM_VERSION);
   }
 
   async getStatus(): Promise<HyperVPrepStatus> {
-    const result = await execPodman(['system', 'hyperv-prep', '--status']);
-    return this.parseStatus(result.stdout);
+    return (await this.fetchStatus()).status;
   }
 
   async isCurrentUserHyperVAdminGroupMember(): Promise<boolean> {
@@ -101,12 +116,24 @@ export class HyperVPrep {
         return false;
       }
 
-      return (await this.getStatus()) === HyperVPrepStatus.APPLIED;
+      return (await this.fetchStatus()).isGroupMembershipActive;
     } catch (error: unknown) {
       this.telemetryLogger.logError('hypervPrepStatusCheckFailed', { error });
       console.warn('Unable to check Hyper-V group membership', error);
       return false;
     }
+  }
+
+  private async fetchStatus(): Promise<{ status: HyperVPrepStatus; isGroupMembershipActive: boolean }> {
+    if (await this.isJsonStatusSupported()) {
+      const result = await execPodman(['system', 'hyperv-prep', '--status', '--format=json']);
+      return this.parseJsonStatus(result.stdout);
+    }
+
+    const result = await execPodman(['system', 'hyperv-prep', '--status']);
+    const status = this.parseStatus(result.stdout);
+    // on the text path, membership was only reported as "active member"
+    return { status, isGroupMembershipActive: status === HyperVPrepStatus.APPLIED };
   }
 
   /**
@@ -126,6 +153,29 @@ export class HyperVPrep {
     const isGroupMember = membership?.toLowerCase() === 'current user is a member';
 
     return isGroupMember ? HyperVPrepStatus.APPLIED : HyperVPrepStatus.NOT_APPLIED;
+  }
+
+  /**
+   * Parses output from `podman system hyperv-prep --status --format=json`, for example:
+   * ```json
+   * { "status": "applied", "registryEntries": [], "hasRequiredRegistryEntries": true,
+   *   "isGroupMember": true, "isGroupMembershipActive": true }
+   * ```
+   */
+  protected parseJsonStatus(stdout: string): { status: HyperVPrepStatus; isGroupMembershipActive: boolean } {
+    let parsed: Partial<HyperVPrepStatusJson> | undefined;
+    try {
+      parsed = JSON.parse(stdout) ?? undefined;
+    } catch {
+      throw new Error(`Unexpected output from podman system hyperv-prep --status --format=json: ${stdout}`);
+    }
+
+    const status = Object.values(HyperVPrepStatus).find(s => s === parsed?.status);
+    const isGroupMembershipActive = parsed?.isGroupMembershipActive;
+    if (status === undefined || typeof isGroupMembershipActive !== 'boolean') {
+      throw new Error(`Unrecognized Hyper-V preparation status: ${stdout}`);
+    }
+    return { status, isGroupMembershipActive };
   }
 
   async refreshContext(): Promise<HyperVPrepStatus | undefined> {
