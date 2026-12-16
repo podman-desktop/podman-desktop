@@ -18,6 +18,7 @@
 
 import '@testing-library/jest-dom/vitest';
 
+import { SYSTEM_OVERVIEW_POPOVER } from '@desktop-framework/api';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -52,6 +53,24 @@ test('click toggles the popover', async () => {
 
   await fireEvent.click(button);
   expect(button).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('toggle event from the command toggles the popover and is disposed on destroy', async () => {
+  const dispose = vi.fn();
+  vi.mocked(window.events.receive).mockReturnValue({ dispose });
+  const { unmount } = render(PopoverItem, { entry });
+  const button = screen.getByRole('button', { name: /System overview/ });
+  expect(window.events.receive).toHaveBeenCalledWith(SYSTEM_OVERVIEW_POPOVER.TOGGLE_EVENT, expect.any(Function));
+  const toggle = vi.mocked(window.events.receive).mock.calls[0]?.[1];
+
+  toggle?.();
+  await vi.waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'true'));
+
+  toggle?.();
+  await vi.waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'false'));
+
+  unmount();
+  expect(dispose).toHaveBeenCalled();
 });
 
 test('Escape closes the popover and focuses the item', async () => {

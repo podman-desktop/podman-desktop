@@ -18,7 +18,11 @@
 
 import '@testing-library/jest-dom/vitest';
 
-import { ExperimentalTasksSettings, STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
+import {
+  ExperimentalTasksSettings,
+  STATUSBAR_REDESIGN_CONFIGURATION_KEY,
+  SYSTEM_OVERVIEW_POPOVER,
+} from '@desktop-framework/api';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -196,7 +200,7 @@ test('the system overview entry is rendered by the popover item instead of a pla
     {
       alignLeft: false,
       priority: 0,
-      entry: { text: 'System overview text', enabled: true, command: 'system-overview.popover' },
+      entry: { text: 'System overview text', enabled: true, command: SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND },
     },
     { alignLeft: false, priority: 1, entry: { text: 'Plain entry', enabled: true } },
   ]);

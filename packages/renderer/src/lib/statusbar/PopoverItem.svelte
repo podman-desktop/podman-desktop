@@ -1,6 +1,7 @@
 <script lang="ts">
-import type { StatusBarEntry } from '@desktop-framework/api';
+import { type StatusBarEntry, SYSTEM_OVERVIEW_POPOVER } from '@desktop-framework/api';
 import { tooltip } from '@podman-desktop/ui-svelte';
+import { onDestroy } from 'svelte';
 
 import { systemOverviewInfos } from '/@/stores/dashboard/system-overview.svelte';
 
@@ -26,6 +27,9 @@ function toggle(): void {
 function close(): void {
   open = false;
 }
+
+const toggleDisposable = window.events?.receive(SYSTEM_OVERVIEW_POPOVER.TOGGLE_EVENT, toggle);
+onDestroy(() => toggleDisposable?.dispose());
 
 // an empty tip hides the tooltip while the popover is open
 function tooltipText(): string {
