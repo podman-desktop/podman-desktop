@@ -442,12 +442,19 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
     await playExpect.poll(async () => await volumesPage.getVolumeSize(sizeVolumeName)).toBe('N/A');
 
     //gather the sizes and check the volume reports the size of the data written in it
-    volumesPage = await volumesPage.gatherVolumeSizes();
-    await playExpect
-      .poll(async () => await volumesPage.getVolumeSize(sizeVolumeName), { timeout: 60_000 })
-      .toMatch(/^\d+(\.\d+)? MB$/);
-    const sizeInMB = Number.parseFloat((await volumesPage.getVolumeSize(sizeVolumeName)).replace(' MB', ''));
-    playExpect(sizeInMB).toBeGreaterThanOrEqual(sizeVolumeDataInMB);
+    //a pending background refresh can reset the size to N/A, so gather again on each attempt
+    await playExpect(async () => {
+      volumesPage = await volumesPage.gatherVolumeSizes();
+      await playExpect
+        .poll(
+          async () => {
+            const size = await volumesPage.getVolumeSize(sizeVolumeName);
+            return size.endsWith(' MB') ? Number.parseFloat(size) : 0;
+          },
+          { timeout: 5_000 },
+        )
+        .toBeGreaterThanOrEqual(sizeVolumeDataInMB);
+    }).toPass({ timeout: 60_000 });
 
     //delete the volume
     volumesPage = await volumesPage.deleteVolume(sizeVolumeName);
