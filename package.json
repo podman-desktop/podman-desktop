@@ -169,7 +169,7 @@
     "eslint-plugin-no-null": "^1.0.2",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "eslint-plugin-unicorn": "^80.0.0",
+    "eslint-plugin-unicorn": "^81.0.1",
     "fzstd": "^0.1.1",
     "get-tsconfig": "^4.14.7",
     "globals": "^17.15.0",
