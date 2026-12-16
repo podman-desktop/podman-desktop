@@ -27,6 +27,8 @@ export const archType = os.arch();
 // powershell $true value is 'True', we need to make it a lowercase first
 export const isCI = String(process.env.CI).toLowerCase() === 'true';
 
+export const isProduct = process.env.PRODUCT_TESTS === '1' || process.env.PRODUCT_TESTS?.toLowerCase() === 'true';
+
 function detectRHEL(): boolean {
   if (os.platform() !== 'linux') return false;
   try {

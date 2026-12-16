@@ -27,6 +27,7 @@ import { ProxyPage } from '/@/model/pages/proxy-page';
 import { RegistriesPage } from '/@/model/pages/registries-page';
 import { expect as playExpect, test } from '/@/utility/fixtures';
 import { LoggingProxyServer } from '/@/utility/logging-proxy-server';
+import { isProduct } from '/@/utility/platform';
 
 // This suite verifies that once a proxy is configured, the application actually routes real
 // traffic through it (extension catalog fetch, CLI tool version checks, image pulls, Kubernetes
@@ -43,7 +44,7 @@ const FAKE_KUBECONFIG_PATH = path.resolve(
   'proxy-fake-kube-config.yaml',
 );
 
-const CATALOG_HOST = 'registry.podman-desktop.io';
+const CATALOG_HOST = isProduct ? 'redhat-developer.github.io' : 'registry.podman-desktop.io';
 const GITHUB_API_HOST = 'api.github.com';
 const REGISTRY_HOST = 'ghcr.io';
 const FAKE_CLUSTER_HOST = 'fake-cluster.proxy-test.invalid';
