@@ -183,7 +183,7 @@
     "eslint-plugin-svelte": "^3.24.1",
     "jsdom": "^31.2.0",
     "svelte": "^5.61.0",
-    "svelte-check": "^4.7.9",
+    "svelte-check": "^4.8.0",
     "svelte-eslint-parser": "^1.13.0",
     "tailwindcss": "^4.3.5",
     "tslib": "^2.9.1",
