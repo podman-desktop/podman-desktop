@@ -21,7 +21,7 @@ playwright.config.ts                          # At repo root, not under tests/
 tests/playwright/
 ├── package.json                              # @podman-desktop/tests-playwright
 ├── tsconfig.json                             # Path alias: /@/ → src/
-├── vite.config.js                            # Library build config
+├── vite.config.ts                            # Library build config
 ├── src/
 │   ├── specs/                                # Test spec files
 │   │   ├── *-smoke.spec.ts                   # Smoke test suites

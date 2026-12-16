@@ -8,7 +8,7 @@ This file provides **Podman Desktop-specific** guidance for E2E test automation 
 
 **When implementing Playwright tests for Podman Desktop:**
 
-1. **Start with the skill**: [`playwright-testing`](../../.agents/skills/playwright-testing/SKILL.md) → [examples](../../.agents/skills/playwright-testing/examples.md) → [reference](../../.agents/skills/playwright-testing/reference.md)
+1. **Start with the skill**: [`playwright-testing`](../../.agents/skills/playwright-testing/SKILL.md) → [examples](../../.agents/skills/playwright-testing/references/examples.md) → [reference](../../.agents/skills/playwright-testing/references/reference.md)
 2. **Apply PD-specific patterns** documented below
 3. **Check existing tests** in [src/specs/](src/specs/) for reference
 4. **Keep the test inventory current**: follow [Test specification maintenance](#test-specification-maintenance) when changing specs or their execution requirements.
@@ -264,7 +264,7 @@ For more debugging methods, see [skill debugging section](../../.agents/skills/p
 
 ## Example: Podman Desktop Test
 
-> See [skill examples](../../.agents/skills/playwright-testing/examples.md) for general patterns. This shows PD-specific usage.
+> See [skill examples](../../.agents/skills/playwright-testing/references/examples.md) for general patterns. This shows PD-specific usage.
 
 ```typescript
 import { expect as playExpect, test } from '/@/utility/fixtures';
@@ -476,8 +476,8 @@ mcp-testing   playwright-   (GitHub       investigate-gh-run  playwright-
   - [`playwright-trace-analysis`](../../.agents/skills/playwright-trace-analysis/SKILL.md) - Trace analysis and failure diagnosis
   - [`investigate-gh-run`](../../.agents/skills/investigate-gh-run/SKILL.md) - CI/CD failure investigation
   - [`mcp-testing`](../../.agents/skills/mcp-testing/SKILL.md) - Interactive UI testing via MCP (dev and production modes)
-- **[Reference docs](../../.agents/skills/playwright-testing/reference.md)** - Advanced features (fixtures, network mocking, etc.)
-- **[Examples](../../.agents/skills/playwright-testing/examples.md)** - Complete test examples
+- **[Reference docs](../../.agents/skills/playwright-testing/references/reference.md)** - Advanced features (fixtures, network mocking, etc.)
+- **[Examples](../../.agents/skills/playwright-testing/references/examples.md)** - Complete test examples
 
 ### Project Documentation
 
