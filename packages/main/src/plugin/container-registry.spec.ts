@@ -338,6 +338,16 @@ const fakeContainerInspectInfoWithVolume = {
 let server: SetupServer | undefined = undefined;
 
 class TestContainerProviderRegistry extends ContainerProviderRegistry {
+  // when set, called instead of the real attachToContainer
+  attachToContainerMock: ContainerProviderRegistry['attachToContainer'] | undefined;
+
+  override async attachToContainer(...args: Parameters<ContainerProviderRegistry['attachToContainer']>): Promise<void> {
+    if (this.attachToContainerMock) {
+      return this.attachToContainerMock(...args);
+    }
+    return super.attachToContainer(...args);
+  }
+
   public override extractContainerEnvironment(container: ContainerInspectInfo): { [key: string]: string } {
     return super.extractContainerEnvironment(container);
   }
@@ -5888,7 +5898,7 @@ describe('createContainerLibPod', () => {
         start: vi.fn(),
       } as unknown as Dockerode.Container);
       vi.mocked(libpodAPI.createPodmanContainer).mockResolvedValue({ Id: 'id', Warnings: [] });
-      vi.spyOn(containerRegistry, 'attachToContainer').mockResolvedValue();
+      containerRegistry.attachToContainerMock = vi.fn<ContainerProviderRegistry['attachToContainer']>();
 
       await containerRegistry.createContainer('podman1', {
         Image: 'image',
