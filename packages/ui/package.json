@@ -181,7 +181,7 @@
     "@tsconfig/svelte": "^5.0.9",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "eslint-plugin-svelte": "^3.24.1",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "svelte": "^5.61.0",
     "svelte-check": "^4.8.0",
     "svelte-eslint-parser": "^1.13.0",
