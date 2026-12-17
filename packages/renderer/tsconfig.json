@@ -5,7 +5,6 @@
     "module": "esnext",
     "strict": true,
     "resolveJsonModule": true,
-    "preserveValueImports": false,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "paths": {
