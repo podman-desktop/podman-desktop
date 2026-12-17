@@ -1,82 +1,67 @@
 ---
 name: epic-final-documentation
 description: >-
-  Verify and finalize user-facing documentation for an epic
-  or its documentation follow-up.
-  Use when you need to trace related issues and implementation PRs,
-  check what shipped,
-  and plan or make the resulting documentation updates.
+  Plan, update, or review Podman Desktop user documentation for product
+  changes using an epic, documentation issue, implementation PR, or release
+  as the starting point.
 ---
 
-# Finalize an epic's documentation
+# Document Podman Desktop changes
 
-Use the epic to reconstruct the customer-facing changes
-and the documentation issue to define the deliverable.
-When the user asks for a plan first,
-do the read-only investigation and stop after presenting the plan.
+Use the user's request to establish the deliverable and target version.
+For a planning request, investigate and return the plan before editing.
 
-## Find the work that matters
+## Determine what users can do
 
-- Read the epic, the named documentation issue, and relevant comments.
-  If only the epic is given,
-  look for a linked documentation issue or draft docs PR
-  before inferring the scope from the epic.
-- Follow child issues, blockers, closing PRs,
-  and cross-references that affect user behavior.
-  On GitHub, check the epic's sub-issues and timeline as well as its body.
-  Search for an existing docs PR by the issue number or feature name
-  if the links are incomplete.
-- Confirm which PRs merged and into which branches.
-  Check follow-ups
-  for changes to the behavior or fix described in the original PR.
-  Trace changes in a dependency
-  when it determines a prerequisite or what users can do.
+- Start with the supplied issue, PR, or release. When an epic is supplied,
+  check its sub-issues, timeline, and any linked documentation follow-up.
+  Follow blockers, implementation PRs, and later fixes when they affect
+  user behavior. Use existing drafts and their review comments when they
+  are part of the task.
+- Confirm the target branch or release and where the relevant PRs landed.
+  A merge to the default branch can precede a release. Check release tags
+  or notes when availability matters, and verify dependencies that change
+  the prerequisites or steps.
+- Verify the behavior for the target version using the implementation,
+  UI, CLI help, or tests as appropriate. Capture only differences that
+  change what readers can do, what they need, or what result to expect.
 
-## Verify the behavior and the existing docs
+## Decide which docs need updating
 
-- Identify the product repository, documentation repository,
-  and target branch or release.
-  The current checkout may belong to a related project,
-  and a feature merged to the default branch may still be unreleased.
-  Use the current implementation for the target version,
-  including UI strings, CLI help, manifests, and tests as relevant.
-  Use release tags or notes when publication depends on a version.
-- Walk through the paths users will actually take.
-  Check the exact entry points, labels, and commands,
-  when an option appears, who can use it, any upgrade or migration steps,
-  and how users can tell it worked.
-  Include older versions or skipped setup when they change the instructions.
-  Resolve differences between issue acceptance criteria
-  and shipped behavior before writing.
-- Search the target docs for feature names, commands, UI labels,
-  and phrases that describe the previous behavior.
-  Read the surrounding procedures and follow existing links
-  to find inconsistent prerequisites, how-to steps, and troubleshooting advice.
-  Check whether a release note or draft already covers part of the workflow.
-- For a large epic, keep a brief mapping of user-facing changes
-  to their evidence, affected pages, and unresolved questions.
-  Skip implementation details
-  that do not affect the reader's actions or expectations.
+- Search the maintained guides for the feature, its commands and UI
+  labels, and descriptions of the previous behavior. Read the surrounding
+  steps and linked pages for affected prerequisites and troubleshooting.
+  If the guides already cover the verified behavior, report that outcome.
+- Use published blog posts and release announcements as historical
+  sources. Edit a published post or announcement only when the request
+  explicitly calls for a correction there.
+- Put the complete procedure where readers will look for it. Update
+  related guides where the change affects their steps or expectations,
+  and link to the complete procedure. Preserve stable links and local
+  documentation conventions. A plan should name the affected sections,
+  the evidence for the changes, and how to verify them.
 
-## Plan or update the docs
+## Write and check the procedure
 
-- In a plan, name the pages or sections, the concrete changes for each,
-  the issue or PR evidence supporting them, and how you will verify them.
-  Call out material gaps such as an unreleased dependency
-  or a workflow that needs a particular test environment.
-- When editing, follow the target repository's contributor guidance
-  and preserve existing terminology and stable links.
-  Put the complete procedure where readers are most likely to look for it.
-  Point related pages to it and correct any outdated claims in context.
-
-## Validate and report
-
-- Run the repository's relevant formatting, lint,
-  and docs build or preview checks.
-  Verify the changed links and anchors.
-  When a suitable environment is available,
-  walk through the affected paths using the documented steps
-  and confirm the expected result.
-- Summarize the docs covered,
-  link to the evidence for decisions readers may need to review,
-  and state which checks ran and which parts remain unverified or pending.
+- Read the draft from the user's entry point. Follow each applicable path
+  in order, including conditional steps, optional skips, and recovery.
+  Check where each action takes the reader, especially at a branch or
+  screen transition. State when a version, platform, or permission
+  changes the available path, and where the reader continues if a
+  conditional screen is absent.
+- For an upgrade or a changed prerequisite, walk through the path from
+  the previous setup as well as a fresh install. If the feature removes
+  the need for a workaround, verify how readers undo it and confirm that
+  their existing setup still works.
+- Give readers enough information to perform each action. Use exact
+  control labels and paths, explain what a permission prompt asks them
+  to do, and give runnable commands where a procedure calls for them.
+  Verify the commands used in the affected steps, including commands
+  retained from the existing docs. Explain meaningful side effects and
+  how readers can tell the procedure worked. Include a screenshot when it helps readers locate
+  or recognize a control or state, using the applicable version.
+- Run the relevant formatting, lint, and docs build or preview checks.
+  Check the rendered steps, links, and anchors. Walk through the changed
+  workflow in the product when the required environment is available.
+  Report the evidence, the checks that ran, and any steps verified only
+  against the implementation.
