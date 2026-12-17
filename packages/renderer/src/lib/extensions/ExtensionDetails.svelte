@@ -53,7 +53,7 @@ let extension: ExtensionDetailsUI | undefined = $derived.by(() => {
           <InstalledExtensionActions class="w-48" extension={extension.installedExtension} />
         {:else if extension.fetchable}
           <div class="flex items-center space-x-3">
-            <div class="italic text-sm text-[var(--pd-content-text)]">
+            <div class="hidden md:block italic text-sm text-[var(--pd-content-text)]">
               Install this extension with a single click
             </div>
             <FeaturedExtensionDownload {extension} />
@@ -64,9 +64,7 @@ let extension: ExtensionDetailsUI | undefined = $derived.by(() => {
 
     {#snippet detailSnippet()}
       <div class="flex flex-row items-center gap-2 mt-2">
-        <div class="flex flex-row">
-          <ExtensionStatus status={extension.type === 'dd' ? 'started' : extension.state} />
-        </div>
+        <ExtensionStatus status={extension.type === 'dd' ? 'started' : extension.state} />
         <ExtensionBadge {extension} />
       </div>
     {/snippet}
