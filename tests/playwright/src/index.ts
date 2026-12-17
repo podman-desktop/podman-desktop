@@ -36,6 +36,7 @@ export * from './utility/operations';
 export * from './utility/platform';
 export * from './utility/provider';
 export * from './utility/registry-auth-config';
+export * from './utility/settings';
 export * from './utility/wait';
 
 // exports Podman Desktop Page Object Module
