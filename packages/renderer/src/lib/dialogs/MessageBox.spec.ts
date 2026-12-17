@@ -678,4 +678,76 @@ describe('MessageBox', () => {
     await userEvent.keyboard('{Enter}');
     expect(window.sendShowMessageBoxOnSelect).toBeCalledWith(idRequest, 0, undefined);
   });
+
+  describe('renderer readiness', () => {
+    const dispose = vi.fn<() => void>();
+    let openCallback: ((options: MessageBoxOptions) => void) | undefined;
+
+    beforeEach(() => {
+      openCallback = undefined;
+      console.error = vi.fn();
+      vi.mocked(window.setMessageBoxReady).mockResolvedValue(undefined);
+      vi.mocked(window.events.receive).mockImplementation(
+        (message: string, callback: (options: MessageBoxOptions) => void) => {
+          if (message === 'showMessageBox:open') {
+            openCallback = callback;
+          }
+          return { dispose };
+        },
+      );
+    });
+
+    test('Expect a dialog sent as soon as the box reports listening to be displayed', async () => {
+      vi.mocked(window.setMessageBoxReady).mockImplementation(async (ready: boolean) => {
+        if (ready) {
+          openCallback?.({ id: 801, title: 'Sent on ready', message: 'Message' });
+        }
+      });
+
+      render(MessageBox, {});
+
+      expect(await screen.findByText('Sent on ready')).toBeInTheDocument();
+      expect(window.setMessageBoxReady).toHaveBeenCalledWith(true);
+    });
+
+    test('Expect destroy to dispose the listener and then report not ready', async () => {
+      let disposedWhenReportedNotReady: boolean | undefined;
+      vi.mocked(window.setMessageBoxReady).mockImplementation(async (ready: boolean) => {
+        if (!ready) {
+          disposedWhenReportedNotReady = dispose.mock.calls.length > 0;
+        }
+      });
+
+      const { unmount } = render(MessageBox, {});
+      await vi.waitFor(() => expect(window.setMessageBoxReady).toHaveBeenCalledWith(true));
+      unmount();
+
+      await vi.waitFor(() => expect(window.setMessageBoxReady).toHaveBeenCalledWith(false));
+      expect(disposedWhenReportedNotReady).toBe(true);
+    });
+
+    test('Expect a failed ready report to be logged', async () => {
+      const error = new Error('ipc failure');
+      vi.mocked(window.setMessageBoxReady).mockRejectedValue(error);
+
+      render(MessageBox, {});
+
+      await vi.waitFor(() =>
+        expect(console.error).toHaveBeenCalledWith(expect.stringContaining('message box readiness'), error),
+      );
+    });
+
+    test('Expect a failed not ready report to be logged', async () => {
+      const error = new Error('ipc failure');
+      vi.mocked(window.setMessageBoxReady).mockResolvedValueOnce(undefined).mockRejectedValueOnce(error);
+
+      const { unmount } = render(MessageBox, {});
+      await vi.waitFor(() => expect(window.setMessageBoxReady).toHaveBeenCalledWith(true));
+      unmount();
+
+      await vi.waitFor(() =>
+        expect(console.error).toHaveBeenCalledWith(expect.stringContaining('message box readiness'), error),
+      );
+    });
+  });
 });

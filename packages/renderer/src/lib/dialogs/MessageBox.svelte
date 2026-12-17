@@ -92,13 +92,26 @@ const showMessageBoxCallback = (messageBoxParameter: unknown): void => {
   display = true;
 };
 
-onMount(() => {
+let showMessageBoxListener: ReturnType<typeof window.events.receive> | undefined;
+
+async function reportReady(ready: boolean): Promise<void> {
+  try {
+    await window.setMessageBoxReady(ready);
+  } catch (error: unknown) {
+    console.error(`Failed to report the message box readiness (${ready})`, error);
+  }
+}
+
+onMount(async () => {
   // handle the showMessageBox event
-  window.events?.receive('showMessageBox:open', showMessageBoxCallback);
+  showMessageBoxListener = window.events?.receive('showMessageBox:open', showMessageBoxCallback);
+  await reportReady(true);
 });
 
-onDestroy(() => {
+onDestroy(async () => {
   cleanup();
+  showMessageBoxListener?.dispose();
+  await reportReady(false);
 });
 
 function cleanup(): void {
