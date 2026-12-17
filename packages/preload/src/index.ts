@@ -2029,6 +2029,9 @@ export function initExposure(): void {
       return ipcInvoke('showMessageBox:onSelect', messageBoxId, selectedIndex, dropdownIndex);
     },
   );
+  contextBridge.exposeInMainWorld('setMessageBoxReady', async (ready: boolean): Promise<void> => {
+    return ipcInvoke('showMessageBox:setReady', ready);
+  });
 
   contextBridge.exposeInMainWorld(
     'sendCustomPickItemsOnConfirmation',

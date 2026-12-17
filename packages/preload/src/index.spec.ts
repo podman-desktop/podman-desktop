@@ -282,6 +282,16 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
     expect(result).toEqual(checks);
   });
 
+  test.each([true, false])('setMessageBoxReady sends %s to the main process', async ready => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
+
+    const setMessageBoxReadyExposure = getInMainWorld('setMessageBoxReady');
+
+    await expect(setMessageBoxReadyExposure(ready)).resolves.toBeUndefined();
+
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('showMessageBox:setReady', ready);
+  });
+
   test('imageGetFilesystemLayers', async () => {
     const layers = { layers: [] };
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: layers });
