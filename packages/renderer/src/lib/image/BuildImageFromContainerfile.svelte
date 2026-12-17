@@ -6,7 +6,7 @@ import { NavigationPage } from '@desktop-framework/api';
 import type { OpenDialogOptions } from '@desktop-framework/extension-api';
 import { faCube, faMinusCircle, faPlusCircle } from '@fortawesome/free-solid-svg-icons';
 import { Button, ButtonRow, Checkbox, Input, Tab } from '@podman-desktop/ui-svelte';
-import { onDestroy } from 'svelte';
+import { onDestroy, tick } from 'svelte';
 import { get, type Unsubscriber } from 'svelte/store';
 import { router } from 'tinro';
 
@@ -63,13 +63,21 @@ interface BuildOutputItem {
 type BuildOutput = BuildOutputItem[];
 
 let formattedBuildArgs: Record<string, string> = {};
+let buildArgKeyInputs = $state<Array<HTMLInputElement | undefined>>([]);
 
 function addBuildArg(): void {
   buildImageInfo.buildArgs = [...buildImageInfo.buildArgs, { key: '', value: '' }];
 }
 
-function deleteBuildArg(index: number): void {
+async function deleteBuildArg(index: number): Promise<void> {
+  const focusIndex = index > 0 ? index - 1 : 0;
   buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
+  await tick();
+  buildArgKeyInputs[focusIndex]?.focus();
+}
+
+function handleDeleteBuildArg(index: number): void {
+  deleteBuildArg(index).catch(error => console.error('Error deleting build argument', error));
 }
 
 function getTerminalCallback(): BuildImageCallback {
@@ -439,11 +447,12 @@ let hasInvalidFields = $derived(
             <BuildTargetDropdown bind:target={buildImageInfo.target} containerFilePath={buildImageInfo.containerFilePath} />
           {/if}
 
-          <fieldset class="mt-4 first:mt-0 min-w-0">
-            <legend class="block mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
+          <fieldset class="mt-4 min-w-0">
+            <legend class="mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
             {#each buildImageInfo.buildArgs as buildArg, index (index)}
               <div class="flex flex-row items-center space-x-2 mb-2">
                 <Input
+                  bind:element={buildArgKeyInputs[index]}
                   bind:value={buildArg.key}
                   aria-label="Build argument {index + 1} key"
                   placeholder="Key"
@@ -456,13 +465,13 @@ let hasInvalidFields = $derived(
                   class="grow"
                   required />
                 <Button
-                  on:click={(): void => deleteBuildArg(index)}
+                  on:click={(): void => handleDeleteBuildArg(index)}
                   icon={faMinusCircle}
                   disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
                   aria-label="Delete build argument {index + 1}" />
-                <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
               </div>
             {/each}
+            <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
           </fieldset>
 
           <label for="registryValidation" class="pt-4 block mb-2 font-semibold text-[var(--pd-content-card-header-text)]"
