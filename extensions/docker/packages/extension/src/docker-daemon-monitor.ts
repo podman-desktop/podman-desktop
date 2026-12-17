@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { realpath } from 'node:fs/promises';
 import * as http from 'node:http';
 
 import * as extensionApi from '@podman-desktop/api';
@@ -39,6 +40,8 @@ export class DockerDaemonMonitor {
   // one connection per Docker CLI context, keyed by context name
   #connectionDisposables = new Map<string, extensionApi.Disposable>();
   #connectionStatuses = new Map<string, extensionApi.ProviderConnectionStatus>();
+  // socket paths whose realpath failure was already logged, to avoid logging on every poll
+  #loggedUnresolvedSockets = new Set<string>();
 
   constructor(extensionContext: extensionApi.ExtensionContext, dockerContextHandler: DockerContextHandler) {
     this.#extensionContext = extensionContext;
@@ -76,7 +79,7 @@ export class DockerDaemonMonitor {
       // ignore the update
     }
 
-    const contexts = await this.#dockerContextHandler.listContexts();
+    const contexts = await this.filterDuplicateContexts(await this.#dockerContextHandler.listContexts());
     const contextNames = new Set(contexts.map(contextInfo => contextInfo.name));
 
     for (const contextInfo of contexts) {
@@ -133,6 +136,39 @@ export class DockerDaemonMonitor {
         this.#lastProviderStatus = nextStatus;
       }
     }
+  }
+
+  /**
+   * Drop contexts whose socket resolves to the same file as an earlier one
+   * (e.g. /var/run/docker.sock symlinked to ~/.docker/run/docker.sock by Docker Desktop).
+   */
+  protected async filterDuplicateContexts(contexts: DockerContextInfo[]): Promise<DockerContextInfo[]> {
+    const seen = new Set<string>();
+    const filtered: DockerContextInfo[] = [];
+    for (const contextInfo of contexts) {
+      const socketPath = this.#dockerContextHandler.parseEndpoint(contextInfo.endpoints.docker.host);
+      if (socketPath) {
+        let resolved = socketPath;
+        // named pipes can't be symlinks: only resolve unix sockets
+        if (contextInfo.endpoints.docker.host.startsWith('unix://')) {
+          try {
+            resolved = await realpath(socketPath);
+          } catch (error: unknown) {
+            // socket not there (yet): keep the raw path
+            if (!this.#loggedUnresolvedSockets.has(socketPath)) {
+              this.#loggedUnresolvedSockets.add(socketPath);
+              console.log(`Unable to resolve docker socket path '${socketPath}'`, error);
+            }
+          }
+        }
+        if (seen.has(resolved)) {
+          continue;
+        }
+        seen.add(resolved);
+      }
+      filtered.push(contextInfo);
+    }
+    return filtered;
   }
 
   protected registerConnectionForContext(
