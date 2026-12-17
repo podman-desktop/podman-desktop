@@ -24,7 +24,10 @@ import type {
   MessageBoxReturnValue,
 } from '@desktop-framework/api';
 import { ApiSenderType } from '@desktop-framework/api/api-sender';
-import { inject, injectable } from 'inversify';
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
+import { inject, injectable, postConstruct } from 'inversify';
+
+import { IPCHandle, MainWindowDeferred } from '/@/plugin/api.js';
 
 interface MessageBoxCallback {
   deferred: PromiseWithResolvers<MessageBoxReturnValue>;
@@ -37,7 +40,66 @@ export class MessageBox {
 
   private callbacksMessageBox = new Map<number, MessageBoxCallback>();
 
+  @inject(IPCHandle)
+  private readonly ipcHandle!: IPCHandle;
+
+  @inject(MainWindowDeferred)
+  private readonly mainWindowDeferred!: PromiseWithResolvers<BrowserWindow>;
+
+  private rendererReady = false;
+
+  private readyWaiters = new Set<() => void>();
+
   constructor(@inject(ApiSenderType) private apiSender: ApiSenderType) {}
+
+  @postConstruct()
+  init(): void {
+    this.ipcHandle('showMessageBox:setReady', (event: IpcMainInvokeEvent, ready: boolean): void => {
+      if (!event.senderFrame) {
+        return;
+      }
+      this.rendererReady = ready;
+      if (ready) {
+        const waiters = [...this.readyWaiters];
+        this.readyWaiters.clear();
+        waiters.forEach(waiter => waiter());
+      }
+    });
+
+    this.mainWindowDeferred.promise
+      .then(browserWindow => {
+        browserWindow.webContents.on('did-navigate', () => {
+          this.rendererReady = false;
+        });
+        browserWindow.webContents.on('render-process-gone', () => {
+          this.rendererReady = false;
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Error getting main window', String(error));
+      });
+  }
+
+  async whenRendererReady(signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted();
+    if (this.rendererReady) {
+      return;
+    }
+
+    const deferred = Promise.withResolvers<void>();
+    const onAbort = (): void => {
+      this.readyWaiters.delete(waiter);
+      deferred.reject(signal.reason);
+    };
+    const waiter = (): void => {
+      signal.removeEventListener('abort', onAbort);
+      deferred.resolve();
+    };
+    this.readyWaiters.add(waiter);
+    signal.addEventListener('abort', onAbort, { once: true });
+
+    return deferred.promise;
+  }
 
   async showMessageBox(options: MessageBoxOptions): Promise<MessageBoxReturnValue> {
     this.callbackId++;
