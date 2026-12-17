@@ -20,7 +20,7 @@ import '@testing-library/jest-dom/vitest';
 
 import type { ProviderContainerConnectionInfo, ProviderInfo } from '@desktop-framework/api';
 import type { ProviderStatus } from '@desktop-framework/extension-api';
-import { render, type RenderResult, screen, waitFor } from '@testing-library/svelte';
+import { render, type RenderResult, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { type Component, tick } from 'svelte';
 import { get, writable } from 'svelte/store';
@@ -514,6 +514,50 @@ test('Expect build to include build arguments', async () => {
   expect(buildButton).toBeInTheDocument();
   expect(buildButton).toBeEnabled();
   await userEvent.click(buildButton);
+});
+
+test('Build argument inputs and delete buttons have accessible names per row', async () => {
+  setup();
+  setRoute('/images/build/advanced');
+  render(BuildImageFromContainerfile);
+
+  const buildArgsGroup = await screen.findByRole('group', { name: 'Build arguments' });
+  const groupQueries = within(buildArgsGroup);
+
+  const row1Key = groupQueries.getByRole('textbox', { name: 'Build argument 1 key' });
+  const row1Value = groupQueries.getByRole('textbox', { name: 'Build argument 1 value' });
+  const row1Delete = groupQueries.getByRole('button', { name: 'Delete build argument 1' });
+  expect(row1Delete).toBeDisabled();
+
+  // Typing clears the placeholder; accessible names must remain intact.
+  await userEvent.type(row1Key, 'FIRST_KEY');
+  await userEvent.type(row1Value, 'first-value');
+
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 key' })).toHaveValue('FIRST_KEY');
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 value' })).toHaveValue('first-value');
+  expect(row1Delete).toBeEnabled();
+
+  await userEvent.click(groupQueries.getByRole('button', { name: 'Add build argument' }));
+
+  const row2Key = groupQueries.getByRole('textbox', { name: 'Build argument 2 key' });
+  const row2Value = groupQueries.getByRole('textbox', { name: 'Build argument 2 value' });
+  const row2Delete = groupQueries.getByRole('button', { name: 'Delete build argument 2' });
+  expect(row2Delete).toBeEnabled();
+
+  await userEvent.type(row2Key, 'SECOND_KEY');
+  await userEvent.type(row2Value, 'second-value');
+
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 2 key' })).toHaveValue('SECOND_KEY');
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 2 value' })).toHaveValue('second-value');
+
+  await userEvent.click(row1Delete);
+
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 key' })).toHaveValue('SECOND_KEY');
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 value' })).toHaveValue('second-value');
+  expect(groupQueries.getByRole('button', { name: 'Delete build argument 1' })).toBeEnabled();
+  expect(groupQueries.queryByRole('textbox', { name: 'Build argument 2 key' })).not.toBeInTheDocument();
+  expect(groupQueries.queryByRole('textbox', { name: 'Build argument 2 value' })).not.toBeInTheDocument();
+  expect(groupQueries.queryByRole('button', { name: 'Delete build argument 2' })).not.toBeInTheDocument();
 });
 
 test('Expect build page to load a state for a build requested by taskId', async () => {

@@ -439,20 +439,31 @@ let hasInvalidFields = $derived(
             <BuildTargetDropdown bind:target={buildImageInfo.target} containerFilePath={buildImageInfo.containerFilePath} />
           {/if}
 
-          <label for="inputKey" class="pt-4 first:pt-0 block mb-2 font-semibold text-[var(--pd-content-card-header-text)]"
-            >Build arguments</label>
-          {#each buildImageInfo.buildArgs as buildArg, index (index)}
-            <div class="flex flex-row items-center space-x-2 mb-2">
-              <Input bind:value={buildArg.key} name="inputKey" placeholder="Key" class="grow" required />
-              <Input bind:value={buildArg.value} placeholder="Value" class="grow" required />
-              <Button
-                on:click={(): void => deleteBuildArg(index)}
-                icon={faMinusCircle}
-                disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
-                aria-label="Delete build argument" />
-              <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
-            </div>
-          {/each}
+          <fieldset class="mt-4 first:mt-0 min-w-0">
+            <legend class="block mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
+            {#each buildImageInfo.buildArgs as buildArg, index (index)}
+              <div class="flex flex-row items-center space-x-2 mb-2">
+                <Input
+                  bind:value={buildArg.key}
+                  aria-label="Build argument {index + 1} key"
+                  placeholder="Key"
+                  class="grow"
+                  required />
+                <Input
+                  bind:value={buildArg.value}
+                  aria-label="Build argument {index + 1} value"
+                  placeholder="Value"
+                  class="grow"
+                  required />
+                <Button
+                  on:click={(): void => deleteBuildArg(index)}
+                  icon={faMinusCircle}
+                  disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
+                  aria-label="Delete build argument {index + 1}" />
+                <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
+              </div>
+            {/each}
+          </fieldset>
 
           <label for="registryValidation" class="pt-4 block mb-2 font-semibold text-[var(--pd-content-card-header-text)]"
             >Registry Validation</label>
