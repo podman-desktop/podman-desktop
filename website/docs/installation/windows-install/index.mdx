@@ -6,6 +6,8 @@ tags: [podman-desktop, installing, windows]
 keywords: [podman desktop, containers, podman, installing, installation, windows]
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 # Installing Podman Desktop and Podman on Windows
 
 ## Installing Podman Desktop
@@ -87,7 +89,7 @@ Alternate installation methods:
 
 On Windows, running the Podman container engine requires a Linux distribution to run in a virtual machine. You can use Windows Subsystem for Linux version 2 (WSL 2) or Hyper-V as the machine provider.
 
-You need administrator approval to enable the WSL or Hyper-V Windows feature. With Podman 6 or later, you can [prepare Hyper-V](#prepare-hyper-v-for-non-administrator-use) once and then create and manage Hyper-V Podman machines without running Podman Desktop as an administrator.
+Enabling WSL 2 or Hyper-V requires Windows administrator privileges. To manage Hyper-V Podman machines without running Podman Desktop as an administrator, [prepare Hyper-V for your Windows account](#prepare-hyper-v-for-non-administrator-use).
 
 ### Use WSL2 as machine provider
 
@@ -129,7 +131,7 @@ Check that your environment meets the following requirements:
 
 ### Use Hyper-V as machine provider
 
-You can set up a Podman machine using Hyper-V as the provider. Hyper-V on Windows offers the following benefits:
+You can use Hyper-V as the provider for your Podman machine. Hyper-V on Windows offers the following benefits:
 
 - Run multiple operating systems on a single machine.
 - Speed up virtual machine deployment.
@@ -144,69 +146,87 @@ Check that your environment meets the following requirements:
 
 - 6 GB of RAM for the Podman machine.
 - Required Hyper-V prerequisites:
-  - Administrator approval to enable Hyper-V.
+  - A Windows administrator account to enable Hyper-V and approve the one-time preparation.
   - Windows 64bit.
   - Pro or Enterprise edition: Windows 10 Build 19043 or later, or Windows 11
   - Enable [nested virtualization](https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/user-guide/nested-virtualization#configure-nested-virtualization) if you are running Windows as a VM on a host hypervisor.
 
 #### Procedure
 
-1. Run the following command to enable the Hyper-V feature:
+1. Open Command Prompt or PowerShell as an administrator and run the command for your shell to enable Hyper-V.
 
-   **Using command prompt**
+   **Using Command Prompt**
 
-   ```shell-session
-   > DISM /Online /Enable-Feature /All /FeatureName:Microsoft-Hyper-V
+   ```cmd
+   DISM /Online /Enable-Feature /All /FeatureName:Microsoft-Hyper-V
    ```
 
    **Using PowerShell**
 
-   ```shell-session
-   > Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
+   ```powershell
+   Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
    ```
 
-1. Restart your machine.
+1. Restart Windows.
 
 #### Verification
 
-- Check that Hyper-V is active.
+In PowerShell, check that the Hyper-V Virtual Machine Management service is running. The **Status** column shows `Running`.
 
-  **Using command prompt**
+```powershell
+Get-Service vmms
+```
 
-  ```shell-session
-  > systeminfo
-  ```
+#### Prepare Hyper-V for non-administrator use
 
-  **Using PowerShell**
+With Hyper-V enabled and Podman 6.0.0 or later installed, you can prepare your Windows account once to create, start, and stop Hyper-V machines without running Podman Desktop as an administrator. Podman Desktop 1.31.0 introduced the preparation action in **Settings > Resources** and the command palette.
 
-  ```shell-session
-  > Get-Service vmcompute
-  ```
+1. Open Podman Desktop normally. Go to **Settings > Resources**, and click **Prepare Hyper-V** on the **Podman** tile. You can also press **F1** and select **Podman: Prepare Hyper-V**.
 
-### Prepare Hyper-V for non-administrator use
+   <ThemedImage
+     alt="Prepare Hyper-V button on the Podman tile in Settings > Resources"
+     sources={{
+       light: require('../../../blog/img/podman-desktop-release-1.31/prepare-hyperv-windows-light.png').default,
+       dark: require('../../../blog/img/podman-desktop-release-1.31/prepare-hyperv-windows-dark.png').default,
+     }}
+   />
 
-With Podman 6 or later, `podman system hyperv-prep` creates the required registry entries and adds your Windows account to the **Hyper-V Administrators** group. Preparation requires one-time administrator approval. With Podman 5, run Podman Desktop as an administrator to create and manage Hyper-V machines.
+1. At **Prepare Hyper-V now?**, click **Yes**. Windows opens a User Account Control (UAC) prompt so Podman can create Hyper-V registry entries and add the account running the command to the local **Hyper-V Administrators** group. Approve the prompt. If Windows asks for a different administrator account's credentials, ask that administrator to enter them and add your usual Windows account to the group.
+1. After preparation succeeds, sign out of Windows and sign back in, or restart Windows, to apply the new group membership.
 
-If you already have a Hyper-V machine or skipped preparation during onboarding, use **Settings > Resources**. Starting with Podman Desktop 1.31.0, the **Prepare Hyper-V** action appears when Podman 6 or later is installed and Podman Desktop still needs to confirm preparation for your account.
+To prepare Hyper-V from the command line, run the following command from a terminal opened as administrator. The `--mounts 3` option matches Podman Desktop's setup. Sign out and sign back in, or restart Windows, after the command succeeds.
 
-1. In Podman Desktop, go to **Settings > Resources**.
-1. On the **Podman** tile, click **Prepare Hyper-V**. Click **Yes** and approve the Windows User Account Control (UAC) prompt.
-1. When preparation completes, sign out of Windows and sign back in, or restart Windows.
-1. If you previously enabled **Run this program as an administrator** in the Windows compatibility settings for Podman Desktop, clear it so Podman Desktop can start normally, including when you sign in.
-1. Open Podman Desktop normally. Start your existing Hyper-V machine from **Settings > Resources**, or [create a Hyper-V machine](/docs/podman/creating-a-podman-machine).
+```powershell
+podman system hyperv-prep --mounts 3
+```
 
-To verify preparation, run `podman system hyperv-prep --status` in a regular PowerShell window. Under **Hyper-V Administrators group membership**, look for `Current user is a member`. If you approved the UAC prompt using a different administrator account and your account is still missing from the group, ask an administrator to add your Windows account. Then sign out and sign back in.
+##### Verify Hyper-V preparation
+
+Open a regular terminal under the Windows account you use for Podman Desktop and run the status check. Use the same check if **Prepare Hyper-V** is already hidden.
+
+```powershell
+podman system hyperv-prep --status
+```
+
+Check that the output lists Hyper-V VSock registry entries and shows `Current user is a member` under **Hyper-V Administrators group membership**. If the output shows `No vsock registry entries found.`, run the preparation command from an administrator terminal.
+
+##### Switch an existing installation to non-administrator use
+
+After you verify preparation, use these steps if you previously configured Podman Desktop to always run as an administrator.
+
+1. Quit Podman Desktop. In File Explorer, right-click the Podman Desktop executable and choose **Properties**. On the **Compatibility** tab, clear **Run this program as an administrator**, then select **Apply** and **OK**.
+1. Open Podman Desktop normally. Go to **Settings > Resources** and start your existing Hyper-V machine. If it still requires elevation, see [Troubleshooting Podman on Windows](/docs/troubleshooting/troubleshooting-podman-on-windows#podman-desktop-cannot-find-podman-machine).
 
 ### Install Podman Desktop dependencies
 
 When the Podman Desktop installation completes, the **Get started with Podman Desktop** screen opens. This screen helps you to start the onboarding process. Alternatively, you can completely skip this onboarding setup. You can always complete the setup later by using one of the following ways:
 
 - Use the **Set up** button in the notification on the **Dashboard** page.
-- Use the **Setup Podman** button on the Podman tile, located on the **Settings > Resources** page.
+- Use **Set up Podman** on the **Podman** tile in **Settings > Resources**.
 
 #### Procedure
 
-1. On the **Get started with Podman Desktop** screen, click **Start Onboarding**.
+1. On the **Get started with Podman Desktop** screen, click **Start onboarding**.
 1. Perform the following steps to install Podman:
    1. Click **Next**. A confirmation notification opens.
    1. Click **Yes**. The **Podman Setup** screen opens with the default WSLv2 virtualization provider selected.
@@ -214,16 +234,15 @@ When the Podman Desktop installation completes, the **Get started with Podman De
    1. Click **Install**. A notification stating **Installation Successfully Completed** appears on the screen.
       ![install button for Podman](img/install-podman-through-installer.png)
    1. Click **Close**. A page notifying that Podman is set up correctly opens.
-1. Click **Next** until Podman Desktop prompts you to create a Podman machine.
-1. Continue with your machine provider:
+1. On **Podman has been set up correctly.**, click **Next**. If you see **We could not find any Podman machine. Let's create one!**, click **Next** to continue to machine setup.
+1. If **Prepare Hyper-V for non-administrator use** appears, choose a setup path. Onboarding offers this step when it needs to create a machine, Hyper-V is running, Podman 6.0.0 or later is installed, and your account still needs preparation.
+   - To use WSL 2 or prepare Hyper-V later, click **Next**.
+   - To prepare Hyper-V now, click **Prepare Hyper-V**, select **Yes**, and approve the Windows UAC prompt. If you cancel or deny approval, you can retry or click **Next** to continue with WSL 2. After preparation succeeds, sign out and sign back in, or restart Windows. Reopen Podman Desktop normally, [verify preparation](#verify-hyper-v-preparation), and [create a Podman machine from Settings](/docs/podman/creating-a-podman-machine).
 
-   - **Hyper-V**: Onboarding can show **Prepare Hyper-V for non-administrator use** when Hyper-V is enabled and running and your Podman 6 or later installation still needs preparation. Click **Prepare Hyper-V**, click **Yes**, and approve the UAC prompt. After preparation completes, sign out of Windows and sign back in, or restart Windows. Open Podman Desktop normally. If onboarding does not resume, [create a Podman machine from Settings](/docs/podman/creating-a-podman-machine). If your version of Podman Desktop omits this step, [prepare Hyper-V from Settings](#prepare-hyper-v-for-non-administrator-use).
-   - **WSL**: Click **Next** to skip Hyper-V preparation when offered.
+   If you still need to prepare Hyper-V and onboarding goes directly to **Create a Podman machine**, as it does in Podman Desktop 1.31.0, exit onboarding and [prepare Hyper-V from Settings](#prepare-hyper-v-for-non-administrator-use) before creating the machine.
 
-1. On the **Create a Podman machine** screen, select `hyperv` under **Provider Type** if both providers are available and you want to use Hyper-V. Click **Create**.
-
-1. Click **Next**, and follow the instructions on the screen to install the `kubectl` and `compose` CLIs.
-1. After installing the CLIs, click **Next** to go to the **Dashboard** page.
+1. On the **Create a Podman machine** screen, select `hyperv` from **Provider Type** for Hyper-V or keep the default `wsl` for WSL 2. Click **Create**. If you are setting up a Hyper-V-only host and **Provider Type** is absent, exit onboarding and [create a Hyper-V machine from the command line](/docs/podman/creating-a-podman-machine#creating-a-hyper-v-machine-without-the-provider-selector).
+1. If you are still in onboarding, click **Next** and follow the instructions to install the `kubectl` and `compose` CLIs. After installing the CLIs, click **Next** to go to the **Dashboard** page.
 
 #### Verification
 

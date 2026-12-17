@@ -52,17 +52,18 @@ Podman Desktop does not detect existing Podman machines.
 
 #### Solution
 
-If a Hyper-V machine is missing or `hyperv` is unavailable when you create a machine, check that Hyper-V is enabled. With Podman 6 or later, run `podman system hyperv-prep --status` to check your **Hyper-V Administrators** group membership. If you need to [prepare Hyper-V](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use), sign out and sign back in or restart Windows after preparation, then open Podman Desktop normally. With Podman 5, run Podman Desktop as an administrator to use Hyper-V.
+Run `podman machine list` to check whether Podman detects the machine and to see which provider it uses. Run `podman system connection list` to check its connection.
 
-To check what Podman can see, run `podman machine list` and `podman system connection list`. For a WSL machine, also run `wsl --list` to check that its distribution is registered.
+For a **Hyper-V** machine on Podman 6.0.0 or later, follow [Prepare Hyper-V for non-administrator use](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use). If you already prepared Hyper-V, sign out and sign back in, or restart Windows, then check your group membership and registry entries with `podman system hyperv-prep --status` in a regular terminal. Reopen Podman Desktop using the same Windows account. Hyper-V machines created with Podman 5.x or earlier can still require administrator privileges to start or stop.
 
-If the machine still does not show up in Podman Desktop:
+For a **WSL 2** machine, check the WSL distribution and restart WSL if needed.
 
+1. Run `wsl --list` to check whether Windows lists the machine's WSL distribution.
 1. Restart Podman Desktop.
-1. If a WSL machine is still missing, restart WSL 2 from the command line.
+1. If the machine still does not appear, save any work in WSL and run the following command from PowerShell. This stops all running WSL distributions. Reopen Podman Desktop and check **Settings > Resources** again.
 
-   ```shell-session
-   $ taskkill.exe /F /im wslservice.exe
+   ```powershell
+   wsl --shutdown
    ```
 
 ## The terminal session attaches to Podman Desktop when launching it from the command line
