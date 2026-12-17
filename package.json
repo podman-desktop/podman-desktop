@@ -65,6 +65,8 @@
     "test:e2e:remote:run": "node tests/playwright/scripts/run-e2e-suite.mjs podman-remote -g @podman-remote",
     "test:e2e:update": "pnpm run test:e2e:build && pnpm run test:e2e:update:run",
     "test:e2e:update:run": "node tests/playwright/scripts/run-e2e-suite.mjs installation -g @update-install",
+    "test:e2e:signature": "pnpm run test:e2e:build && pnpm run test:e2e:signature:run",
+    "test:e2e:signature:run": "node tests/playwright/scripts/run-e2e-suite.mjs release-signature",
     "test:e2e:ui-stress": "pnpm run test:e2e:build && pnpm run test:e2e:ui-stress:run",
     "test:e2e:ui-stress:run": "node tests/playwright/scripts/run-e2e-suite.mjs ui-stress -g @ui-stress",
     "test:e2e:screenshots": "pnpm run test:e2e:build && pnpm run test:e2e:screenshots:run",
