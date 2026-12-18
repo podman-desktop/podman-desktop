@@ -22,7 +22,7 @@ import type { ProviderContainerConnectionInfo, ProviderInfo } from '@desktop-fra
 import type { ProviderStatus } from '@desktop-framework/extension-api';
 import { render, type RenderResult, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { type Component, tick } from 'svelte';
+import type { Component } from 'svelte';
 import { get, writable } from 'svelte/store';
 import { router, type TinroRoute } from 'tinro';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -190,8 +190,6 @@ test('Select multiple platforms and expect pressing Build will do two buildImage
   const containerFilePath = screen.getByRole('textbox', { name: 'Containerfile path' });
   expect(containerFilePath).toBeInTheDocument();
   await userEvent.type(containerFilePath, '/somepath/containerfile');
-
-  await tick();
 
   // Type in the image name a test value 'foobar'
   const containerImageName = screen.getByRole('textbox', { name: 'Image name' });
@@ -573,16 +571,25 @@ test('Deleting build arguments preserves focus on the adjacent key input', async
   const groupQueries = within(buildArgsGroup);
   const firstKey = groupQueries.getByRole('textbox', { name: 'Build argument 1 key' });
   await userEvent.type(firstKey, 'FIRST_KEY');
-  await userEvent.click(groupQueries.getByRole('button', { name: 'Add build argument' }));
+  const addButton = groupQueries.getByRole('button', { name: 'Add build argument' });
+  await userEvent.click(addButton);
+  expect(addButton).toHaveFocus();
   const secondKey = groupQueries.getByRole('textbox', { name: 'Build argument 2 key' });
   await userEvent.type(secondKey, 'SECOND_KEY');
+  expect(secondKey).toHaveFocus();
+
+  await userEvent.click(addButton);
+  await userEvent.type(groupQueries.getByRole('textbox', { name: 'Build argument 3 key' }), 'THIRD_KEY');
+  await userEvent.click(groupQueries.getByRole('button', { name: 'Delete build argument 2' }));
+  expect(firstKey).toHaveFocus();
+  expect(groupQueries.getByRole('textbox', { name: 'Build argument 2 key' })).toHaveValue('THIRD_KEY');
 
   await userEvent.click(groupQueries.getByRole('button', { name: 'Delete build argument 2' }));
-  expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 key' })).toHaveFocus();
+  expect(firstKey).toHaveFocus();
 
-  await userEvent.click(groupQueries.getByRole('button', { name: 'Add build argument' }));
-  const newSecondKey = groupQueries.getByRole('textbox', { name: 'Build argument 2 key' });
-  await userEvent.type(newSecondKey, 'SECOND_KEY');
+  await userEvent.click(addButton);
+  expect(addButton).toHaveFocus();
+  await userEvent.type(groupQueries.getByRole('textbox', { name: 'Build argument 2 key' }), 'SECOND_KEY');
   await userEvent.click(groupQueries.getByRole('button', { name: 'Delete build argument 1' }));
   expect(groupQueries.getByRole('textbox', { name: 'Build argument 1 key' })).toHaveFocus();
 
@@ -658,7 +665,6 @@ test('Expect build page to load a state for a build requested by taskId', async 
   // Expect to be able to build fine with the build arguments / no errors.
   let buildButton = screen.getByRole('button', { name: 'Build' });
   await userEvent.click(buildButton);
-  await tick();
   await waitFor(() => {
     expect(containerFilePath).not.toBeVisible();
   });

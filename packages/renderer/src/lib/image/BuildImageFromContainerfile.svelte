@@ -6,7 +6,7 @@ import { NavigationPage } from '@desktop-framework/api';
 import type { OpenDialogOptions } from '@desktop-framework/extension-api';
 import { faCube, faMinusCircle, faPlusCircle } from '@fortawesome/free-solid-svg-icons';
 import { Button, ButtonRow, Checkbox, Input, Tab } from '@podman-desktop/ui-svelte';
-import { onDestroy, tick } from 'svelte';
+import { onDestroy } from 'svelte';
 import { get, type Unsubscriber } from 'svelte/store';
 import { router } from 'tinro';
 
@@ -65,25 +65,30 @@ type BuildOutput = BuildOutputItem[];
 let formattedBuildArgs: Record<string, string> = {};
 let buildArgKeyInputs = $state<Array<HTMLInputElement | undefined>>([]);
 let buildArgsFieldset = $state<HTMLFieldSetElement>();
+let pendingBuildArgFocus = $state<number>();
 
 function addBuildArg(): void {
   buildImageInfo.buildArgs = [...buildImageInfo.buildArgs, { key: '', value: '' }];
 }
 
-async function deleteBuildArg(index: number): Promise<void> {
-  const focusIndex = index > 0 ? index - 1 : 0;
+function deleteBuildArg(index: number): void {
   buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
-  await tick();
+  pendingBuildArgFocus = Math.max(0, index - 1);
+}
+
+$effect(() => {
+  if (pendingBuildArgFocus === undefined) {
+    return;
+  }
+
+  const focusIndex = pendingBuildArgFocus;
+  pendingBuildArgFocus = undefined;
   if (buildImageInfo.buildArgs.length > 0) {
     buildArgKeyInputs[focusIndex]?.focus();
   } else {
     buildArgsFieldset?.querySelector<HTMLButtonElement>('button')?.focus();
   }
-}
-
-function handleDeleteBuildArg(index: number): void {
-  deleteBuildArg(index).catch(error => console.error('Error deleting build argument', error));
-}
+});
 
 function getTerminalCallback(): BuildImageCallback {
   const imageRegexp = RegExp(/docker:\/\/(?<imageName>.*?):\s/);
@@ -470,7 +475,7 @@ let hasInvalidFields = $derived(
                   class="grow"
                   required />
                 <Button
-                  on:click={(): void => handleDeleteBuildArg(index)}
+                  on:click={deleteBuildArg.bind(undefined, index)}
                   icon={faMinusCircle}
                   disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
                   aria-label="Delete build argument {index + 1}" />
