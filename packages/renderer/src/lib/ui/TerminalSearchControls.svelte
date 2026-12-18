@@ -6,11 +6,11 @@ import { SearchAddon } from '@xterm/addon-search';
 import type { Terminal } from '@xterm/xterm';
 import { onDestroy, onMount } from 'svelte';
 
-interface Props {
-  terminal: Terminal;
-}
+type Props =
+  | { terminal: Terminal; search?: never }
+  | { terminal?: never; search: Pick<SearchAddon, 'findNext' | 'findPrevious'> };
 
-let { terminal }: Props = $props();
+let { terminal, search }: Props = $props();
 
 let searchAddon: SearchAddon | undefined;
 let searchTerm: string = $state('');
@@ -18,6 +18,7 @@ let searchTerm: string = $state('');
 let input: HTMLInputElement | undefined = $state();
 
 onMount(() => {
+  if (!terminal) return;
   searchAddon = new SearchAddon();
   searchAddon.activate(terminal);
 });
@@ -33,13 +34,13 @@ function onKeyPressed(event: KeyboardEvent): void {
 }
 
 function onSearchNext(incremental = false): void {
-  searchAddon?.findNext(searchTerm, {
+  (search ?? searchAddon)?.findNext(searchTerm, {
     incremental: incremental,
   });
 }
 
 function onSearchPrevious(incremental = false): void {
-  searchAddon?.findPrevious(searchTerm, {
+  (search ?? searchAddon)?.findPrevious(searchTerm, {
     incremental: incremental,
   });
 }
