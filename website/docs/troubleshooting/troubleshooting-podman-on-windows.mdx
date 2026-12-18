@@ -52,17 +52,18 @@ Podman Desktop does not detect existing Podman machines.
 
 #### Solution
 
-When running Podman Desktop as admin, you will be able to see Hyper-V Podman machines. When running in non-privileged mode, you should see your WSL Podman machines.
+Run `podman machine list` to check whether Podman detects the machine and to see which provider it uses. Run `podman system connection list` to check its connection.
 
-To check that your Podman machine is discoverable, run `wsl --list` and `podman system connection list`. Once this is verified, check the machine's status using `podman machine ls`, and if it is stuck, reset it with `podman machine reset`.
+For a **Hyper-V** machine on Podman 6.0.0 or later, follow [Prepare Hyper-V for non-administrator use](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use). If you already prepared Hyper-V, sign out and sign back in, or restart Windows, then check your group membership and registry entries with `podman system hyperv-prep --status` in a regular terminal. Reopen Podman Desktop using the same Windows account. Hyper-V machines created with Podman 5.x or earlier can still require administrator privileges to start or stop.
 
-If the machine still does not show up in Podman Desktop:
+For a **WSL 2** machine, check the WSL distribution and restart WSL if needed.
 
-1. Restart Podman Desktop
-2. If the above does not work, restart WSL2 from the command line
+1. Run `wsl --list` to check whether Windows lists the machine's WSL distribution.
+1. Restart Podman Desktop.
+1. If the machine still does not appear, save any work in WSL and run the following command from PowerShell. This stops all running WSL distributions. Reopen Podman Desktop and check **Settings > Resources** again.
 
-   ```shell-session
-   $ taskkill.exe /F /im wslservice.exe
+   ```powershell
+   wsl --shutdown
    ```
 
 ## The terminal session attaches to Podman Desktop when launching it from the command line
