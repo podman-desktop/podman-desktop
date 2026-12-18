@@ -22,6 +22,7 @@ import { ContainerModule } from 'inversify';
 
 import { ApiSender } from '/@/app/api-sender.js';
 import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
+import { IpcEvents } from '/@/app/ipc-events.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { StartupService } from '/@/inject/symbol.js';
@@ -37,6 +38,7 @@ const module = new ContainerModule(options => {
   options.bind<ApiSenderType>(ApiSenderType).toService(ApiSender);
 
   options.bind<ProtocolLauncher>(ProtocolLauncher).toSelf().inSingletonScope();
+  options.bind<IpcEvents>(IpcEvents).toSelf().inSingletonScope();
 
   options.bind<SecurityRestrictions>(SecurityRestrictions).toSelf().inSingletonScope();
   options.bind(StartupService).toService(SecurityRestrictions);
