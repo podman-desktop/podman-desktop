@@ -22,6 +22,7 @@ import test, { expect as playExpect } from '@playwright/test';
 import { VolumeState } from '/@/model/core/states';
 import { handleConfirmationDialog } from '/@/utility/operations';
 
+import { ContainerDetailsPage } from './container-details-page';
 import { DetailsPage } from './details-page';
 import { VolumesPage } from './volumes-page';
 
@@ -38,7 +39,17 @@ export class VolumeDetailsPage extends DetailsPage {
   }
 
   async isUsed(): Promise<boolean> {
-    return (await this.header.getByTitle(VolumeState.Used).count()) > 0;
+    return (await this.header.getByTitle(VolumeState.Used, { exact: true }).count()) > 0;
+  }
+
+  async openContainerDetails(containerName: string): Promise<ContainerDetailsPage> {
+    return test.step(`Open details of container ${containerName} using the volume`, async () => {
+      await this.activateTab(VolumeDetailsPage.SUMMARY_TAB);
+      const containerLink = this.tabContent.getByRole('link', { name: containerName, exact: true });
+      await playExpect(containerLink).toBeVisible();
+      await containerLink.click();
+      return new ContainerDetailsPage(this.page, containerName);
+    });
   }
 
   async deleteVolume(): Promise<VolumesPage> {

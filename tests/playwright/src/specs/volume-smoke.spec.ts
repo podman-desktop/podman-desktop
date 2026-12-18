@@ -21,7 +21,7 @@ import type { ContainerInteractiveParams } from '/@/model/core/types';
 import { ContainerDetailsPage } from '/@/model/pages/container-details-page';
 import { VolumesPage } from '/@/model/pages/volumes-page';
 import { expect as playExpect, test } from '/@/utility/fixtures';
-import { deleteContainer, deleteImage, readFileInVolumeFromCLI } from '/@/utility/operations';
+import { deleteContainer, deleteImage, deleteVolume, readFileInVolumeFromCLI } from '/@/utility/operations';
 import { waitForPodmanMachineStartup } from '/@/utility/wait';
 
 const imageToPull = 'ghcr.io/osbuild/bootc-image-builder';
@@ -30,6 +30,8 @@ const noVolumeImageToPull = 'ghcr.io/linuxcontainers/alpine';
 const containerName = 'alpine';
 const containerToRun = 'bootc-image-builder';
 const volumeName = 'e2eVolume';
+const preCreatedVolumeName = 'e2e-pre-created-volume';
+const preBoundContainerName = 'alpine-pre-bound-volume';
 const volumeList = ['e2e-vol-first', 'e2e-vol-second', 'e2e-vol-third'];
 const containerVolumePath = '/tmp/mount';
 const fileName = 'test.txt';
@@ -170,6 +172,8 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
   test.describe.configure({ mode: 'serial' });
   test.afterAll(async ({ page }) => {
     await deleteContainer(page, containerName);
+    await deleteContainer(page, preBoundContainerName);
+    await deleteVolume(page, preCreatedVolumeName);
     await deleteImage(page, noVolumeImageToPull);
   });
 
@@ -333,6 +337,82 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
       .poll(async () => await volumesPage.waitForVolumeDelete(volumeName), {
         timeout: 35_000,
       })
+      .toBeTruthy();
+  });
+
+  test('Bind a pre-created volume to a new container', async ({ navigationBar, page }) => {
+    test.setTimeout(240_000);
+
+    let volumesPage = await navigationBar.openVolumes();
+    await playExpect(volumesPage.heading).toBeVisible();
+    const createVolumePage = await volumesPage.openCreateVolumePage(preCreatedVolumeName);
+    volumesPage = await createVolumePage.createVolume(preCreatedVolumeName);
+    await playExpect
+      .poll(async () => await volumesPage.waitForVolumeExists(preCreatedVolumeName), { timeout: 25_000 })
+      .toBeTruthy();
+
+    let volumeDetails = await volumesPage.openVolumeDetails(preCreatedVolumeName);
+    await playExpect(volumeDetails.heading).toBeVisible();
+    await playExpect.poll(async () => await volumeDetails.isUsed()).toBeFalsy();
+
+    let images = await navigationBar.openImages();
+    const pullImagePage = await images.openPullImage();
+    images = await pullImagePage.pullImage(noVolumeImageToPull, imageTag, 120_000);
+    await playExpect
+      .poll(async () => await images.waitForImageExists(noVolumeImageToPull, 30_000), { timeout: 0 })
+      .toBeTruthy();
+
+    const imageDetails = await images.openImageDetails(noVolumeImageToPull);
+    const runImage = await imageDetails.openRunImage();
+    await playExpect(runImage.heading).toBeVisible();
+    await runImage.selectExistingVolume(preCreatedVolumeName, containerVolumePath);
+    await runImage.startContainer(preBoundContainerName, { attachTerminal: true });
+
+    let containerDetails = new ContainerDetailsPage(page, preBoundContainerName);
+    await playExpect(containerDetails.heading).toBeVisible({ timeout: 60_000 });
+    await playExpect
+      .poll(async () => await containerDetails.getState(), { timeout: 30_000 })
+      .toContain(ContainerState.Running);
+
+    // a named volume is exposed as a persistent volume claim, a host path bind would not be
+    playExpect(
+      await containerDetails.searchInEditor(ContainerDetailsPage.KUBE_TAB, `claimName: ${preCreatedVolumeName}`),
+    ).toBeTruthy();
+
+    await containerDetails.executeCommandInTerminal(`echo ${textContent} > ${containerVolumePath}/${fileName}`);
+    await containerDetails.executeCommandInTerminal(`cat ${containerVolumePath}/${fileName}`);
+    // the typed commands never put the text at the start of a line, only the output of cat does
+    await playExpect(
+      containerDetails.terminalContent.locator('div').filter({ hasText: new RegExp(`^${textContent}`) }),
+    ).not.toHaveCount(0);
+    playExpect(await readFileInVolumeFromCLI(preCreatedVolumeName, fileName)).toContain(textContent);
+
+    volumesPage = await navigationBar.openVolumes();
+    await playExpect(volumesPage.heading).toBeVisible();
+    volumeDetails = await volumesPage.openVolumeDetails(preCreatedVolumeName);
+    await playExpect.poll(async () => await volumeDetails.isUsed(), { timeout: 30_000 }).toBeTruthy();
+
+    containerDetails = await volumeDetails.openContainerDetails(preBoundContainerName);
+    await playExpect(containerDetails.heading).toBeVisible();
+
+    let containers = await navigationBar.openContainers();
+    await playExpect(containers.heading).toBeVisible();
+    containers = await containers.deleteContainer(preBoundContainerName);
+    await playExpect
+      .poll(async () => await containers.containerExists(preBoundContainerName), { timeout: 60_000 })
+      .toBeFalsy();
+
+    // the volume was created independently of the container, so it must outlive it
+    volumesPage = await navigationBar.openVolumes();
+    await playExpect(volumesPage.heading).toBeVisible();
+    volumeDetails = await volumesPage.openVolumeDetails(preCreatedVolumeName);
+    await playExpect.poll(async () => await volumeDetails.isUsed(), { timeout: 30_000 }).toBeFalsy();
+    playExpect(await readFileInVolumeFromCLI(preCreatedVolumeName, fileName)).toContain(textContent);
+
+    volumesPage = await volumeDetails.deleteVolume();
+    await playExpect(volumesPage.heading).toBeVisible({ timeout: 10_000 });
+    await playExpect
+      .poll(async () => await volumesPage.waitForVolumeDelete(preCreatedVolumeName), { timeout: 35_000 })
       .toBeTruthy();
   });
 });

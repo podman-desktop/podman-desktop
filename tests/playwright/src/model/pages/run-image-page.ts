@@ -220,6 +220,25 @@ export class RunImagePage extends BasePage {
     });
   }
 
+  async selectExistingVolume(volumeName: string, containerPath: string, index = 0): Promise<void> {
+    return test.step(`Select existing volume: ${volumeName}`, async () => {
+      await this.activateTab('Basic');
+
+      const sourceType = this.page.getByLabel(`Volume source type ${index}`, { exact: true });
+      await sourceType.getByRole('button', { name: 'Host path' }).click();
+      await sourceType.getByRole('button', { name: 'Existing volume', exact: true }).click();
+
+      const existingVolume = this.page.getByLabel(`Existing volume ${index}`, { exact: true });
+      await existingVolume.getByRole('button', { name: 'Select a volume' }).click();
+      await existingVolume.getByRole('button', { name: volumeName, exact: true }).click();
+      await playExpect(existingVolume.getByRole('button', { name: volumeName, exact: true })).toBeVisible();
+
+      const targetInput = this.page.getByLabel(`Path inside the container ${index}`, { exact: true });
+      await targetInput.fill(containerPath);
+      await playExpect(targetInput).toHaveValue(containerPath);
+    });
+  }
+
   async selectUserDefinedNetwork(networkName: string): Promise<void> {
     return test.step(`Select user-defined network: ${networkName}`, async () => {
       await this.activateTab('Networking');
