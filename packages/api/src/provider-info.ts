@@ -98,9 +98,7 @@ export interface ProviderVmConnectionInfo {
 }
 
 export type ProviderConnectionInfo =
-  | ProviderContainerConnectionInfo
-  | ProviderKubernetesConnectionInfo
-  | ProviderVmConnectionInfo;
+  ProviderContainerConnectionInfo | ProviderKubernetesConnectionInfo | ProviderVmConnectionInfo;
 
 export interface ProviderInfo {
   internalId: string;
