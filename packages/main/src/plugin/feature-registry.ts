@@ -19,7 +19,7 @@ import { Event } from '@desktop-framework/api';
 import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { inject, injectable } from 'inversify';
 
-import { IPCHandle } from '/@/plugin/api.js';
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { Emitter } from '/@/plugin/events/emitter.js';
 
 import { Disposable } from './types/disposable.js';
@@ -32,8 +32,8 @@ export class FeatureRegistry {
   readonly onFeaturesUpdated: Event<string[]> = this._onFeaturesUpdated.event;
 
   constructor(
-    @inject(IPCHandle)
-    private readonly ipcHandle: IPCHandle,
+    @inject(IpcMainEvents)
+    private readonly ipcMainEvents: IpcMainEvents,
     @inject(ApiSenderType)
     private readonly apiSender: ApiSenderType,
   ) {
@@ -41,7 +41,7 @@ export class FeatureRegistry {
   }
 
   init(): void {
-    this.ipcHandle('feature-registry:getRegisteredFeatures', async (): Promise<string[]> => {
+    this.ipcMainEvents.handle('feature-registry:getRegisteredFeatures', async (): Promise<string[]> => {
       return this.listFeatures();
     });
 

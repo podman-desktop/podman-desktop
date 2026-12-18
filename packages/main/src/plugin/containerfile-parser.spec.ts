@@ -18,16 +18,16 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { IPCHandle } from '/@/plugin/api.js';
+import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 
 import { ContainerfileParser } from './containerfile-parser.js';
 
 let containerFileParser: ContainerfileParser;
 
-const ipcHandle = {} as unknown as IPCHandle;
+const ipcMainEvents = {} as unknown as IpcMainEvents;
 beforeEach(() => {
   vi.resetAllMocks();
-  containerFileParser = new ContainerfileParser(ipcHandle);
+  containerFileParser = new ContainerfileParser(ipcMainEvents);
 });
 
 describe('Should parse info from container files', () => {

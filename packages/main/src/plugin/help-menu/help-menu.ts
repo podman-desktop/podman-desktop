@@ -19,18 +19,18 @@
 import { ActionKind, ItemInfo } from '@desktop-framework/api';
 import { inject, injectable } from 'inversify';
 
-import { IPCHandle } from '/@/plugin/api.js';
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import product from '/@product.json' with { type: 'json' };
 
 @injectable()
 export class HelpMenu {
   constructor(
-    @inject(IPCHandle)
-    private readonly ipcHandle: IPCHandle,
+    @inject(IpcMainEvents)
+    private readonly ipcMainEvents: IpcMainEvents,
   ) {}
 
   init(): void {
-    this.ipcHandle('help-menu:getItems', async (): Promise<ItemInfo[]> => {
+    this.ipcMainEvents.handle('help-menu:getItems', async (): Promise<ItemInfo[]> => {
       return this.getItems();
     });
   }

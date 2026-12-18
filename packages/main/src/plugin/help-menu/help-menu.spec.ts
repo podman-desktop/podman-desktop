@@ -18,14 +18,14 @@
 
 import { expect, test, vi } from 'vitest';
 
-import type { IPCHandle } from '/@/plugin/api.js';
+import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 
 import { HelpMenu } from './help-menu.js';
 
-const ipcHandle: IPCHandle = vi.fn();
+const ipcMainEvents = { handle: vi.fn() } as unknown as IpcMainEvents;
 
 test('should get the items', async () => {
-  const helpMenu = new HelpMenu(ipcHandle);
+  const helpMenu = new HelpMenu(ipcMainEvents);
   helpMenu.init();
 
   const items = helpMenu.getItems();

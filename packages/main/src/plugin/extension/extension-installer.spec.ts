@@ -26,6 +26,7 @@ import type { CatalogFetchableExtension } from '@desktop-framework/api/extension
 import type { IpcMain, IpcMainEvent } from 'electron';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import type { ContributionManager } from '/@/plugin/contribution-manager.js';
 import type { Directories } from '/@/plugin/directories.js';
 import type { ExtensionsCatalog } from '/@/plugin/extension/catalog/extensions-catalog.js';
@@ -96,6 +97,7 @@ const directories = {
 
 const contributionManager = {} as unknown as ContributionManager;
 const ipcMainOnMock = vi.fn();
+const ipcMainEvents = { on: ipcMainOnMock } as unknown as IpcMainEvents;
 
 const createTaskMock = vi.fn();
 const taskManager = {
@@ -130,7 +132,7 @@ beforeEach(() => {
     telemetryMock,
     directories,
     contributionManager,
-    ipcMainOnMock,
+    ipcMainEvents,
     taskManager,
     messageBox,
   );
@@ -266,7 +268,7 @@ describe('installFromImage tmp folder cleanup', () => {
       telemetryMock,
       directories,
       contributionManager,
-      ipcMainOnMock,
+      ipcMainEvents,
       taskManager,
       messageBox,
     );

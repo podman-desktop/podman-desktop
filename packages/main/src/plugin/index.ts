@@ -156,7 +156,7 @@ import { app, BrowserWindow, clipboard, shell } from 'electron';
 import { Container } from 'inversify';
 
 import { IpcMainEvents } from '/@/app/ipc-main-events.js';
-import { ExtensionSystemReady, IPCHandle, IPCMainOn } from '/@/plugin/api.js';
+import { ExtensionSystemReady } from '/@/plugin/api.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -460,8 +460,6 @@ export class PluginSystem {
     const apiSender = container.get<ApiSenderType>(ApiSenderType);
 
     const ipcMainEvents = container.get<IpcMainEvents>(IpcMainEvents);
-    container.bind<IPCHandle>(IPCHandle).toConstantValue(ipcMainEvents.handle.bind(ipcMainEvents));
-    container.bind<IPCMainOn>(IPCMainOn).toConstantValue(ipcMainEvents.on.bind(ipcMainEvents));
 
     ipcMainEvents.handle('extension-system:isReady', async (): Promise<boolean> => {
       return this.isReady;

@@ -21,7 +21,7 @@ import { ENHANCED_DASHBOARD_CONFIGURATION_KEY, SYSTEM_OVERVIEW_EXPANDED } from '
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { IPCHandle } from '/@/plugin/api.js';
+import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import type { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { DashboardService } from '/@/plugin/dashboard/dashboard-service.js';
 import type { ExperimentalConfigurationManager } from '/@/plugin/experimental-configuration-manager.js';
@@ -41,7 +41,8 @@ const experimentalConfigurationManagerMock = {
   isExperimentalConfigurationEnabled: vi.fn(),
 } as unknown as ExperimentalConfigurationManager;
 
-const ipcHandleMock = vi.fn() as unknown as IPCHandle;
+const ipcHandleMock = vi.fn();
+const ipcMainEvents = { handle: ipcHandleMock } as unknown as IpcMainEvents;
 
 const getProviderInfosMock = vi.fn();
 const providerRegistryMock = {
@@ -119,7 +120,7 @@ beforeEach(() => {
     providerRegistryMock,
     experimentalConfigurationManagerMock,
     apiSenderMock,
-    ipcHandleMock,
+    ipcMainEvents,
   );
   dashboardService.init();
 });
