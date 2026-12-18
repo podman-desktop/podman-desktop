@@ -196,7 +196,25 @@ async function refreshTerminal(): Promise<void> {
     }
   });
   fitAddon.fit();
+
+  shellTerminal.attachCustomKeyEventHandler(ev => {
+    if (
+      shellTerminal.hasSelection() &&
+      !ev.repeat &&
+      ev.type === 'keydown' &&
+      ev.ctrlKey &&
+      ev.shiftKey &&
+      ev.code === 'KeyC'
+    ) {
+      window
+        .clipboardWriteText(shellTerminal?.getSelection())
+        .catch((err: unknown) => console.error('Error copying terminal selection to clipboard', err));
+      return false;
+    }
+    return true;
+  });
 }
+
 onMount(async () => {
   await refreshTerminal();
   await executeShellIntoContainer();
