@@ -86,8 +86,40 @@ on PowerShell set the same variables through `$env:NAME` before the command.
 ## Installer / update
 
 This group covers installed files, installation UI, and application updates.
-All specs in this group are included in `pnpm test:e2e:update:run` through the
-`@update-install` tag.
+Specs tagged `@update-install` are included in `pnpm test:e2e:update:run`.
+
+### Release signature
+
+#### Metadata
+
+| Field     | Value                                                                                 |
+| --------- | ------------------------------------------------------------------------------------- |
+| Spec name | [release-signature.spec.ts](src/special-specs/installation/release-signature.spec.ts) |
+| Tags      | `@installer-signature`                                                                |
+| Mode      | Static file inspection without launching the application                              |
+
+#### Purpose
+
+Verify the native signature of the selected upstream or Red Hat release artifact.
+
+#### Preconditions and inputs
+
+The test runs on macOS and Windows. Set `PRODUCT_TESTS=1` for the Red Hat build.
+The default product is upstream Podman Desktop.
+
+- **macOS:** The test checks the selected product's `.app` under `/Applications`.
+  Use the original release bundle before any local re-signing.
+- **Windows:** The test checks the selected product's installed `.exe` under
+  `%LOCALAPPDATA%\Programs`.
+- **Custom paths and CI:** `PODMAN_DESKTOP_BINARY` takes precedence over the default
+  path. The Windows runner sets it from `pd-path`. On macOS, an executable path
+  inside the bundle resolves to its enclosing `.app`. On Windows, the path can
+  point to either an installed executable or an installer.
+
+#### Execution
+
+Run `pnpm test:e2e:signature:run` to verify the selected artifact directly, or
+`pnpm test:e2e:signature` to build the project first.
 
 ### Installed application assets
 
