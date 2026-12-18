@@ -149,7 +149,7 @@
     "@electron/fuses": "^2.1.3",
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@podman-desktop/eslint-config": "^0.1.2",
     "@tsconfig/strictest": "^2.0.9",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
