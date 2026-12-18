@@ -20,10 +20,8 @@ import '@testing-library/jest-dom/vitest';
 
 import type { ContainerInfo, ProviderInfo } from '@desktop-framework/api';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-/* eslint-disable import/no-duplicates */
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-/* eslint-enable import/no-duplicates */
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { containersInfos } from '/@/stores/containers';

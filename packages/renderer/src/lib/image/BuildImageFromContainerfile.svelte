@@ -1,6 +1,5 @@
 <script lang="ts">
 /* eslint-disable no-useless-escape */
-// https://github.com/import-js/eslint-plugin-import/issues/1479
 import type { ProviderContainerConnectionInfo } from '@desktop-framework/api';
 import { NavigationPage } from '@desktop-framework/api';
 import type { OpenDialogOptions } from '@desktop-framework/extension-api';
