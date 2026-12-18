@@ -200,9 +200,14 @@ test('the system overview entry is rendered by the popover item instead of a pla
     {
       alignLeft: false,
       priority: 0,
-      entry: { text: 'System overview text', enabled: true, command: SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND },
+      entry: {
+        id: 'system-overview',
+        text: 'System overview text',
+        enabled: true,
+        command: SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND,
+      },
     },
-    { alignLeft: false, priority: 1, entry: { text: 'Plain entry', enabled: true } },
+    { alignLeft: false, priority: 1, entry: { id: 'plain', text: 'Plain entry', enabled: true } },
   ]);
 
   const { queryByText, getByText } = render(StatusBar);

@@ -29,7 +29,7 @@ import PopoverItem from './PopoverItem.svelte';
 
 vi.mock(import('./Popover.svelte'));
 
-const entry = { text: 'All systems operational', tooltip: 'System overview', enabled: true };
+const entry = { id: 'system-overview', text: 'All systems operational', tooltip: 'System overview', enabled: true };
 
 beforeEach(() => {
   vi.resetAllMocks();
