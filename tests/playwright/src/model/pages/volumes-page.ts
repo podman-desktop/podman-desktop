@@ -127,13 +127,26 @@ export class VolumesPage extends MainPage {
     });
   }
 
+  protected async getColumnIndex(columnName: string): Promise<number> {
+    return test.step(`Get index of column ${columnName}`, async () => {
+      // header cells match the body cells one to one (expander and checkbox columns included)
+      const headers = await this.rowTable.getByRole('columnheader').allTextContents();
+      const columnIndex = headers.findIndex(header => header.trim() === columnName);
+      if (columnIndex === -1) {
+        throw Error(`Column: ${columnName} does not exist`);
+      }
+      return columnIndex;
+    });
+  }
+
   async getVolumeSize(volumeName: string): Promise<string> {
     return test.step(`Get size of volume ${volumeName}`, async () => {
       const volumeRow = await this.getVolumeRowByName(volumeName);
       if (volumeRow === undefined) {
         throw Error(`Volume: ${volumeName} does not exist`);
       }
-      return ((await volumeRow.getByRole('cell').nth(6).textContent()) ?? '').trim();
+      const sizeColumnIndex = await this.getColumnIndex('Size');
+      return ((await volumeRow.getByRole('cell').nth(sizeColumnIndex).textContent()) ?? '').trim();
     });
   }
 
