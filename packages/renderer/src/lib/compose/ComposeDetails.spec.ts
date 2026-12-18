@@ -20,10 +20,8 @@ import '@testing-library/jest-dom/vitest';
 
 import type { ContainerInfo, ContainerInspectInfo, ProviderInfo } from '@desktop-framework/api';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-/* eslint-disable import/no-duplicates */
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-/* eslint-enable import/no-duplicates */
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { mockBreadcrumb } from '/@/stores/breadcrumb.spec';

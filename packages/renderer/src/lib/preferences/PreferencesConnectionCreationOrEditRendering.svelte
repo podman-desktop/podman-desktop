@@ -10,8 +10,6 @@ import { faCubes } from '@fortawesome/free-solid-svg-icons';
 import { Button, ButtonRow, EmptyScreen, ErrorMessage, Spinner } from '@podman-desktop/ui-svelte';
 import type { Terminal } from '@xterm/xterm';
 import { onDestroy, onMount } from 'svelte';
-/* eslint-disable import/no-duplicates */
-// https://github.com/import-js/eslint-plugin-import/issues/1479
 import { get, type Unsubscriber } from 'svelte/store';
 import { router } from 'tinro';
 
@@ -20,7 +18,6 @@ import Markdown from '/@/lib/markdown/Markdown.svelte';
 import AuditMessageBox from '/@/lib/ui/AuditMessageBox.svelte';
 import TerminalWindow from '/@/lib/ui/TerminalWindow.svelte';
 import { context } from '/@/stores/context';
-/* eslint-enable import/no-duplicates */
 import { operationConnectionsInfo } from '/@/stores/operation-connections';
 
 import EditableConnectionResourceItem from './item-formats/EditableConnectionResourceItem.svelte';
