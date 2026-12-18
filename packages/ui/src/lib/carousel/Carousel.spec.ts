@@ -317,3 +317,20 @@ test('carousel does not prevent vertical wheel event default behavior', async ()
     expect(card1).toBeVisible();
   });
 });
+
+test('bleed extends the carousel past its parent and insets the cards by the same amount', () => {
+  render(CarouselTest, { bleed: true });
+
+  const cards = screen.getByLabelText('Carousel container');
+  expect(cards).toHaveClass('px-(--carousel-bleed)');
+  expect(cards.parentElement).toHaveClass('-mx-(--carousel-bleed)');
+  expect(cards.getAttribute('style')).toBeNull();
+});
+
+test('without bleed the carousel keeps its parent width', () => {
+  render(CarouselTest);
+
+  const cards = screen.getByLabelText('Carousel container');
+  expect(cards).not.toHaveClass('px-(--carousel-bleed)');
+  expect(cards.parentElement).not.toHaveClass('-mx-(--carousel-bleed)');
+});
