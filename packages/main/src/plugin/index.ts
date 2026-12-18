@@ -221,6 +221,7 @@ import { ExtensionDevelopmentFolders } from './extension/extension-development-f
 import { ExtensionInstaller } from './extension/extension-installer.js';
 import { ExtensionPlatformService } from './extension/extension-platform.js';
 import { ExtensionsUpdater } from './extension/updater/extensions-updater.js';
+import { ExternalLinkDialog } from './external-link-dialog.js';
 import { Featured } from './featured/featured.js';
 import { FeedbackHandler } from './feedback-handler.js';
 import { FilesystemMonitoring } from './filesystem-monitoring.js';
@@ -417,7 +418,7 @@ export class PluginSystem {
     logTypes.forEach(logType => this.redirectConsole(logType));
   }
 
-  async setupSecurityRestrictionsOnLinks(messageBox: MessageBox): Promise<void> {
+  async setupSecurityRestrictionsOnLinks(externalLinkDialog: ExternalLinkDialog): Promise<void> {
     // external URLs should be validated by the user
     securityRestrictionCurrentHandler.handler = async (url: string): Promise<boolean> => {
       if (!url) {
@@ -436,22 +437,11 @@ export class PluginSystem {
         return true;
       }
 
-      const result = await messageBox.showMessageBox({
-        title: 'Open External Link?',
-        message: 'Are you sure you want to open the external website?',
-        detail: url,
-        type: 'question',
-        buttons: ['Open', 'Copy Link', 'Cancel'],
-        cancelId: 2,
-      });
-
-      if (result.response === 'Open') {
+      const open = await externalLinkDialog.confirm(url);
+      if (open) {
         await shell.openExternal(url);
-        return true;
-      } else if (result.response === 'Copy Link') {
-        await clipboard.writeText(url);
       }
-      return false;
+      return open;
     };
   }
 
@@ -590,6 +580,7 @@ export class PluginSystem {
     helpMenu.init();
 
     container.bind<MessageBox>(MessageBox).toSelf().inSingletonScope();
+    container.bind<ExternalLinkDialog>(ExternalLinkDialog).toSelf().inSingletonScope();
 
     // Don't show the tray icon options on Mac
     if (!isMac()) {
@@ -806,6 +797,8 @@ export class PluginSystem {
 
     // setup security restrictions on links
     const messageBox = container.get<MessageBox>(MessageBox);
+    const externalLinkDialog = container.get<ExternalLinkDialog>(ExternalLinkDialog);
+    externalLinkDialog.init();
     const imageChecker = container.get<ImageCheckerImpl>(ImageCheckerImpl);
     const imageFiles = container.get<ImageFilesRegistry>(ImageFilesRegistry);
     const viewRegistry = container.get<ViewRegistry>(ViewRegistry);
@@ -831,7 +824,7 @@ export class PluginSystem {
     );
     await experimentalFeatureFeedbackHandler.init();
 
-    await this.setupSecurityRestrictionsOnLinks(messageBox);
+    await this.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
     this.ipcHandle('tasks:clear-all', async (): Promise<void> => {
       return taskManager.clearTasks();
