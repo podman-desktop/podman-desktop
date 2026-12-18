@@ -20,6 +20,7 @@ import '@testing-library/jest-dom/vitest';
 
 import type { ImageInspectInfo } from '@desktop-framework/api';
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { Terminal } from '@xterm/xterm';
 import { tick } from 'svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -269,5 +270,22 @@ describe('Expect Push Image dialog', () => {
       await fireEvent.click(doneButton);
     }
     expect(closeCallback).toHaveBeenCalledOnce();
+  });
+
+  test('Enter runs the default Push image action', async () => {
+    await runTo('DialogOpened');
+    expect(button('Push image')).toHaveAttribute('data-default');
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(window.pushImage).toHaveBeenCalledOnce();
+  });
+
+  test('Enter does nothing while Push image is disabled', async () => {
+    await runTo('DialogOpened', false);
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(window.pushImage).not.toHaveBeenCalled();
   });
 });

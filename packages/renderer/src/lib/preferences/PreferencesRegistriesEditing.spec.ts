@@ -414,3 +414,17 @@ describe('PreferencesRegistriesEditing', () => {
     expect(message).toHaveClass('wrap-anywhere');
   });
 });
+
+test('Add registry dialog: Enter runs the default Add action, and does nothing while Add is disabled', async () => {
+  vi.mocked(window.createImageRegistry).mockClear();
+  render(PreferencesRegistriesEditing, { showNewRegistryForm: true });
+  expect(screen.getByRole('button', { name: 'Add' })).toHaveAttribute('data-default');
+
+  const url = screen.getByPlaceholderText('https://registry.io');
+  await userEvent.type(url, 'https://registry.host{Enter}');
+  expect(window.createImageRegistry).not.toHaveBeenCalled();
+
+  await userEvent.type(screen.getByPlaceholderText('Username'), 'username');
+  await userEvent.type(screen.getByPlaceholderText('Password'), 'password{Enter}');
+  await waitFor(() => expect(window.createImageRegistry).toHaveBeenCalledOnce());
+});
