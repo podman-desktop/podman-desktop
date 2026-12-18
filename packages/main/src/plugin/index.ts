@@ -156,7 +156,7 @@ import { app, BrowserWindow, clipboard, shell } from 'electron';
 import { Container } from 'inversify';
 
 import { IpcMainEvents } from '/@/app/ipc-main-events.js';
-import { ExtensionSystemReady } from '/@/plugin/api.js';
+import { ExtensionsStarted, ExtensionSystemReady } from '/@/plugin/api.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
@@ -3604,6 +3604,7 @@ export class PluginSystem {
 
   markAsExtensionsStarted(): void {
     this.isExtensionsStarted = true;
+    this.parentContainer.get<PromiseWithResolvers<void>>(ExtensionsStarted).resolve();
   }
 
   markAsReady(): void {

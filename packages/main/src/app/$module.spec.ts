@@ -26,7 +26,7 @@ import { DefaultProtocolClient } from '/@/app/default-protocol-client.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { ElectronApp as ElectronAppSymbol, StartupService } from '/@/inject/symbol.js';
-import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionsStarted, ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 
 import { module } from './$module.js';
 
@@ -48,6 +48,16 @@ test('should bind a single extension system ready deferred', () => {
 
   expect(deferred.promise).toBeInstanceOf(Promise);
   expect(container.get(ExtensionSystemReady)).toBe(deferred);
+});
+
+test('should bind a single extensions started deferred', () => {
+  const container = new Container();
+  container.load(module);
+
+  const deferred = container.get<PromiseWithResolvers<void>>(ExtensionsStarted);
+
+  expect(deferred.promise).toBeInstanceOf(Promise);
+  expect(container.get(ExtensionsStarted)).toBe(deferred);
 });
 
 test('should bind ApiSenderType to the ApiSender singleton', () => {

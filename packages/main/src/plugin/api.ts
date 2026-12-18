@@ -22,3 +22,8 @@ export const MainWindowDeferred = Symbol.for('MainWindowDeferred');
  * Resolved once the extension system is initialized and its IPC handlers are registered.
  */
 export const ExtensionSystemReady = Symbol.for('ExtensionSystemReady');
+
+/**
+ * Resolved once the extensions have been started (or failed to start).
+ */
+export const ExtensionsStarted = Symbol.for('ExtensionsStarted');
