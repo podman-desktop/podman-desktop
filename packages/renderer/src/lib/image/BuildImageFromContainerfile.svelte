@@ -63,6 +63,9 @@ interface BuildOutputItem {
 type BuildOutput = BuildOutputItem[];
 
 let formattedBuildArgs: Record<string, string> = {};
+let buildArgKeyInputs = $state<Array<HTMLInputElement | undefined>>([]);
+let buildArgsFieldset = $state<HTMLFieldSetElement>();
+let pendingBuildArgFocus = $state<number>();
 
 function addBuildArg(): void {
   buildImageInfo.buildArgs = [...buildImageInfo.buildArgs, { key: '', value: '' }];
@@ -70,7 +73,22 @@ function addBuildArg(): void {
 
 function deleteBuildArg(index: number): void {
   buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
+  pendingBuildArgFocus = Math.max(0, index - 1);
 }
+
+$effect(() => {
+  if (pendingBuildArgFocus === undefined) {
+    return;
+  }
+
+  const focusIndex = pendingBuildArgFocus;
+  pendingBuildArgFocus = undefined;
+  if (buildImageInfo.buildArgs.length > 0) {
+    buildArgKeyInputs[focusIndex]?.focus();
+  } else {
+    buildArgsFieldset?.querySelector<HTMLButtonElement>('button')?.focus();
+  }
+});
 
 function getTerminalCallback(): BuildImageCallback {
   const imageRegexp = RegExp(/docker:\/\/(?<imageName>.*?):\s/);
@@ -439,20 +457,32 @@ let hasInvalidFields = $derived(
             <BuildTargetDropdown bind:target={buildImageInfo.target} containerFilePath={buildImageInfo.containerFilePath} />
           {/if}
 
-          <label for="inputKey" class="pt-4 first:pt-0 block mb-2 font-semibold text-[var(--pd-content-card-header-text)]"
-            >Build arguments</label>
-          {#each buildImageInfo.buildArgs as buildArg, index (index)}
-            <div class="flex flex-row items-center space-x-2 mb-2">
-              <Input bind:value={buildArg.key} name="inputKey" placeholder="Key" class="grow" required />
-              <Input bind:value={buildArg.value} placeholder="Value" class="grow" required />
-              <Button
-                on:click={(): void => deleteBuildArg(index)}
-                icon={faMinusCircle}
-                disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
-                aria-label="Delete build argument" />
-              <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
-            </div>
-          {/each}
+          <fieldset bind:this={buildArgsFieldset} class="mt-4 min-w-0">
+            <legend class="mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
+            {#each buildImageInfo.buildArgs as buildArg, index (index)}
+              <div class="flex flex-row items-center space-x-2 mb-2">
+                <Input
+                  bind:element={buildArgKeyInputs[index]}
+                  bind:value={buildArg.key}
+                  aria-label="Build argument {index + 1} key"
+                  placeholder="Key"
+                  class="grow"
+                  required />
+                <Input
+                  bind:value={buildArg.value}
+                  aria-label="Build argument {index + 1} value"
+                  placeholder="Value"
+                  class="grow"
+                  required />
+                <Button
+                  on:click={deleteBuildArg.bind(undefined, index)}
+                  icon={faMinusCircle}
+                  disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
+                  aria-label="Delete build argument {index + 1}" />
+              </div>
+            {/each}
+            <Button on:click={addBuildArg} icon={faPlusCircle} title="Add build argument" aria-label="Add build argument" />
+          </fieldset>
 
           <label for="registryValidation" class="pt-4 block mb-2 font-semibold text-[var(--pd-content-card-header-text)]"
             >Registry Validation</label>
