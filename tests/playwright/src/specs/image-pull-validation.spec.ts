@@ -112,8 +112,11 @@ test.afterEach(async ({ runner }) => {
 });
 
 test.afterAll(async ({ runner, page }) => {
-  page.off('pageerror', recordPageError);
-  await runner.close();
+  try {
+    page.off('pageerror', recordPageError);
+  } finally {
+    await runner.close();
+  }
 });
 
 test.describe('Pull image input validation', { tag: '@smoke' }, () => {
