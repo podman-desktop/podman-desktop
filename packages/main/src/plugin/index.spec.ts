@@ -38,7 +38,7 @@ import type { MockInstance } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ApiSender } from '/@/app/api-sender.js';
-import { IpcEvents } from '/@/app/ipc-events.js';
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { Updater } from '/@/plugin/updater.js';
@@ -179,7 +179,7 @@ beforeEach(async () => {
   applicationContainer.bind(ExtensionSystemReady).toConstantValue(extensionSystemReady);
   applicationContainer.bind(ApiSender).toSelf().inSingletonScope();
   applicationContainer.bind(ApiSenderType).toService(ApiSender);
-  applicationContainer.bind(IpcEvents).toSelf().inSingletonScope();
+  applicationContainer.bind(IpcMainEvents).toSelf().inSingletonScope();
   pluginSystem = new TestPluginSystem({} as unknown as TrayMenu, applicationContainer);
 
   vi.mocked(ipcMain.handle).mockImplementation((channel: string, listener: unknown) => {
@@ -268,7 +268,7 @@ test('initExtensions resolves the services of the parent container', async () =>
   parent.bind(MainWindowDeferred).toConstantValue(Promise.withResolvers<BrowserWindow>());
   parent.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
   parent.bind(ApiSender).toSelf().inSingletonScope();
-  parent.bind(IpcEvents).toSelf().inSingletonScope();
+  parent.bind(IpcMainEvents).toSelf().inSingletonScope();
   parent.bind(ApiSenderType).toService(ApiSender);
   const childPluginSystem = new TestPluginSystem({} as unknown as TrayMenu, parent);
 

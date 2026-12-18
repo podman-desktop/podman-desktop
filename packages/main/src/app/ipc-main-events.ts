@@ -20,8 +20,8 @@ import type { IpcMainInvokeEvent } from 'electron/main';
 import { injectable } from 'inversify';
 
 @injectable()
-export class IpcEvents {
-  public ipcHandle(
+export class IpcMainEvents {
+  public handle(
     channel: string,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<void> | any,
@@ -39,7 +39,7 @@ export class IpcEvents {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public ipcMainOn(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
+  public on(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
     ipcMain.on(channel, listener);
   }
 }
