@@ -18,7 +18,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { faPlayCircle } from '@fortawesome/free-solid-svg-icons';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { expect, test, vi } from 'vitest';
 
 import type { ILoadingStatus } from '/@/lib/preferences/Util';
@@ -55,6 +55,17 @@ function assert(action: string, expected: { disabled: boolean; classes: string[]
     expect(button.classList).toContain(mClass);
   });
 }
+
+test('exposes loading only on the active machine action', () => {
+  const state = { action: 'start', status: 'starting', inProgress: true };
+  render(LoadingIconButton, { action: 'start', state, icon: faPlayCircle, clickAction: vi.fn() });
+  render(LoadingIconButton, { action: 'stop', state, icon: faPlayCircle, clickAction: vi.fn() });
+
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toBeDisabled();
+  expect(within(start).getByText('Loading')).toBeInTheDocument();
+  expect(within(screen.getByRole('button', { name: 'Stop' })).queryByText('Loading')).not.toBeInTheDocument();
+});
 
 test.each(['start', 'restart', 'stop', 'delete', 'update'])('action $action in progress should be disabled', action => {
   render(LoadingIconButton, {

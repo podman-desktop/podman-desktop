@@ -13,8 +13,8 @@ import { defineMeta } from '@storybook/addon-svelte-csf';
  *
  * **Color**: The spinner stroke uses `currentColor`, so it inherits the text color of its container.
  *
- * **Motion**: Support for `prefers-reduced-motion` is planned in
- * [#15806](https://github.com/podman-desktop/podman-desktop/issues/15806).
+ * The default spinner has eight ticks. LoadingIcon uses the 12-pin icon-surround variant.
+ * Both stop animating when the user prefers reduced motion.
  */
 const { Story } = defineMeta({
   component: Spinner,
