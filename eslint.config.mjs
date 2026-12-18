@@ -22,7 +22,6 @@ import js from '@eslint/js';
 import typescriptLint from 'typescript-eslint';
 import tsParser from '@typescript-eslint/parser';
 import svelteParser from 'svelte-eslint-parser';
-import importPlugin from 'eslint-plugin-import';
 import { fixupPluginRules } from '@eslint/compat';
 import unicorn from 'eslint-plugin-unicorn';
 import noNull from 'eslint-plugin-no-null';
@@ -74,8 +73,6 @@ export default [
   ...typescriptLint.configs.recommended,
   sonarjs.configs.recommended,
   ...svelte.configs['flat/recommended'],
-  importPlugin.flatConfigs.recommended,
-  importPlugin.flatConfigs.typescript,
   {
     plugins: {
       // compliant v10 plug-ins
@@ -88,7 +85,7 @@ export default [
       vitest,
     },
     settings: {
-      'import/resolver': {
+      'import-x/resolver': {
         typescript: true,
         node: true,
 
@@ -169,16 +166,16 @@ export default [
 
       'file-progress/activate': 'warn',
 
-      // disabled import/namespace rule as the plug-in is not fully compatible using the compat mode
-      'import/namespace': 'off',
-      'import/no-duplicates': 'error',
-      'import/no-unresolved': 'off',
-      'import/default': 'off',
-      'import/no-named-as-default-member': 'off',
-      'import/no-named-as-default': 'off',
-      'import/first': 'error',
-      'import/newline-after-import': 'error',
-      'import/no-extraneous-dependencies': 'error',
+      // disabled import-x/namespace rule as the plug-in is not fully compatible using the compat mode
+      'import-x/namespace': 'off',
+      'import-x/no-duplicates': 'error',
+      'import-x/no-unresolved': 'off',
+      'import-x/default': 'off',
+      'import-x/no-named-as-default-member': 'off',
+      'import-x/no-named-as-default': 'off',
+      'import-x/first': 'error',
+      'import-x/newline-after-import': 'error',
+      'import-x/no-extraneous-dependencies': 'error',
 
       // unicorn custom rules
       'unicorn/prefer-node-protocol': 'error',
