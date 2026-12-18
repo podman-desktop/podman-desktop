@@ -845,6 +845,20 @@ export async function readFileInVolumeFromCLI(volumeName: string, fileName: stri
   });
 }
 
+export async function writeDataToVolumeFromCLI(volumeName: string, sizeInMB: number, image: string): Promise<void> {
+  return test.step(`Write ${sizeInMB} MB to volume ${volumeName} from CLI`, async () => {
+    try {
+      // Use a temporary container to write real data into the volume.
+      const command = `podman run --rm -v ${volumeName}:/volume-write ${image} dd if=/dev/zero of=/volume-write/blob bs=1M count=${sizeInMB}`;
+
+      // eslint-disable-next-line sonarjs/os-command, n/no-sync
+      execSync(command, { timeout: 120_000 });
+    } catch (error) {
+      throw new Error(`Error writing data to volume: ${volumeName} from CLI: ${error}`);
+    }
+  });
+}
+
 /**
  * Verifies that a Podman machine has the specified virtualization provider type.
  * This method checks that the machine card exists and displays the correct connection type.

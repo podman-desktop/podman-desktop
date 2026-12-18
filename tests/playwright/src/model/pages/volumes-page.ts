@@ -119,6 +119,37 @@ export class VolumesPage extends MainPage {
     });
   }
 
+  async gatherVolumeSizes(): Promise<VolumesPage> {
+    return test.step('Gather volume sizes', async () => {
+      await playExpect(this.collectUsageDataButton).toBeEnabled();
+      await this.collectUsageDataButton.click();
+      return this;
+    });
+  }
+
+  protected async getColumnIndex(columnName: string): Promise<number> {
+    return test.step(`Get index of column ${columnName}`, async () => {
+      // header cells match the body cells one to one (expander and checkbox columns included)
+      const headers = await this.rowTable.getByRole('columnheader').allTextContents();
+      const columnIndex = headers.findIndex(header => header.trim() === columnName);
+      if (columnIndex === -1) {
+        throw Error(`Column: ${columnName} does not exist`);
+      }
+      return columnIndex;
+    });
+  }
+
+  async getVolumeSize(volumeName: string): Promise<string> {
+    return test.step(`Get size of volume ${volumeName}`, async () => {
+      const volumeRow = await this.getVolumeRowByName(volumeName);
+      if (volumeRow === undefined) {
+        throw Error(`Volume: ${volumeName} does not exist`);
+      }
+      const sizeColumnIndex = await this.getColumnIndex('Size');
+      return ((await volumeRow.getByRole('cell').nth(sizeColumnIndex).textContent()) ?? '').trim();
+    });
+  }
+
   async pruneVolumes(): Promise<VolumesPage> {
     return test.step('Prune Volumes', async () => {
       await playExpect(this.pruneVolumesButton).toBeEnabled();
