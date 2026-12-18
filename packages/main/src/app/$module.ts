@@ -26,13 +26,14 @@ import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { ProtocolLauncher } from '/@/app/protocol-launcher.js';
 import { SecurityRestrictions } from '/@/app/security-restrictions.js';
 import { StartupService } from '/@/inject/symbol.js';
-import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionsStarted, ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 
 const module = new ContainerModule(options => {
   options
     .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
     .toConstantValue(Promise.withResolvers<BrowserWindow>());
   options.bind<PromiseWithResolvers<void>>(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
+  options.bind<PromiseWithResolvers<void>>(ExtensionsStarted).toConstantValue(Promise.withResolvers<void>());
 
   options.bind<ApiSender>(ApiSender).toSelf().inSingletonScope();
   options.bind<ApiSenderType>(ApiSenderType).toService(ApiSender);

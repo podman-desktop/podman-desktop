@@ -39,7 +39,7 @@ import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vites
 
 import { ApiSender } from '/@/app/api-sender.js';
 import { IpcMainEvents } from '/@/app/ipc-main-events.js';
-import { ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
+import { ExtensionsStarted, ExtensionSystemReady, MainWindowDeferred } from '/@/plugin/api.js';
 import { ExtensionLoader } from '/@/plugin/extension/extension-loader.js';
 import { Updater } from '/@/plugin/updater.js';
 import { securityRestrictionCurrentHandler } from '/@/security-restrictions-handler.js';
@@ -156,6 +156,7 @@ class TestPluginSystem extends PluginSystem {
 let inversifyContainer: InversifyContainer;
 let mainWindowDeferred: PromiseWithResolvers<BrowserWindow>;
 let extensionSystemReady: PromiseWithResolvers<void>;
+let extensionsStarted: PromiseWithResolvers<void>;
 let handlers: Map<string, unknown>;
 let emitter: EventEmitter;
 let webContents: WebContents;
@@ -177,6 +178,8 @@ beforeEach(async () => {
   applicationContainer.bind(MainWindowDeferred).toConstantValue(mainWindowDeferred);
   extensionSystemReady = Promise.withResolvers<void>();
   applicationContainer.bind(ExtensionSystemReady).toConstantValue(extensionSystemReady);
+  extensionsStarted = Promise.withResolvers<void>();
+  applicationContainer.bind(ExtensionsStarted).toConstantValue(extensionsStarted);
   applicationContainer.bind(ApiSender).toSelf().inSingletonScope();
   applicationContainer.bind(ApiSenderType).toService(ApiSender);
   applicationContainer.bind(IpcMainEvents).toSelf().inSingletonScope();
@@ -261,12 +264,17 @@ test('initExtensions resolves ExtensionSystemReady', async () => {
   await expect(extensionSystemReady.promise).resolves.toBeUndefined();
 });
 
+test('initExtensions resolves ExtensionsStarted', async () => {
+  await expect(extensionsStarted.promise).resolves.toBeUndefined();
+});
+
 test('initExtensions resolves the services of the parent container', async () => {
   const parent = new InversifyContainer();
   const token = Symbol('parent-service');
   parent.bind(token).toConstantValue('from-parent');
   parent.bind(MainWindowDeferred).toConstantValue(Promise.withResolvers<BrowserWindow>());
   parent.bind(ExtensionSystemReady).toConstantValue(Promise.withResolvers<void>());
+  parent.bind(ExtensionsStarted).toConstantValue(Promise.withResolvers<void>());
   parent.bind(ApiSender).toSelf().inSingletonScope();
   parent.bind(IpcMainEvents).toSelf().inSingletonScope();
   parent.bind(ApiSenderType).toService(ApiSender);
