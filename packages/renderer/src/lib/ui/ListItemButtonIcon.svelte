@@ -127,6 +127,8 @@ const styleClass = $derived(
     class:hidden={hidden}
     class:inline-flex={!hidden}
     disabled={!enabled}
+    aria-disabled={!enabled || inProgress}
+    aria-busy={inProgress}
     {@attach tooltipAttachment(getTooltipText, { placement: 'bottom' })}>
     <LoadingIcon
       icon={icon}
