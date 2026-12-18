@@ -1,11 +1,10 @@
 <script lang="ts">
 import { ExtensionLoaderSettings } from '@desktop-framework/api';
 import { faCloudDownload } from '@fortawesome/free-solid-svg-icons';
-import { Button, Dropdown, FilteredEmptyScreen, NavPage, SearchInput } from '@podman-desktop/ui-svelte';
+import { Button, Dropdown, NavPage, SearchInput } from '@podman-desktop/ui-svelte';
 
 import type { ExtensionListScreen } from '/@/lib/extensions/extension-list';
 import InstalledExtensionList from '/@/lib/extensions/InstalledExtensionList.svelte';
-import ExtensionIcon from '/@/lib/images/ExtensionIcon.svelte';
 import { SearchTermParser } from '/@/lib/search/search-term-parser';
 import { type CombinedExtensionInfoUI, combinedInstalledExtensions } from '/@/stores/all-installed-extensions';
 import { catalogExtensionInfos } from '/@/stores/catalog-extensions';
@@ -18,6 +17,7 @@ import { CatalogInstallStatusFilter } from './catalog-install-status-filter';
 import CatalogExtensionList from './CatalogExtensionList.svelte';
 import type { SelectableExtensionDevelopmentFolderInfoUI } from './dev-mode/development-folder-info-ui';
 import DevelopmentExtensionList from './dev-mode/DevelopmentExtensionList.svelte';
+import ExtensionFilteredEmptyScreen from './ExtensionFilteredEmptyScreen.svelte';
 import { ExtensionsUtils } from './extensions-utils';
 import InstallManuallyExtensionModal from './InstallManuallyExtensionModal.svelte';
 
@@ -109,8 +109,13 @@ function changeInstallStatus(status: string): void {
   searchTerm = installStatusFilter.withStatus(status);
 }
 
-function focusLocalSearch(): void {
+function focusSearch(): void {
   searchContainer?.querySelector('input')?.focus();
+}
+
+function clearFilters(): void {
+  searchTerm = '';
+  focusSearch();
 }
 
 function closeModal(): void {
@@ -206,28 +211,22 @@ function changeScreen(newScreen: 'installed' | 'catalog' | 'development'): void 
   <div class="flex min-w-full grow">
     {#if screen === 'installed'}
       {#if searchTerm && filteredInstalledExtensions.length === 0}
-        <FilteredEmptyScreen
-          icon={ExtensionIcon}
-          kind="extensions"
-          searchTerm={searchTerm}
-          on:resetFilter={(): string => (searchTerm = '')} />
+        <ExtensionFilteredEmptyScreen onClearFilters={clearFilters} />
+      {:else}
+        <InstalledExtensionList extensionInfos={filteredInstalledExtensions} />
       {/if}
-      <InstalledExtensionList extensionInfos={filteredInstalledExtensions} />
     {:else if screen === 'catalog' && enableCatalog}
       {#if searchTerm && filteredCatalogExtensions.length === 0}
-        <FilteredEmptyScreen
-          icon={ExtensionIcon}
-          kind="extensions"
-          searchTerm={searchTerm}
-          on:resetFilter={(): string => (searchTerm = '')} />
+        <ExtensionFilteredEmptyScreen onClearFilters={clearFilters} />
+      {:else}
+        <CatalogExtensionList catalogExtensions={filteredCatalogExtensions} />
       {/if}
-      <CatalogExtensionList showEmptyScreen={!searchTerm} catalogExtensions={filteredCatalogExtensions} />
     {:else if screen === 'development' && enableLocalExtensions}
       <DevelopmentExtensionList
         {isDevelopmentModeEnabled}
         extensionFolders={filteredDevelopmentFolders}
         bind:searchTerm={searchTerm}
-        onResetFilter={focusLocalSearch} />
+        onResetFilter={focusSearch} />
     {/if}
   </div>
   {/snippet}
