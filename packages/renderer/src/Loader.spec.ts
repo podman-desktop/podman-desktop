@@ -24,7 +24,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 /* eslint-enable import/no-duplicates */
 import { router } from 'tinro';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
 import Loader from './Loader.svelte';
 import { lastPage } from './stores/breadcrumb';
@@ -38,10 +38,12 @@ const eventEmitter = {
 };
 
 const dispatchEventMock = vi.fn();
-const extensionSystemIsExtensionsStartedMock = vi.fn();
+const whenExtensionSystemReadyMock = vi.fn();
+const whenExtensionsStartedMock = vi.fn();
 
 // mock the router
 vi.mock(import('tinro'));
+vi.mock(import('./App.svelte'));
 
 Object.defineProperty(global, 'window', {
   value: {
@@ -49,16 +51,19 @@ Object.defineProperty(global, 'window', {
       receive: eventEmitter.receive,
     },
     dispatchEvent: dispatchEventMock,
-    extensionSystemIsReady: vi.fn(),
-    extensionSystemIsExtensionsStarted: extensionSystemIsExtensionsStartedMock,
+    whenExtensionSystemReady: whenExtensionSystemReadyMock,
+    whenExtensionsStarted: whenExtensionsStartedMock,
     addEventListener: eventEmitter.receive,
   },
   writable: true,
 });
 
-beforeAll(() => {
+beforeEach(() => {
   vi.resetAllMocks();
-  vi.clearAllMocks();
+  callbacks.clear();
+  // by default, nothing is ready yet
+  whenExtensionSystemReadyMock.mockReturnValue(new Promise(() => {}));
+  whenExtensionsStartedMock.mockReturnValue(new Promise(() => {}));
 });
 
 test('Loader should redirect to the installation page when receiving the event', async () => {
@@ -94,44 +99,31 @@ test('Loader should redirect to the installation page when receiving the event',
   });
 });
 
-test('Loader should send the event if extensions take time to start', async () => {
-  extensionSystemIsExtensionsStartedMock.mockResolvedValue(false);
+test('Loader should dispatch system-ready then extensions-already-started once the main process is ready', async () => {
+  const ready = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  whenExtensionSystemReadyMock.mockReturnValue(ready.promise);
+  whenExtensionsStartedMock.mockReturnValue(started.promise);
 
-  // rendering the component
   render(Loader, { props: {} });
+  expect(dispatchEventMock).not.toHaveBeenCalled();
 
-  // check we don't have yet received the 'extensions-already-started' event
-  expect(dispatchEventMock.mock.calls.length).toBe(0);
+  ready.resolve();
+  await vi.waitFor(() => expect(dispatchEventMock).toHaveBeenCalledTimes(1));
+  expect(dispatchEventMock.mock.calls[0][0].type).toBe('system-ready');
 
-  // wait one second (to simulate a long initialization of extensions)
-  await new Promise(resolve => setTimeout(resolve, 1000));
-
-  // now, flag remote extensions being ready
-  extensionSystemIsExtensionsStartedMock.mockResolvedValue(true);
-
-  // wait dispatchEvent method being called
-  while (dispatchEventMock.mock.calls.length === 0) {
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-
-  // check that we have received the 'extensions-already-started' event
-  expect(dispatchEventMock.mock.calls.length).toBe(1);
-  expect(dispatchEventMock.mock.calls[0][0].type).toBe('extensions-already-started');
+  started.resolve();
+  await vi.waitFor(() => expect(dispatchEventMock).toHaveBeenCalledTimes(2));
+  expect(dispatchEventMock.mock.calls[1][0].type).toBe('extensions-already-started');
 });
 
-test('Loader should send extensions-already-started event as soon as possible if already done remotely', async () => {
-  // flag extension system being alreay initialized (for example user hit the reload button)
-  extensionSystemIsExtensionsStartedMock.mockResolvedValue(true);
+test('Loader should not dispatch extensions-already-started when the readiness wait fails', async () => {
+  whenExtensionSystemReadyMock.mockRejectedValue(new Error('failure'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
 
-  // rendering the component
   render(Loader, { props: {} });
 
-  // wait dispatchEvent method being called
-  while (dispatchEventMock.mock.calls.length === 0) {
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-
-  // check we have received the 'extensions-already-started' event
-  expect(dispatchEventMock.mock.calls.length).toBe(1);
-  expect(dispatchEventMock.mock.calls[0][0].type).toBe('extensions-already-started');
+  await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+  expect(dispatchEventMock).not.toHaveBeenCalled();
+  expect(whenExtensionsStartedMock).not.toHaveBeenCalled();
 });
