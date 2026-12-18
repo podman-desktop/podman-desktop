@@ -64,6 +64,7 @@ type BuildOutput = BuildOutputItem[];
 
 let formattedBuildArgs: Record<string, string> = {};
 let buildArgKeyInputs = $state<Array<HTMLInputElement | undefined>>([]);
+let buildArgsFieldset = $state<HTMLFieldSetElement>();
 
 function addBuildArg(): void {
   buildImageInfo.buildArgs = [...buildImageInfo.buildArgs, { key: '', value: '' }];
@@ -73,7 +74,11 @@ async function deleteBuildArg(index: number): Promise<void> {
   const focusIndex = index > 0 ? index - 1 : 0;
   buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
   await tick();
-  buildArgKeyInputs[focusIndex]?.focus();
+  if (buildImageInfo.buildArgs.length > 0) {
+    buildArgKeyInputs[focusIndex]?.focus();
+  } else {
+    buildArgsFieldset?.querySelector<HTMLButtonElement>('button')?.focus();
+  }
 }
 
 function handleDeleteBuildArg(index: number): void {
@@ -447,7 +452,7 @@ let hasInvalidFields = $derived(
             <BuildTargetDropdown bind:target={buildImageInfo.target} containerFilePath={buildImageInfo.containerFilePath} />
           {/if}
 
-          <fieldset class="mt-4 min-w-0">
+          <fieldset bind:this={buildArgsFieldset} class="mt-4 min-w-0">
             <legend class="mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
             {#each buildImageInfo.buildArgs as buildArg, index (index)}
               <div class="flex flex-row items-center space-x-2 mb-2">

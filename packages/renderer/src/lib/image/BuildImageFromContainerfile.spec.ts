@@ -588,6 +588,26 @@ test('Deleting build arguments preserves focus on the adjacent key input', async
 
   await userEvent.click(groupQueries.getByRole('button', { name: 'Delete build argument 1' }));
   expect(groupQueries.queryByRole('textbox', { name: 'Build argument 1 key' })).not.toBeInTheDocument();
+  expect(groupQueries.getByRole('button', { name: 'Add build argument' })).toHaveFocus();
+});
+
+test('Deleting the only non-empty build argument row moves focus to Add build argument', async () => {
+  setup();
+  setRoute('/images/build/advanced');
+  render(BuildImageFromContainerfile);
+
+  const buildArgsGroup = await screen.findByRole('group', { name: 'Build arguments' });
+  const groupQueries = within(buildArgsGroup);
+  const firstKey = groupQueries.getByRole('textbox', { name: 'Build argument 1 key' });
+  await userEvent.type(firstKey, 'ONLY_KEY');
+
+  const deleteButton = groupQueries.getByRole('button', { name: 'Delete build argument 1' });
+  expect(deleteButton).toBeEnabled();
+  deleteButton.focus();
+  await userEvent.keyboard('{Enter}');
+
+  expect(groupQueries.queryByRole('textbox', { name: 'Build argument 1 key' })).not.toBeInTheDocument();
+  expect(groupQueries.getByRole('button', { name: 'Add build argument' })).toHaveFocus();
 });
 
 test('Expect build page to load a state for a build requested by taskId', async () => {
