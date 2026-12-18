@@ -24,18 +24,17 @@ import { ExtensionState } from '/@/model/core/states';
 import type { ExtensionDetailsPage } from '/@/model/pages/extension-details-page';
 import type { NavigationBar } from '/@/model/workbench/navigation';
 import { expect as playExpect, test } from '/@/utility/fixtures';
+import { isProduct } from '/@/utility/platform';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isActiveRegexp = new RegExp(`${ExtensionState.Installed}|Active`, 'i');
-const DEFAULT_PREINSTALLED_FILE =
-  process.env.PRODUCT_TESTS === '1'
-    ? path.resolve(__dirname, '..', '..', 'resources', 'rh-preinstalled-extensions.txt')
-    : path.resolve(__dirname, '..', '..', 'resources', 'preinstalled-extensions.txt');
-const DEFAULT_CATALOG_JSON_FILE =
-  process.env.PRODUCT_TESTS === '1'
-    ? path.resolve(__dirname, '..', '..', 'resources', 'rh-catalog-filtering.json')
-    : path.resolve(__dirname, '..', '..', 'resources', 'catalog-filtering.json');
+const DEFAULT_PREINSTALLED_FILE = isProduct
+  ? path.resolve(__dirname, '..', '..', 'resources', 'rh-preinstalled-extensions.txt')
+  : path.resolve(__dirname, '..', '..', 'resources', 'preinstalled-extensions.txt');
+const DEFAULT_CATALOG_JSON_FILE = isProduct
+  ? path.resolve(__dirname, '..', '..', 'resources', 'rh-catalog-filtering.json')
+  : path.resolve(__dirname, '..', '..', 'resources', 'catalog-filtering.json');
 
 interface CatalogExtension {
   displayName: string;
