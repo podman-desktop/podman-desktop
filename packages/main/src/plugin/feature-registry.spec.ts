@@ -19,6 +19,7 @@
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { FeatureRegistry } from '/@/plugin/feature-registry.js';
 
 class TestFeatureRegistry extends FeatureRegistry {
@@ -36,12 +37,13 @@ beforeEach(() => {
 });
 
 const ipcHandleMock = vi.fn();
+const ipcMainEvents = { handle: ipcHandleMock } as unknown as IpcMainEvents;
 
 describe('FeatureRegistry', () => {
   let featureRegistry: TestFeatureRegistry;
 
   beforeEach(() => {
-    featureRegistry = new TestFeatureRegistry(ipcHandleMock, apiSenderMock);
+    featureRegistry = new TestFeatureRegistry(ipcMainEvents, apiSenderMock);
   });
 
   test('should list registered features', () => {

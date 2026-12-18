@@ -21,16 +21,16 @@ import { readFile } from 'node:fs/promises';
 import type { ContainerfileInfo } from '@desktop-framework/api';
 import { inject, injectable } from 'inversify';
 
-import { IPCHandle } from './api.js';
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 
 @injectable()
 export class ContainerfileParser {
   constructor(
-    @inject(IPCHandle)
-    private readonly ipcHandle: IPCHandle,
+    @inject(IpcMainEvents)
+    private readonly ipcMainEvents: IpcMainEvents,
   ) {}
   init(): void {
-    this.ipcHandle('containerfile:getInfo', async (_listener, path: string): Promise<ContainerfileInfo> => {
+    this.ipcMainEvents.handle('containerfile:getInfo', async (_listener, path: string): Promise<ContainerfileInfo> => {
       return this.parseContainerFile(path);
     });
   }

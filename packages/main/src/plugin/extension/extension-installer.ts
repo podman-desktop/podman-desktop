@@ -26,7 +26,7 @@ import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { IpcMainEvent } from 'electron';
 import { inject, injectable } from 'inversify';
 
-import { IPCMainOn } from '/@/plugin/api.js';
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { ContributionManager } from '/@/plugin/contribution-manager.js';
 import { Directories } from '/@/plugin/directories.js';
 import {
@@ -61,8 +61,8 @@ export class ExtensionInstaller {
     private directories: Directories,
     @inject(ContributionManager)
     contributionManager: ContributionManager,
-    @inject(IPCMainOn)
-    private readonly ipcMainOn: IPCMainOn,
+    @inject(IpcMainEvents)
+    private readonly ipcMainEvents: IpcMainEvents,
     @inject(TaskManager)
     private taskManager: TaskManager,
     @inject(MessageBox)
@@ -485,7 +485,7 @@ export class ExtensionInstaller {
   }
 
   async init(): Promise<void> {
-    this.ipcMainOn(
+    this.ipcMainEvents.on(
       'extension-installer:install-from-image',
       (event: IpcMainEvent, imageName: string, logCallbackId: number, catalogExtensionId?: string): void => {
         const telemetryData: {

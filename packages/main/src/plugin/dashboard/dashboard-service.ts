@@ -30,8 +30,8 @@ import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { type IConfigurationNode, IConfigurationRegistry } from '@desktop-framework/api/configuration';
 import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import dashboardImage from '/@/assets/dashboard.enhancedDashboard.webp';
-import { IPCHandle } from '/@/plugin/api.js';
 import { ExperimentalConfigurationManager } from '/@/plugin/experimental-configuration-manager.js';
 import { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import { StatusBarRegistry } from '/@/plugin/statusbar/statusbar-registry.js';
@@ -54,8 +54,8 @@ export class DashboardService implements IDisposable {
     private experimentalConfigurationManager: ExperimentalConfigurationManager,
     @inject(ApiSenderType)
     private apiSender: ApiSenderType,
-    @inject(IPCHandle)
-    private readonly ipcHandle: IPCHandle,
+    @inject(IpcMainEvents)
+    private readonly ipcMainEvents: IpcMainEvents,
   ) {}
 
   @preDestroy()
@@ -70,7 +70,7 @@ export class DashboardService implements IDisposable {
 
   @postConstruct()
   init(): void {
-    this.ipcHandle('dashboard:getSystemOverviewStatus', async (): Promise<SystemOverviewStatusInfo> => {
+    this.ipcMainEvents.handle('dashboard:getSystemOverviewStatus', async (): Promise<SystemOverviewStatusInfo> => {
       return this.getStatus();
     });
 
