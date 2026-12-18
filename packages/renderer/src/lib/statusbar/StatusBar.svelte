@@ -1,6 +1,10 @@
 <script lang="ts">
 import type { StatusBarEntry } from '@desktop-framework/api';
-import { ExperimentalTasksSettings, STATUSBAR_REDESIGN_CONFIGURATION_KEY } from '@desktop-framework/api';
+import {
+  ExperimentalTasksSettings,
+  STATUSBAR_REDESIGN_CONFIGURATION_KEY,
+  SYSTEM_OVERVIEW_POPOVER,
+} from '@desktop-framework/api';
 import { onDestroy, onMount } from 'svelte';
 
 import TaskIndicator from '/@/lib/statusbar/TaskIndicator.svelte';
@@ -9,6 +13,7 @@ import { isHighContrast } from '/@/stores/appearance';
 import { onDidChangeConfiguration } from '/@/stores/configurationProperties';
 import { statusBarEntries } from '/@/stores/statusbar';
 
+import PopoverItem from './PopoverItem.svelte';
 import Providers from './Providers.svelte';
 import StatusBarItem from './StatusBarItem.svelte';
 
@@ -95,7 +100,11 @@ onDestroy(() => {
   </div>
   <div class="flex flex-wrap flex-row-reverse gap-x-1.5 h-full place-self-end">
     {#each rightEntries as entry, index (index)}
-      <StatusBarItem entry={entry} />
+      {#if entry.command === SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND}
+        <PopoverItem entry={entry} />
+      {:else}
+        <StatusBarItem entry={entry} />
+      {/if}
     {/each}
     {#if experimentalTaskStatusBar}
       <TaskIndicator />

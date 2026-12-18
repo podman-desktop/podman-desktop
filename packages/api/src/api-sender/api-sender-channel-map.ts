@@ -59,6 +59,7 @@ export interface ApiSenderChannelMap {
   'dev-tools:open-webview': string;
   'display-feedback': never;
   'dashboard:system-overview-status': SystemOverviewStatusInfo;
+  'dashboard:toggle-system-overview-popover': never;
   'documentation-updated': never;
   'enhanced-dashboard-enabled': boolean;
   'explore-features-loaded': never;
