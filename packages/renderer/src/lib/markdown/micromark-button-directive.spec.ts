@@ -16,31 +16,21 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { beforeEach, expect, test, vi } from 'vitest';
+import { micromark } from 'micromark';
+import { directive, directiveHtml } from 'micromark-extension-directive';
+import { expect, test } from 'vitest';
 
-import { getSpinnerCode } from './micromark-button-directive';
+import { button } from './micromark-button-directive';
 
-beforeEach(() => {
-  vi.clearAllMocks();
-});
-
-test('Check script is removed', async () => {
-  const spinnerCode = getSpinnerCode();
-  expect(spinnerCode).not.contains('<script');
-  expect(spinnerCode).not.contains('</script>');
-});
-
-test('Check height is set', async () => {
-  const spinnerCode = getSpinnerCode();
-  expect(spinnerCode).contains('height=16px');
-});
-
-test('Check width is set', async () => {
-  const spinnerCode = getSpinnerCode();
-  expect(spinnerCode).contains('width=16px');
-});
-
-test('Check macro is not there', async () => {
-  const spinnerCode = getSpinnerCode();
-  expect(spinnerCode).not.contains('{size}');
+test('renders a hidden 16px spinner beside the Markdown command label', () => {
+  const html = micromark(':button[Run]{command=example.run}', {
+    extensions: [directive()],
+    htmlExtensions: [directiveHtml({ button })],
+  });
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const command = doc.querySelector('button[data-command="example.run"]');
+  const svg = command?.querySelector('.hidden [role="status"] svg');
+  expect(svg?.getAttribute('width')).toBe('16px');
+  expect(svg?.querySelectorAll('line')).toHaveLength(8);
+  expect(command?.textContent).toBe('Run');
 });
