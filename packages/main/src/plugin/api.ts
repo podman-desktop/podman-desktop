@@ -18,6 +18,9 @@
 
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
+/**
+ * @deprecated use {@link IpcEvents#ipcHandle} with inversify
+ */
 export const IPCHandle = Symbol.for('IPCHandle');
 export type IPCHandle = (
   channel: string,
@@ -25,6 +28,9 @@ export type IPCHandle = (
   listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<void> | any,
 ) => void;
 
+/**
+ * @deprecated use {@link IpcEvents#ipcMainOn} with inversify
+ */
 export const IPCMainOn = Symbol.for('IPCMainOn');
 export type IPCMainOn = (
   channel: string,

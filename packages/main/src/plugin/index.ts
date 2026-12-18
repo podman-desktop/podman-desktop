@@ -152,11 +152,10 @@ import type {
 } from '@kubernetes/client-node';
 import { checkDiskSpace } from 'check-disk-space';
 import type Dockerode from 'dockerode';
-import type { IpcMainEvent } from 'electron';
-import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
-import type { IpcMainInvokeEvent } from 'electron/main';
+import { app, BrowserWindow, clipboard, shell } from 'electron';
 import { Container } from 'inversify';
 
+import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import { ExtensionSystemReady, IPCHandle, IPCMainOn } from '/@/plugin/api.js';
 import { ContainerfileParser } from '/@/plugin/containerfile-parser.js';
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
@@ -327,25 +326,6 @@ export class PluginSystem {
     return this.findMainWindow()?.webContents ?? PluginSystem.DESTROYED_WEB_CONTENTS_SENDER;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ipcHandle(channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<void> | any): void {
-    ipcMain.handle(channel, async (...args) => {
-      try {
-        return { result: await Promise.resolve(listener(...args)) };
-      } catch (error) {
-        // From error instance only message property will get through.
-        // Sending non error instance as a message property of an object triggers
-        // coercion of message property to String.
-        return error instanceof Error ? { error } : { error: { message: error } };
-      }
-    });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ipcMainOn(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
-    ipcMain.on(channel, listener);
-  }
-
   // Create an Error to access stack trace
   // Match a regex for the file name and return it
   // return nothing if file name not found
@@ -471,13 +451,6 @@ export class PluginSystem {
     const notifications: NotificationCardOptions[] = [];
 
     this.isReady = false;
-    this.ipcHandle('extension-system:isReady', async (): Promise<boolean> => {
-      return this.isReady;
-    });
-
-    this.ipcHandle('extension-system:isExtensionsStarted', async (): Promise<boolean> => {
-      return this.isExtensionsStarted;
-    });
 
     // redirect main process logs to the extension loader
     this.redirectLogging();
@@ -485,8 +458,19 @@ export class PluginSystem {
     // child of the application container: it can resolve the application services, not the other way around
     const container = new Container({ parent: this.parentContainer });
     const apiSender = container.get<ApiSenderType>(ApiSenderType);
-    container.bind<IPCHandle>(IPCHandle).toConstantValue(this.ipcHandle);
-    container.bind<IPCMainOn>(IPCMainOn).toConstantValue(this.ipcMainOn);
+
+    const ipcMainEvents = container.get<IpcMainEvents>(IpcMainEvents);
+    container.bind<IPCHandle>(IPCHandle).toConstantValue(ipcMainEvents.handle.bind(ipcMainEvents));
+    container.bind<IPCMainOn>(IPCMainOn).toConstantValue(ipcMainEvents.on.bind(ipcMainEvents));
+
+    ipcMainEvents.handle('extension-system:isReady', async (): Promise<boolean> => {
+      return this.isReady;
+    });
+
+    ipcMainEvents.handle('extension-system:isExtensionsStarted', async (): Promise<boolean> => {
+      return this.isExtensionsStarted;
+    });
+
     container.bind<TrayMenu>(TrayMenu).toConstantValue(this.trayMenu);
     container.bind<IconRegistry>(IconRegistry).toSelf().inSingletonScope();
     const directoryStrategy = new DirectoryStrategy();
@@ -833,76 +817,79 @@ export class PluginSystem {
 
     await this.setupSecurityRestrictionsOnLinks(messageBox);
 
-    this.ipcHandle('tasks:clear-all', async (): Promise<void> => {
+    ipcMainEvents.handle('tasks:clear-all', async (): Promise<void> => {
       return taskManager.clearTasks();
     });
 
-    this.ipcHandle('tasks:clear', async (_listener, taskId: string): Promise<void> => {
+    ipcMainEvents.handle('tasks:clear', async (_listener, taskId: string): Promise<void> => {
       return taskManager.getTask(taskId).dispose();
     });
 
-    this.ipcHandle('tasks:execute', async (_listener, taskId: string): Promise<void> => {
+    ipcMainEvents.handle('tasks:execute', async (_listener, taskId: string): Promise<void> => {
       return taskManager.execute(taskId);
     });
 
-    this.ipcHandle('container-provider-registry:listContainers', async (): Promise<ContainerInfo[]> => {
+    ipcMainEvents.handle('container-provider-registry:listContainers', async (): Promise<ContainerInfo[]> => {
       return containerProviderRegistry.listContainers();
     });
 
-    this.ipcHandle('container-provider-registry:listSecrets', async (): Promise<Array<SecretInfo>> => {
+    ipcMainEvents.handle('container-provider-registry:listSecrets', async (): Promise<Array<SecretInfo>> => {
       return containerProviderRegistry.listSecrets();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:removeSecret',
       async (_listener, engineId: string, secretId: string): Promise<void> => {
         return containerProviderRegistry.removeSecret(engineId, secretId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:inspectSecret',
       async (_listener, engineId: string, secretId: string): Promise<SecretInfo> => {
         return containerProviderRegistry.inspectSecret(engineId, secretId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createSecret',
       async (_listener, options: SecretCreateOptions): Promise<SecretCreateResult> => {
         return containerProviderRegistry.createSecret(options);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:listSimpleContainersByLabel',
       async (_listener, label: string, key: string): Promise<SimpleContainerInfo[]> => {
         return containerProviderRegistry.listSimpleContainersByLabel(label, key);
       },
     );
 
-    this.ipcHandle('container-provider-registry:listSimpleContainers', async (): Promise<SimpleContainerInfo[]> => {
-      return containerProviderRegistry.listSimpleContainers();
-    });
-    this.ipcHandle(
+    ipcMainEvents.handle(
+      'container-provider-registry:listSimpleContainers',
+      async (): Promise<SimpleContainerInfo[]> => {
+        return containerProviderRegistry.listSimpleContainers();
+      },
+    );
+    ipcMainEvents.handle(
       'container-provider-registry:listImages',
       async (_listener, options?: ListImagesOptions): Promise<ImageInfo[]> => {
         return containerProviderRegistry.listImages(options);
       },
     );
-    this.ipcHandle('container-provider-registry:listPods', async (): Promise<PodInfo[]> => {
+    ipcMainEvents.handle('container-provider-registry:listPods', async (): Promise<PodInfo[]> => {
       return containerProviderRegistry.listPods();
     });
-    this.ipcHandle('container-provider-registry:listNetworks', async (): Promise<NetworkInspectInfo[]> => {
+    ipcMainEvents.handle('container-provider-registry:listNetworks', async (): Promise<NetworkInspectInfo[]> => {
       return containerProviderRegistry.listNetworks();
     });
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:removeNetwork',
       async (_listener, engine: string, networkId: string): Promise<void> => {
         return containerProviderRegistry.removeNetwork(engine, networkId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:updateNetwork',
       async (
         _listener,
@@ -914,7 +901,7 @@ export class PluginSystem {
         return containerProviderRegistry.updateNetwork(engineId, networkId, addDNSServers, removeDNSServers);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createNetwork',
       async (
         _listener,
@@ -924,37 +911,37 @@ export class PluginSystem {
         return containerProviderRegistry.createNetwork(providerContainerConnectionInfo, options);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:inspectNetwork',
       async (_listener, engine: string, networkId: string): Promise<NetworkInspectInfo> => {
         return containerProviderRegistry.inspectNetwork(engine, networkId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getNetworkDrivers',
       async (_listener, providerContainerConnectionInfo: ProviderContainerConnectionInfo): Promise<string[]> => {
         return containerProviderRegistry.getNetworkDrivers(providerContainerConnectionInfo);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:listVolumes',
       async (_listener, fetchUsage: boolean): Promise<VolumeListInfo[]> => {
         return containerProviderRegistry.listVolumes(fetchUsage);
       },
     );
 
-    this.ipcHandle('container-provider-registry:reconnectContainerProviders', async (): Promise<void> => {
+    ipcMainEvents.handle('container-provider-registry:reconnectContainerProviders', async (): Promise<void> => {
       return containerProviderRegistry.reconnectContainerProviders();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pingContainerEngine',
       async (_listener, providerContainerConnectionInfo: ProviderContainerConnectionInfo): Promise<unknown> => {
         return containerProviderRegistry.pingContainerEngine(providerContainerConnectionInfo);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:listContainersFromEngine',
       async (
         _listener,
@@ -964,27 +951,27 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pruneVolumes',
       async (_listener, engine: string): Promise<Dockerode.PruneVolumesInfo> => {
         return containerProviderRegistry.pruneVolumes(engine);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getVolumeInspect',
       async (_listener, engine: string, volumeName: string): Promise<VolumeInspectInfo> => {
         return containerProviderRegistry.getVolumeInspect(engine, volumeName);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:removeVolume',
       async (_listener, engine: string, volumeName: string): Promise<void> => {
         return containerProviderRegistry.removeVolume(engine, volumeName);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:replicatePodmanContainer',
       async (
         _listener,
@@ -996,7 +983,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createPod',
       async (
         _listener,
@@ -1005,34 +992,34 @@ export class PluginSystem {
         return containerProviderRegistry.createPod(createOptions);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:startPod',
       async (_listener, engine: string, podId: string): Promise<void> => {
         return containerProviderRegistry.startPod(engine, podId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:unpausePod',
       async (_listener, engine: string, podId: string): Promise<void> => {
         return containerProviderRegistry.unpausePod(engine, podId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:restartPod',
       async (_listener, engine: string, podId: string): Promise<void> => {
         return containerProviderRegistry.restartPod(engine, podId);
       },
     );
-    this.ipcHandle('kubernetes-client:restartPod', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:restartPod', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.restartPod(name);
     });
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:stopPod',
       async (_listener, engine: string, podId: string): Promise<void> => {
         return containerProviderRegistry.stopPod(engine, podId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:removePod',
       async (_listener, engine: string, podId: string): Promise<void> => {
         return containerProviderRegistry.removePod(engine, podId);
@@ -1040,35 +1027,35 @@ export class PluginSystem {
     );
 
     // manifest
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createManifest',
       async (_listener, manifestOptions: ManifestCreateOptions): Promise<{ engineId: string; Id: string }> => {
         return containerProviderRegistry.createManifest(manifestOptions);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pushManifest',
       async (_listener, manifestOptions: ManifestPushOptions): Promise<void> => {
         return containerProviderRegistry.pushManifest(manifestOptions);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:inspectManifest',
       async (_listener, engine: string, manifestId: string): Promise<ManifestInspectInfo> => {
         return containerProviderRegistry.inspectManifest(engine, manifestId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:removeManifest',
       async (_listener, engine: string, manifestId: string): Promise<void> => {
         return containerProviderRegistry.removeManifest(engine, manifestId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:generatePodmanKube',
       async (_listener, engine: string, names: string[]): Promise<string> => {
         const kubeGenerator = kubeGeneratorRegistry.getKubeGenerator();
@@ -1085,7 +1072,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-generator-registry:generateKube',
       async (
         _listener,
@@ -1099,7 +1086,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:playKube',
       async (
         _listener,
@@ -1137,67 +1124,67 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:startContainer',
       async (_listener, engine: string, containerId: string): Promise<void> => {
         return containerProviderRegistry.startContainer(engine, containerId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:unpauseContainer',
       async (_listener, engine: string, containerId: string): Promise<void> => {
         return containerProviderRegistry.unpauseContainer(engine, containerId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:stopContainer',
       async (_listener, engine: string, containerId: string): Promise<void> => {
         return containerProviderRegistry.stopContainer(engine, containerId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:deleteContainer',
       async (_listener, engine: string, containerId: string): Promise<void> => {
         return containerProviderRegistry.deleteContainer(engine, containerId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:deleteImage',
       async (_listener, engine: string, imageId: string): Promise<void> => {
         return containerProviderRegistry.deleteImage(engine, imageId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:tagImage',
       async (_listener, engine: string, imageTag: string, repo: string, tag?: string): Promise<void> => {
         return containerProviderRegistry.tagImage(engine, imageTag, repo, tag);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getImageInspect',
       async (_listener, engine: string, imageId: string): Promise<ImageInspectInfo> => {
         return containerProviderRegistry.getImageInspect(engine, imageId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getImageHistory',
       async (_listener, engine: string, imageId: string): Promise<HistoryInfo[]> => {
         return containerProviderRegistry.getImageHistory(engine, imageId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getContainerInspect',
       async (_listener, engine: string, containerId: string): Promise<ContainerInspectInfo> => {
         return containerProviderRegistry.getContainerInspect(engine, containerId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getPodInspect',
       async (_listener, engine: string, podId: string): Promise<PodInspectInfo> => {
         return containerProviderRegistry.getPodInspect(engine, podId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:getContainerStats',
       async (_listener, engine: string, containerId: string, onDataId: number): Promise<number> => {
         return containerProviderRegistry.getContainerStats(engine, containerId, (stats: ContainerStatsInfo) => {
@@ -1206,74 +1193,74 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:stopContainerStats',
       async (_listener, containerStatsId: number): Promise<void> => {
         return containerProviderRegistry.stopContainerStats(containerStatsId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pruneContainers',
       async (_listener, engine: string): Promise<Dockerode.PruneContainersInfo> => {
         return containerProviderRegistry.pruneContainers(engine);
       },
     );
 
-    this.ipcHandle('container-provider-registry:prunePods', async (_listener, engine: string): Promise<void> => {
+    ipcMainEvents.handle('container-provider-registry:prunePods', async (_listener, engine: string): Promise<void> => {
       return containerProviderRegistry.prunePods(engine);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pruneImages',
       async (_listener, engine: string, all: boolean): Promise<void> => {
         return containerProviderRegistry.pruneImages(engine, all);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:restartContainer',
       async (_listener, engine: string, containerId: string): Promise<void> => {
         return containerProviderRegistry.restartContainer(engine, containerId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:restartContainersByLabel',
       async (_listener, engine: string, label: string, key: string): Promise<void> => {
         return containerProviderRegistry.restartContainersByLabel(engine, label, key);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:startContainersByLabel',
       async (_listener, engine: string, label: string, key: string): Promise<void> => {
         return containerProviderRegistry.startContainersByLabel(engine, label, key);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:stopContainersByLabel',
       async (_listener, engine: string, label: string, key: string): Promise<void> => {
         return containerProviderRegistry.stopContainersByLabel(engine, label, key);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:deleteContainersByLabel',
       async (_listener, engine: string, label: string, key: string): Promise<void> => {
         return containerProviderRegistry.deleteContainersByLabel(engine, label, key);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createAndStartContainer',
       async (_listener, engine: string, options: ContainerCreateOptions): Promise<{ id: string }> => {
         return containerProviderRegistry.createContainer(engine, options);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:createVolume',
       async (
         _listener,
@@ -1284,7 +1271,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:resolveShortnameImage',
       async (
         _listener,
@@ -1295,7 +1282,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:resolveImage',
       async (
         _listener,
@@ -1306,7 +1293,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pullImage',
       async (
         _listener,
@@ -1351,7 +1338,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:checkImageUpdateStatus',
       async (
         _listener,
@@ -1363,7 +1350,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:updateImages',
       async (_listener, images: ImageUpdateInfo[], cancellableTokenId?: number): Promise<ImageUpdateResult[]> => {
         const abortController = this.createAbortControllerOnCancellationToken(
@@ -1409,7 +1396,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:pushImage',
       async (_listener, engine: string, imageId: string, callbackId: number): Promise<void> => {
         const msgName = 'container-provider-registry:pushImage-onData';
@@ -1430,7 +1417,7 @@ export class PluginSystem {
           });
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:logsContainer',
       async (
         _listener,
@@ -1472,7 +1459,7 @@ export class PluginSystem {
       number,
       { write: (param: string) => void; resize: (w: number, h: number) => void }
     >();
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:shellInContainer',
       async (_listener, engine: string, containerId: string, onDataId: number): Promise<number> => {
         // provide the data content to the remote side
@@ -1497,7 +1484,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:shellInContainerSend',
       async (_listener, onDataId: number, content: string): Promise<void> => {
         const callback = containerProviderRegistryShellInContainerSendCallback.get(onDataId);
@@ -1507,7 +1494,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:shellInContainerResize',
       async (_listener, onDataId: number, width: number, height: number): Promise<void> => {
         const callback = containerProviderRegistryShellInContainerSendCallback.get(onDataId);
@@ -1525,7 +1512,7 @@ export class PluginSystem {
         close: () => void;
       }
     >();
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:shellInProviderConnection',
       async (
         _listener,
@@ -1555,7 +1542,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:shellInProviderConnectionSend',
       async (_listener, onDataId: number, content: string): Promise<void> => {
         const callback = providerRegistryShellInProviderConnectionSendCallback.get(onDataId);
@@ -1565,7 +1552,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:shellInProviderConnectionResize',
       async (
         _listener,
@@ -1579,7 +1566,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:shellInProviderConnectionClose',
       async (_listener, onDataId: number): Promise<void> => {
         const callback = providerRegistryShellInProviderConnectionSendCallback.get(onDataId);
@@ -1588,7 +1575,7 @@ export class PluginSystem {
     );
 
     const containerProviderRegistryAttachContainerSendCallback = new Map<number, (param: string) => void>();
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:attachContainer',
       async (_listener, engine: string, containerId: string, onDataId: number): Promise<number> => {
         // provide the data content to the remote side
@@ -1613,7 +1600,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:attachContainerSend',
       async (_listener, onDataId: number, content: string): Promise<void> => {
         const callback = containerProviderRegistryAttachContainerSendCallback.get(onDataId);
@@ -1623,7 +1610,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:buildImage',
       async (
         _listener,
@@ -1701,7 +1688,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:exportContainer',
       async (_listener, engine: string, options: ContainerExportOptions): Promise<void> => {
         // create task
@@ -1731,7 +1718,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:importContainer',
       async (_listener, options: ContainerImportOptions): Promise<void> => {
         // create task
@@ -1752,7 +1739,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:saveImages',
       async (_listener, options: ImagesSaveOptions): Promise<void> => {
         // create task
@@ -1773,7 +1760,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'container-provider-registry:loadImages',
       async (_listener, options: ImageLoadOptions): Promise<void> => {
         // create task
@@ -1794,11 +1781,11 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('status-bar:getStatusBarEntries', async (): Promise<StatusBarEntryDescriptor[]> => {
+    ipcMainEvents.handle('status-bar:getStatusBarEntries', async (): Promise<StatusBarEntryDescriptor[]> => {
       return statusBarRegistry.getStatusBarEntries();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'status-bar:executeStatusBarEntryCommand',
       async (
         _,
@@ -1810,31 +1797,31 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('app:update', async (): Promise<void> => {
+    ipcMainEvents.handle('app:update', async (): Promise<void> => {
       await commandRegistry.executeCommand('update');
     });
 
-    this.ipcHandle('app:update-available', async (): Promise<boolean> => {
+    ipcMainEvents.handle('app:update-available', async (): Promise<boolean> => {
       return podmanDesktopUpdater.updateAvailable();
     });
 
-    this.ipcHandle('app:get-release-notes', async (): Promise<ReleaseNotesInfo> => {
+    ipcMainEvents.handle('app:get-release-notes', async (): Promise<ReleaseNotesInfo> => {
       return podmanDesktopUpdater.getReleaseNotes();
     });
 
-    this.ipcHandle('app:getTitleBarText', async (_listener): Promise<string> => {
+    ipcMainEvents.handle('app:getTitleBarText', async (_listener): Promise<string> => {
       return product.name;
     });
 
-    this.ipcHandle('app:getAppRepository', async (_listener): Promise<string | undefined> => {
+    ipcMainEvents.handle('app:getAppRepository', async (_listener): Promise<string | undefined> => {
       return rootPackage.repository;
     });
 
-    this.ipcHandle('provider-registry:getProviderInfos', async (): Promise<ProviderInfo[]> => {
+    ipcMainEvents.handle('provider-registry:getProviderInfos', async (): Promise<ProviderInfo[]> => {
       return providerRegistry.getProviderInfos();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:cleanup',
       async (_listener, providerIds: string[], loggerId: string, tokenId: number): Promise<void> => {
         const logger = this.getLogHandler('provider-registry:cleanup-onData', loggerId);
@@ -1846,22 +1833,25 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('cli-tool-registry:getCliToolInfos', async (): Promise<CliToolInfo[]> => {
+    ipcMainEvents.handle('cli-tool-registry:getCliToolInfos', async (): Promise<CliToolInfo[]> => {
       return cliToolRegistry.getCliToolInfos();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'troubleshooting:saveLogs',
       async (_listener, consoleLogs: { logType: LogType; message: string }[]): Promise<string[]> => {
         return troubleshooting.saveLogs(consoleLogs);
       },
     );
 
-    this.ipcHandle('cli-tool-registry:selectCliToolVersionToUpdate', async (_listener, id: string): Promise<string> => {
-      return cliToolRegistry.selectCliToolVersionToUpdate(id);
-    });
+    ipcMainEvents.handle(
+      'cli-tool-registry:selectCliToolVersionToUpdate',
+      async (_listener, id: string): Promise<string> => {
+        return cliToolRegistry.selectCliToolVersionToUpdate(id);
+      },
+    );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'cli-tool-registry:updateCliTool',
       async (_listener, id: string, version: string, loggerId: string): Promise<void> => {
         const logger = this.getLogHandler('provider-registry:updateCliTool-onData', loggerId);
@@ -1896,14 +1886,14 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'cli-tool-registry:selectCliToolVersionToInstall',
       async (_listener, id: string, latest = true): Promise<string> => {
         return cliToolRegistry.selectCliToolVersionToInstall(id, latest);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'cli-tool-registry:installCliTool',
       async (_listener, id: string, versionToInstall: string, loggerId: string): Promise<void> => {
         const logger = this.getLogHandler('provider-registry:installCliTool-onData', loggerId);
@@ -1938,7 +1928,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'cli-tool-registry:uninstallCliTool',
       async (_listener, id: string, loggerId: string): Promise<void> => {
         const logger = this.getLogHandler('provider-registry:installCliTool-onData', loggerId);
@@ -1973,29 +1963,29 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('menu-registry:getContributedMenus', async (_, context: string): Promise<Menu[]> => {
+    ipcMainEvents.handle('menu-registry:getContributedMenus', async (_, context: string): Promise<Menu[]> => {
       return menuRegistry.getContributedMenus(context);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kube-generator-registry:getKubeGeneratorsInfos',
       async (_, selector?: KubernetesGeneratorSelector): Promise<KubernetesGeneratorInfo[]> => {
         return kubeGeneratorRegistry.getKubeGeneratorsInfos(selector);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'command-registry:executeCommand',
       async (_, command: string, ...args: unknown[]): Promise<unknown> => {
         return commandRegistry.executeCommand(command, ...args);
       },
     );
 
-    this.ipcHandle('clipboard:writeText', async (_, text: string): Promise<void> => {
+    ipcMainEvents.handle('clipboard:writeText', async (_, text: string): Promise<void> => {
       return clipboard.writeText(text);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:onDidUpdateProviderStatus',
       async (_, providerInternalId: string, onDidUpdateProviderStatusCallbackIdnumber: number): Promise<void> => {
         return providerRegistry.onDidUpdateProviderStatus(providerInternalId, (providerInfo: ProviderInfo) => {
@@ -2008,22 +1998,22 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:getProviderDetectionChecks',
       async (_, providerInternalId: string): Promise<containerDesktopAPI.ProviderDetectionCheck[]> => {
         return providerRegistry.getProviderDetectionChecks(providerInternalId);
       },
     );
 
-    this.ipcHandle('provider-registry:updateProvider', async (_, providerInternalId: string): Promise<void> => {
+    ipcMainEvents.handle('provider-registry:updateProvider', async (_, providerInternalId: string): Promise<void> => {
       return providerRegistry.updateProvider(providerInternalId);
     });
 
-    this.ipcHandle('provider-registry:installProvider', async (_, providerInternalId: string): Promise<void> => {
+    ipcMainEvents.handle('provider-registry:installProvider', async (_, providerInternalId: string): Promise<void> => {
       return providerRegistry.installProvider(providerInternalId);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:runInstallPreflightChecks',
       async (_, providerInternalId: string, callbackId: number): Promise<boolean> => {
         const callback: PreflightChecksCallback = {
@@ -2044,7 +2034,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:runUpdatePreflightChecks',
       async (_, providerInternalId: string, callbackId: number): Promise<boolean> => {
         const callback: PreflightChecksCallback = {
@@ -2065,27 +2055,30 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('provider-registry:startProvider', async (_, providerInternalId: string): Promise<void> => {
+    ipcMainEvents.handle('provider-registry:startProvider', async (_, providerInternalId: string): Promise<void> => {
       return providerRegistry.startProvider(providerInternalId);
     });
 
-    this.ipcHandle('provider-registry:initializeProvider', async (_, providerInternalId: string): Promise<void> => {
-      return providerRegistry.initializeProvider(providerInternalId);
-    });
+    ipcMainEvents.handle(
+      'provider-registry:initializeProvider',
+      async (_, providerInternalId: string): Promise<void> => {
+        return providerRegistry.initializeProvider(providerInternalId);
+      },
+    );
 
-    this.ipcHandle('system:get-free-port', async (_, port: number): Promise<number> => {
+    ipcMainEvents.handle('system:get-free-port', async (_, port: number): Promise<number> => {
       return getFreePort(port);
     });
 
-    this.ipcHandle('system:get-free-port-range', async (_, rangeSize: number): Promise<string> => {
+    ipcMainEvents.handle('system:get-free-port-range', async (_, rangeSize: number): Promise<string> => {
       return getFreePortRange(rangeSize);
     });
 
-    this.ipcHandle('system:is-port-free', async (_, port: number): Promise<boolean> => {
+    ipcMainEvents.handle('system:is-port-free', async (_, port: number): Promise<boolean> => {
       return isFreePort(port);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:startReceiveLogs',
       async (
         _listener,
@@ -2113,7 +2106,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:stopReceiveLogs',
       async (
         _listener,
@@ -2130,21 +2123,21 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'showInputBox:value',
       async (_listener, id: number, value: string | undefined, error?: string): Promise<void> => {
         return inputQuickPickRegistry.onInputBoxValueEntered(id, value, error);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'showQuickPick:values',
       async (_listener, id: number, indexes: number[] | undefined): Promise<void> => {
         return inputQuickPickRegistry.onQuickPickValuesSelected(id, indexes);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'showInputBox:validate',
       async (
         _listener,
@@ -2155,65 +2148,71 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('showQuickPick:onSelect', async (_listener, id: number, selectedId: number): Promise<void> => {
+    ipcMainEvents.handle('showQuickPick:onSelect', async (_listener, id: number, selectedId: number): Promise<void> => {
       return inputQuickPickRegistry.onDidSelectQuickPickItem(id, selectedId);
     });
 
-    this.ipcHandle('showMessageBox', async (_listener, options: MessageBoxOptions): Promise<MessageBoxReturnValue> => {
-      return messageBox.showMessageBox(options);
-    });
+    ipcMainEvents.handle(
+      'showMessageBox',
+      async (_listener, options: MessageBoxOptions): Promise<MessageBoxReturnValue> => {
+        return messageBox.showMessageBox(options);
+      },
+    );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'showMessageBox:onSelect',
       async (_listener, id: number, index: number | undefined, dropdownIndex?: number): Promise<void> => {
         return messageBox.onDidSelectButton(id, index, dropdownIndex);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'util:createHash',
       async (_listener, input: string, algorithm: string = 'sha512'): Promise<string> => {
         return createHash(algorithm, input);
       },
     );
 
-    this.ipcHandle('customPick:values', async (_listener, id: number, indexes: number[]): Promise<void> => {
+    ipcMainEvents.handle('customPick:values', async (_listener, id: number, indexes: number[]): Promise<void> => {
       return customPickRegistry.onConfirmSelection(id, indexes);
     });
 
-    this.ipcHandle('customPick:close', async (_listener, id: number): Promise<void> => {
+    ipcMainEvents.handle('customPick:close', async (_listener, id: number): Promise<void> => {
       return customPickRegistry.onClose(id);
     });
 
-    this.ipcHandle('image-registry:getRegistries', async (): Promise<readonly containerDesktopAPI.Registry[]> => {
+    ipcMainEvents.handle('image-registry:getRegistries', async (): Promise<readonly containerDesktopAPI.Registry[]> => {
       return imageRegistry.getRegistries();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:getSuggestedRegistries',
       async (): Promise<containerDesktopAPI.RegistrySuggestedProvider[]> => {
         return imageRegistry.getSuggestedRegistries();
       },
     );
 
-    this.ipcHandle('image-registry:hasAuthconfigForImage', async (_listener, imageName: string): Promise<boolean> => {
-      if (imageName.indexOf(',') !== -1) {
-        const allImageNames = imageName.split(',');
-        let hasAuth = false;
-        for (const imageName of allImageNames) {
-          hasAuth = hasAuth || imageRegistry.getAuthconfigForImage(imageName) !== undefined;
+    ipcMainEvents.handle(
+      'image-registry:hasAuthconfigForImage',
+      async (_listener, imageName: string): Promise<boolean> => {
+        if (imageName.indexOf(',') !== -1) {
+          const allImageNames = imageName.split(',');
+          let hasAuth = false;
+          for (const imageName of allImageNames) {
+            hasAuth = hasAuth || imageRegistry.getAuthconfigForImage(imageName) !== undefined;
+          }
+          return hasAuth;
         }
-        return hasAuth;
-      }
-      const authconfig = imageRegistry.getAuthconfigForImage(imageName);
-      return authconfig !== undefined;
-    });
+        const authconfig = imageRegistry.getAuthconfigForImage(imageName);
+        return authconfig !== undefined;
+      },
+    );
 
-    this.ipcHandle('image-registry:getProviderNames', async (): Promise<string[]> => {
+    ipcMainEvents.handle('image-registry:getProviderNames', async (): Promise<string[]> => {
       return imageRegistry.getProviderNames();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:unregisterRegistry',
       async (_listener, registry: containerDesktopAPI.Registry): Promise<void> => {
         return imageRegistry.unregisterRegistry(registry);
@@ -2221,7 +2220,7 @@ export class PluginSystem {
     );
 
     // Check credentials for a registry
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:checkCredentials',
       async (_listener, registryCreateOptions: containerDesktopAPI.RegistryCreateOptions): Promise<void> => {
         return imageRegistry.checkCredentials(
@@ -2232,7 +2231,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:createRegistry',
       async (
         _listener,
@@ -2243,55 +2242,55 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:updateRegistry',
       async (_listener, registry: containerDesktopAPI.Registry): Promise<void> => {
         await imageRegistry.updateRegistry(registry);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:searchImages',
       async (_listener, options: ImageSearchOptions): Promise<ImageSearchResult[]> => {
         return imageRegistry.searchImages(options);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-registry:listImageTags',
       async (_listener, options: ImageTagsListOptions): Promise<string[]> => {
         return imageRegistry.listImageTags(options);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'authentication-provider-registry:getAuthenticationProvidersInfo',
       async (): Promise<readonly AuthenticationProviderInfo[]> => {
         return authentication.getAuthenticationProvidersInfo();
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'authentication-provider-registry:requestAuthenticationProviderSignOut',
       async (_listener, providerId: string, sessionId): Promise<void> => {
         return authentication.signOut(providerId, sessionId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'authentication-provider-registry:requestAuthenticationProviderSignIn',
       async (_listener, requestId: string): Promise<void> => {
         await authentication.executeSessionRequest(requestId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'configuration-registry:getConfigurationProperties',
       async (): Promise<Record<string, IConfigurationPropertyRecordedSchema>> => {
         return configurationRegistry.getConfigurationProperties();
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'configuration-registry:getConfigurationValue',
       async <T>(
         _listener: Electron.IpcMainInvokeEvent,
@@ -2306,7 +2305,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'list-organizer-registry:loadListConfig',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2317,14 +2316,14 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'list-organizer-registry:saveListConfig',
       async (_listener: Electron.IpcMainInvokeEvent, key: string, items: ListOrganizerItem[]): Promise<void> => {
         return listOrganizerRegistry.saveListConfig(key, items);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'list-organizer-registry:resetListConfig',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2335,7 +2334,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'configuration-registry:updateConfigurationValue',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2347,7 +2346,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'experimental-configuration-manager:updateExperimentalConfigurationValue',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2359,7 +2358,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'experimental-configuration-manager:isExperimentalConfigurationEnabled',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2370,7 +2369,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'experimental-configuration-manager:enableExperimentalConfiguration',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2381,7 +2380,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'experimental-configuration-manager:disableExperimentalConfiguration',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2392,97 +2391,97 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('contributions:listContributions', async (): Promise<ContributionInfo[]> => {
+    ipcMainEvents.handle('contributions:listContributions', async (): Promise<ContributionInfo[]> => {
       return contributionManager.listContributions();
     });
 
-    this.ipcHandle('extension-loader:listExtensions', async (): Promise<ExtensionInfo[]> => {
+    ipcMainEvents.handle('extension-loader:listExtensions', async (): Promise<ExtensionInfo[]> => {
       return this.extensionLoader.listExtensions();
     });
 
-    this.ipcHandle('featured:getFeaturedExtensions', async (): Promise<FeaturedExtension[]> => {
+    ipcMainEvents.handle('featured:getFeaturedExtensions', async (): Promise<FeaturedExtension[]> => {
       return featured.getFeaturedExtensions();
     });
 
-    this.ipcHandle('recommended:getExtensionBanners', async (): Promise<ExtensionBanner[]> => {
+    ipcMainEvents.handle('recommended:getExtensionBanners', async (): Promise<ExtensionBanner[]> => {
       return recommendationsRegistry.getExtensionBanners();
     });
 
-    this.ipcHandle('recommended:getRegistries', async (): Promise<RecommendedRegistry[]> => {
+    ipcMainEvents.handle('recommended:getRegistries', async (): Promise<RecommendedRegistry[]> => {
       return recommendationsRegistry.getRegistries();
     });
 
-    this.ipcHandle('catalog:getExtensions', async (): Promise<CatalogExtension[]> => {
+    ipcMainEvents.handle('catalog:getExtensions', async (): Promise<CatalogExtension[]> => {
       return extensionsCatalog.getExtensions();
     });
 
-    this.ipcHandle('catalog:refreshExtensions', async (): Promise<void> => {
+    ipcMainEvents.handle('catalog:refreshExtensions', async (): Promise<void> => {
       return extensionsCatalog.refreshCatalog();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'catalog:fetchReadme',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string): Promise<string> => {
         return extensionsCatalog.fetchReadme(extensionId);
       },
     );
 
-    this.ipcHandle('documentation:getItems', async (): Promise<DocumentationInfo[]> => {
+    ipcMainEvents.handle('documentation:getItems', async (): Promise<DocumentationInfo[]> => {
       return documentationService.getDocumentationItems();
     });
 
-    this.ipcHandle('documentation:refresh', async (): Promise<void> => {
+    ipcMainEvents.handle('documentation:refresh', async (): Promise<void> => {
       return documentationService.refreshDocumentation();
     });
 
-    this.ipcHandle('commands:getCommandPaletteCommands', async (): Promise<CommandInfo[]> => {
+    ipcMainEvents.handle('commands:getCommandPaletteCommands', async (): Promise<CommandInfo[]> => {
       return commandRegistry.getCommandPaletteCommands();
     });
 
-    this.ipcHandle('commands:getCommandPaletteSearchOptions', async (): Promise<CommandPaletteSearchOption[]> => {
+    ipcMainEvents.handle('commands:getCommandPaletteSearchOptions', async (): Promise<CommandPaletteSearchOption[]> => {
       return commandRegistry.getCommandPaletteSearchOptions();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-loader:stopExtension',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string): Promise<void> => {
         return this.extensionLoader.stopExtension(extensionId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-loader:startExtension',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string): Promise<void> => {
         return this.extensionLoader.startExtension(extensionId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-updater:updateExtension',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string, ociUri: string): Promise<void> => {
         return extensionsUpdater.updateExtension(extensionId, ociUri);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-loader:removeExtension',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string): Promise<void> => {
         return this.extensionLoader.removeExtensionPerUserRequest(extensionId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-loader:ensureExtensionIsEnabled',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string): Promise<void> => {
         return this.extensionLoader.ensureExtensionIsEnabled(extensionId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-loader:setExtensionAutoUpdate',
       async (_listener: Electron.IpcMainInvokeEvent, extensionId: string, enabled: boolean): Promise<void> => {
         return this.extensionLoader.setExtensionAutoUpdate(extensionId, enabled);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'shell:openExternal',
       async (_listener: Electron.IpcMainInvokeEvent, link: string): Promise<void> => {
         if (securityRestrictionCurrentHandler.handler) {
@@ -2493,40 +2492,40 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('os:getPlatform', async (): Promise<string> => {
+    ipcMainEvents.handle('os:getPlatform', async (): Promise<string> => {
       return os.platform();
     });
-    this.ipcHandle('os:getArch', async (): Promise<string> => {
+    ipcMainEvents.handle('os:getArch', async (): Promise<string> => {
       return os.arch();
     });
-    this.ipcHandle('os:getHostname', async (): Promise<string> => {
+    ipcMainEvents.handle('os:getHostname', async (): Promise<string> => {
       return os.hostname();
     });
-    this.ipcHandle('os:getHostFreeDiskSize', async (): Promise<number> => {
+    ipcMainEvents.handle('os:getHostFreeDiskSize', async (): Promise<number> => {
       return (await checkDiskSpace(os.homedir())).free;
     });
-    this.ipcHandle('os:getHostMemory', async (): Promise<number> => {
+    ipcMainEvents.handle('os:getHostMemory', async (): Promise<number> => {
       return os.totalmem();
     });
-    this.ipcHandle('os:getHostCpu', async (): Promise<number> => {
+    ipcMainEvents.handle('os:getHostCpu', async (): Promise<number> => {
       return os.cpus().length;
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:startProviderLifecycle',
       async (_listener: Electron.IpcMainInvokeEvent, providerId: string): Promise<void> => {
         return providerRegistry.startProviderLifecycle(providerId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:stopProviderLifecycle',
       async (_listener: Electron.IpcMainInvokeEvent, providerId: string): Promise<void> => {
         return providerRegistry.stopProviderLifecycle(providerId);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'proxy:updateSettings',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2536,22 +2535,22 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'proxy:setState',
       async (_listener: Electron.IpcMainInvokeEvent, state: ProxyState): Promise<void> => {
         return proxy.setState(state);
       },
     );
 
-    this.ipcHandle('proxy:getSettings', async (): Promise<containerDesktopAPI.ProxySettings | undefined> => {
+    ipcMainEvents.handle('proxy:getSettings', async (): Promise<containerDesktopAPI.ProxySettings | undefined> => {
       return proxy.proxy;
     });
 
-    this.ipcHandle('proxy:getState', async (): Promise<ProxyState> => {
+    ipcMainEvents.handle('proxy:getState', async (): Promise<ProxyState> => {
       return proxy.getState();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:startProviderConnectionLifecycle',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2587,7 +2586,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:stopProviderConnectionLifecycle',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2623,7 +2622,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:restartProviderConnectionLifecycle',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2659,7 +2658,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:editProviderConnectionLifecycle',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2705,7 +2704,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:deleteProviderConnectionLifecycle',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2747,7 +2746,7 @@ export class PluginSystem {
       taskManager,
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:createContainerProviderConnection',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2770,7 +2769,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:auditConnectionParameters',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2781,7 +2780,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:createKubernetesProviderConnection',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2804,7 +2803,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'provider-registry:createVmProviderConnection',
       async (
         _listener: Electron.IpcMainInvokeEvent,
@@ -2827,29 +2826,32 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('kubernetes-client:createPod', async (_listener, namespace: string, pod: V1Pod): Promise<V1Pod> => {
-      return kubernetesClient.createPod(namespace, pod);
-    });
+    ipcMainEvents.handle(
+      'kubernetes-client:createPod',
+      async (_listener, namespace: string, pod: V1Pod): Promise<V1Pod> => {
+        return kubernetesClient.createPod(namespace, pod);
+      },
+    );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:createService',
       async (_listener, namespace: string, service: V1Service): Promise<V1Service> => {
         return kubernetesClient.createService(namespace, service);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:createIngress',
       async (_listener, namespace: string, ingress: V1Ingress): Promise<V1Ingress> => {
         return kubernetesClient.createIngress(namespace, ingress);
       },
     );
 
-    this.ipcHandle('kubernetes-client:listRoutes', async (): Promise<V1Route[]> => {
+    ipcMainEvents.handle('kubernetes-client:listRoutes', async (): Promise<V1Route[]> => {
       return kubernetesClient.listRoutes();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readPodLog',
       async (_listener, name: string, container: string, onDataId: number): Promise<void> => {
         return kubernetesClient.readPodLog(name, container, (name: string, data: string) => {
@@ -2858,217 +2860,229 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('kubernetes-client:deletePod', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deletePod', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deletePod(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteDeployment', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteDeployment', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteDeployment(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteConfigMap', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteConfigMap', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteConfigMap(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteCronJob', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteCronJob', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteCronJob(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteJob', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteJob', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteJob(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteSecret', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteSecret', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteSecret(name);
     });
 
-    this.ipcHandle('kubernetes-client:deletePersistentVolumeClaim', async (_listener, name: string): Promise<void> => {
-      return kubernetesClient.deletePersistentVolumeClaim(name);
-    });
+    ipcMainEvents.handle(
+      'kubernetes-client:deletePersistentVolumeClaim',
+      async (_listener, name: string): Promise<void> => {
+        return kubernetesClient.deletePersistentVolumeClaim(name);
+      },
+    );
 
-    this.ipcHandle('kubernetes-client:deleteIngress', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteIngress', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteIngress(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteRoute', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteRoute', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteRoute(name);
     });
 
-    this.ipcHandle('kubernetes-client:deleteService', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:deleteService', async (_listener, name: string): Promise<void> => {
       return kubernetesClient.deleteService(name);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedSecret',
       async (_listener, name: string, namespace: string): Promise<V1Secret | undefined> => {
         return kubernetesClient.readNamespacedSecret(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedCronJob',
       async (_listener, name: string, namespace: string): Promise<V1CronJob | undefined> => {
         return kubernetesClient.readNamespacedCronJob(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedJob',
       async (_listener, name: string, namespace: string): Promise<V1Job | undefined> => {
         return kubernetesClient.readNamespacedJob(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedPersistentVolumeClaim',
       async (_listener, name: string, namespace: string): Promise<V1PersistentVolumeClaim | undefined> => {
         return kubernetesClient.readNamespacedPersistentVolumeClaim(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedDeployment',
       async (_listener, name: string, namespace: string): Promise<V1Deployment | undefined> => {
         return kubernetesClient.readNamespacedDeployment(name, namespace);
       },
     );
 
-    this.ipcHandle('kubernetes-client:readNode', async (_listener, name: string): Promise<V1Node | undefined> => {
+    ipcMainEvents.handle('kubernetes-client:readNode', async (_listener, name: string): Promise<V1Node | undefined> => {
       return kubernetesClient.readNode(name);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedIngress',
       async (_listener, name: string, namespace: string): Promise<V1Ingress | undefined> => {
         return kubernetesClient.readNamespacedIngress(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedRoute',
       async (_listener, name: string, namespace: string): Promise<V1Route | undefined> => {
         return kubernetesClient.readNamespacedRoute(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedService',
       async (_listener, name: string, namespace: string): Promise<V1Service | undefined> => {
         return kubernetesClient.readNamespacedService(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:createResourcesFromFile',
       async (_listener, context: string, file: string, namespace: string): Promise<void> => {
         return kubernetesClient.createResourcesFromFile(context, file, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:applyResourcesFromFile',
       async (_listener, context: string, file: string, namespace?: string): Promise<KubernetesObject[]> => {
         return kubernetesClient.applyResourcesFromFile(context, file, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:applyResourcesFromYAML',
       async (_listener, context: string, yaml: string): Promise<KubernetesObject[]> => {
         return kubernetesClient.applyResourcesFromYAML(context, yaml);
       },
     );
 
-    this.ipcHandle('kubernetes-client:getPortForwards', async (_listener): Promise<ForwardConfig[]> => {
+    ipcMainEvents.handle('kubernetes-client:getPortForwards', async (_listener): Promise<ForwardConfig[]> => {
       return kubernetesClient.getPortForwards();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:createPortForward',
       async (_listener, options: ForwardOptions): Promise<ForwardConfig> => {
         return kubernetesClient.createPortForward(options);
       },
     );
 
-    this.ipcHandle('kubernetes-client:deletePortForward', async (_listener, config: ForwardConfig): Promise<void> => {
-      return kubernetesClient.deletePortForward(config);
-    });
+    ipcMainEvents.handle(
+      'kubernetes-client:deletePortForward',
+      async (_listener, config: ForwardConfig): Promise<void> => {
+        return kubernetesClient.deletePortForward(config);
+      },
+    );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'openshift-client:createRoute',
       async (_listener, namespace: string, route: V1Route): Promise<V1Route> => {
         return kubernetesClient.createOpenShiftRoute(namespace, route);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:listNamespacedPod',
       async (_listener, namespace: string, fieldSelector?: string, labelSelector?: string): Promise<V1PodList> => {
         return kubernetesClient.listNamespacedPod(namespace, fieldSelector, labelSelector);
       },
     );
 
-    this.ipcHandle('kubernetes-client:listNamespaces', async (): Promise<V1NamespaceList> => {
+    ipcMainEvents.handle('kubernetes-client:listNamespaces', async (): Promise<V1NamespaceList> => {
       return kubernetesClient.listNamespaces();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedPod',
       async (_listener, name: string, namespace: string): Promise<V1Pod | undefined> => {
         return kubernetesClient.readNamespacedPod(name, namespace);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:readNamespacedConfigMap',
       async (_listener, name: string, namespace: string): Promise<V1ConfigMap | undefined> => {
         return kubernetesClient.readNamespacedConfigMap(name, namespace);
       },
     );
 
-    this.ipcHandle('kubernetes-client:isAPIGroupSupported', async (_listener, group): Promise<boolean> => {
+    ipcMainEvents.handle('kubernetes-client:isAPIGroupSupported', async (_listener, group): Promise<boolean> => {
       return kubernetesClient.isAPIGroupSupported(group);
     });
 
-    this.ipcHandle('kubernetes-client:getCurrentContextName', async (): Promise<string | undefined> => {
+    ipcMainEvents.handle('kubernetes-client:getCurrentContextName', async (): Promise<string | undefined> => {
       return kubernetesClient.getCurrentContextName();
     });
 
-    this.ipcHandle('kubernetes-client:getContexts', async (): Promise<KubernetesContext[]> => {
+    ipcMainEvents.handle('kubernetes-client:getContexts', async (): Promise<KubernetesContext[]> => {
       return kubernetesClient.getContexts();
     });
 
-    this.ipcHandle('kubernetes-client:getDetailedContexts', async (): Promise<KubeContext[]> => {
+    ipcMainEvents.handle('kubernetes-client:getDetailedContexts', async (): Promise<KubeContext[]> => {
       return kubernetesClient.getDetailedContexts();
     });
 
-    this.ipcHandle('kubernetes-client:getClusters', async (): Promise<Cluster[]> => {
+    ipcMainEvents.handle('kubernetes-client:getClusters', async (): Promise<Cluster[]> => {
       return kubernetesClient.getClusters();
     });
 
-    this.ipcHandle('kubernetes-client:getUsers', async (): Promise<User[]> => {
+    ipcMainEvents.handle('kubernetes-client:getUsers', async (): Promise<User[]> => {
       return kubernetesClient.getUsers();
     });
 
-    this.ipcHandle('kubernetes-client:getCurrentNamespace', async (): Promise<string | undefined> => {
+    ipcMainEvents.handle('kubernetes-client:getCurrentNamespace', async (): Promise<string | undefined> => {
       return kubernetesClient.getCurrentNamespace();
     });
 
-    this.ipcHandle('kubernetes-client:setCurrentNamespace', async (_listener, namespace: string): Promise<void> => {
-      return kubernetesClient.setCurrentNamespace(namespace);
-    });
+    ipcMainEvents.handle(
+      'kubernetes-client:setCurrentNamespace',
+      async (_listener, namespace: string): Promise<void> => {
+        return kubernetesClient.setCurrentNamespace(namespace);
+      },
+    );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:deleteContext',
       async (_listener, contextName: string): Promise<KubernetesContext[]> => {
         return kubernetesClient.deleteContext(contextName);
       },
     );
 
-    this.ipcHandle('kubernetes-client:duplicateContext', async (_listener, contextName: string): Promise<void> => {
-      return kubernetesClient.duplicateContext(contextName);
-    });
-    this.ipcHandle(
+    ipcMainEvents.handle(
+      'kubernetes-client:duplicateContext',
+      async (_listener, contextName: string): Promise<void> => {
+        return kubernetesClient.duplicateContext(contextName);
+      },
+    );
+    ipcMainEvents.handle(
       'kubernetes-client:updateContext',
       async (
         _listener,
@@ -3088,49 +3102,52 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('kubernetes-client:setContext', async (_listener, contextName: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:setContext', async (_listener, contextName: string): Promise<void> => {
       return kubernetesClient.setContext(contextName);
     });
 
-    this.ipcHandle('kubernetes-client:getContextsGeneralState', async (): Promise<Map<string, ContextGeneralState>> => {
-      return kubernetesClient.getContextsGeneralState();
-    });
+    ipcMainEvents.handle(
+      'kubernetes-client:getContextsGeneralState',
+      async (): Promise<Map<string, ContextGeneralState>> => {
+        return kubernetesClient.getContextsGeneralState();
+      },
+    );
 
-    this.ipcHandle('kubernetes-client:getCurrentContextGeneralState', async (): Promise<ContextGeneralState> => {
+    ipcMainEvents.handle('kubernetes-client:getCurrentContextGeneralState', async (): Promise<ContextGeneralState> => {
       return kubernetesClient.getCurrentContextGeneralState();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:registerGetCurrentContextResources',
       async (_listener, resourceName: ResourceName): Promise<KubernetesObject[]> => {
         return kubernetesClient.registerGetCurrentContextResources(resourceName);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:unregisterGetCurrentContextResources',
       async (_listener, resourceName: ResourceName): Promise<KubernetesObject[]> => {
         return kubernetesClient.unregisterGetCurrentContextResources(resourceName);
       },
     );
 
-    this.ipcHandle('kubernetes:getContextsHealths', async (_listener): Promise<ContextHealth[]> => {
+    ipcMainEvents.handle('kubernetes:getContextsHealths', async (_listener): Promise<ContextHealth[]> => {
       return kubernetesClient.getContextsHealths();
     });
 
-    this.ipcHandle('kubernetes:getContextsPermissions', async (_listener): Promise<ContextPermission[]> => {
+    ipcMainEvents.handle('kubernetes:getContextsPermissions', async (_listener): Promise<ContextPermission[]> => {
       return kubernetesClient.getContextsPermissions();
     });
 
-    this.ipcHandle('kubernetes:getResourcesCount', async (_listener): Promise<ResourceCount[]> => {
+    ipcMainEvents.handle('kubernetes:getResourcesCount', async (_listener): Promise<ResourceCount[]> => {
       return kubernetesClient.getResourcesCount();
     });
 
-    this.ipcHandle('kubernetes:getActiveResourcesCount', async (_listener): Promise<ResourceCount[]> => {
+    ipcMainEvents.handle('kubernetes:getActiveResourcesCount', async (_listener): Promise<ResourceCount[]> => {
       return kubernetesClient.getActiveResourcesCount();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes:getResources',
       async (_listener, contextNames: string[], resourceName: string): Promise<KubernetesContextResources[]> => {
         return kubernetesClient.getResources(contextNames, resourceName);
@@ -3141,7 +3158,7 @@ export class PluginSystem {
       number,
       { onStdIn: (data: string) => void; onResize: (columns: number, rows: number) => void }
     >();
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:execIntoContainer',
       async (_listener, podName: string, containerName: string, onDataId: number): Promise<number> => {
         const execInvocation = await kubernetesClient.execIntoContainer(
@@ -3164,7 +3181,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:execIntoContainerSend',
       async (_listener, onDataId: number, content: string): Promise<void> => {
         const callback = kubernetesExecCallbackMap.get(onDataId);
@@ -3174,7 +3191,7 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes-client:execIntoContainerResize',
       async (_listener, onDataId: number, width: number, height: number): Promise<void> => {
         const callback = kubernetesExecCallbackMap.get(onDataId);
@@ -3184,117 +3201,126 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('kubernetes-client:refreshContextState', async (_listener, context: string): Promise<void> => {
+    ipcMainEvents.handle('kubernetes-client:refreshContextState', async (_listener, context: string): Promise<void> => {
       return kubernetesClient.refreshContextState(context);
     });
 
-    this.ipcHandle('feedback:send', async (_listener, feedbackProperties: FeedbackProperties): Promise<void> => {
+    ipcMainEvents.handle('feedback:send', async (_listener, feedbackProperties: FeedbackProperties): Promise<void> => {
       return telemetry.sendFeedback(feedbackProperties);
     });
 
-    this.ipcHandle('feedback:GitHubPreview', async (_listener, properties: GitHubIssue): Promise<void> => {
+    ipcMainEvents.handle('feedback:GitHubPreview', async (_listener, properties: GitHubIssue): Promise<void> => {
       return feedback.openGitHubIssue(properties);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'feedback:getGitHubFeedbackLinks',
       async (_listener): Promise<{ [category: string]: string } | undefined> => {
         return feedback.getGitHubFeedbackLinks();
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'feedback:getFeedbackLinks',
       async (_listener): Promise<{ [category: string]: string } | undefined> => {
         return feedback.getFeedbackLinks();
       },
     );
 
-    this.ipcHandle('feedback:getFeedbackMessages', async (): Promise<FeedbackMessages> => {
+    ipcMainEvents.handle('feedback:getFeedbackMessages', async (): Promise<FeedbackMessages> => {
       return feedback.getFeedbackMessages();
     });
 
-    this.ipcHandle('cancellableTokenSource:create', async (): Promise<number> => {
+    ipcMainEvents.handle('cancellableTokenSource:create', async (): Promise<number> => {
       return cancellationTokenRegistry.createCancellationTokenSource();
     });
 
-    this.ipcHandle('cancellableToken:cancel', async (_listener, id: number): Promise<void> => {
+    ipcMainEvents.handle('cancellableToken:cancel', async (_listener, id: number): Promise<void> => {
       const tokenSource = cancellationTokenRegistry.getCancellationTokenSource(id);
       if (!tokenSource?.token.isCancellationRequested) {
         tokenSource?.dispose(true);
       }
     });
 
-    this.ipcHandle('telemetry:getTelemetryMessages', async (): Promise<TelemetryMessages> => {
+    ipcMainEvents.handle('telemetry:getTelemetryMessages', async (): Promise<TelemetryMessages> => {
       return telemetry.getTelemetryMessages();
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'telemetry:track',
       async (_listener, event: string, eventProperties?: FeedbackProperties): Promise<void> => {
         return telemetry.track(event, eventProperties);
       },
     );
 
-    this.ipcHandle('telemetry:page', async (_listener, name: string): Promise<void> => {
+    ipcMainEvents.handle('telemetry:page', async (_listener, name: string): Promise<void> => {
       return telemetry.track(EventType.PAGE, { name: name });
     });
 
-    this.ipcHandle('telemetry:configure', async (): Promise<void> => {
+    ipcMainEvents.handle('telemetry:configure', async (): Promise<void> => {
       return telemetry.configureTelemetry();
     });
 
-    this.ipcHandle('app:getVersion', async (): Promise<string> => {
+    ipcMainEvents.handle('app:getVersion', async (): Promise<string> => {
       return app.getVersion();
     });
 
-    this.ipcHandle('iconRegistry:listIcons', async (): Promise<IconInfo[]> => {
+    ipcMainEvents.handle('iconRegistry:listIcons', async (): Promise<IconInfo[]> => {
       return iconRegistry.listIcons();
     });
 
-    this.ipcHandle('colorRegistry:listColors', async (_listener, themeId: string): Promise<ColorInfo[]> => {
+    ipcMainEvents.handle('colorRegistry:listColors', async (_listener, themeId: string): Promise<ColorInfo[]> => {
       return colorRegistry.listColors(themeId);
     });
 
-    this.ipcHandle('colorRegistry:getThemeInfo', async (_listener, themeId: string): Promise<ThemeInfo> => {
+    ipcMainEvents.handle('colorRegistry:getThemeInfo', async (_listener, themeId: string): Promise<ThemeInfo> => {
       return colorRegistry.getThemeInfo(themeId);
     });
 
-    this.ipcHandle('viewRegistry:listViewsContributions', async (_listener): Promise<ViewInfoUI[]> => {
+    ipcMainEvents.handle('viewRegistry:listViewsContributions', async (_listener): Promise<ViewInfoUI[]> => {
       return viewRegistry.listViewsContributions();
     });
 
-    this.ipcHandle('webview:devtools:register', async (_listener, webcontentId: number): Promise<void> => {
+    ipcMainEvents.handle('webview:devtools:register', async (_listener, webcontentId: number): Promise<void> => {
       return webviewRegistry.registerWebviewDevTools(webcontentId);
     });
 
-    this.ipcHandle('webview:devtools:cleanup', async (_listener, webcontentId: number): Promise<void> => {
+    ipcMainEvents.handle('webview:devtools:cleanup', async (_listener, webcontentId: number): Promise<void> => {
       return webviewRegistry.cleanupWebviewDevTools(webcontentId);
     });
 
-    this.ipcHandle('webviewRegistry:listWebviews', async (_listener): Promise<WebviewInfo[]> => {
+    ipcMainEvents.handle('webviewRegistry:listWebviews', async (_listener): Promise<WebviewInfo[]> => {
       return webviewRegistry.listWebviews();
     });
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'webviewRegistry:post-message',
       async (_listener, id: string, message: { data: unknown }): Promise<void> => {
         return webviewRegistry.postMessageToWebview(id, message);
       },
     );
-    this.ipcHandle('webviewRegistry:update-state', async (_listener, id: string, state: unknown): Promise<void> => {
-      return webviewRegistry.updateWebviewState(id, state);
-    });
+    ipcMainEvents.handle(
+      'webviewRegistry:update-state',
+      async (_listener, id: string, state: unknown): Promise<void> => {
+        return webviewRegistry.updateWebviewState(id, state);
+      },
+    );
 
-    this.ipcHandle('webviewRegistry:makeDefaultWebviewVisible', async (_listener, webviewId: string): Promise<void> => {
-      return webviewRegistry.makeDefaultWebviewVisible(webviewId);
-    });
+    ipcMainEvents.handle(
+      'webviewRegistry:makeDefaultWebviewVisible',
+      async (_listener, webviewId: string): Promise<void> => {
+        return webviewRegistry.makeDefaultWebviewVisible(webviewId);
+      },
+    );
 
-    this.ipcHandle('viewRegistry:fetchViewsContributions', async (_listener, id: string): Promise<ViewInfoUI[]> => {
-      return viewRegistry.fetchViewsContributions(id);
-    });
+    ipcMainEvents.handle(
+      'viewRegistry:fetchViewsContributions',
+      async (_listener, id: string): Promise<ViewInfoUI[]> => {
+        return viewRegistry.fetchViewsContributions(id);
+      },
+    );
 
-    this.ipcHandle('window:minimize', async (): Promise<void> => {
+    ipcMainEvents.handle('window:minimize', async (): Promise<void> => {
       const window = BrowserWindow.getAllWindows().find(w => !w.isDestroyed());
       if (!window) {
         return;
@@ -3302,7 +3328,7 @@ export class PluginSystem {
       window.minimize();
     });
 
-    this.ipcHandle('window:maximize', async (): Promise<void> => {
+    ipcMainEvents.handle('window:maximize', async (): Promise<void> => {
       const window = BrowserWindow.getAllWindows().find(w => !w.isDestroyed());
       if (!window) {
         return;
@@ -3314,7 +3340,7 @@ export class PluginSystem {
       window.maximize();
     });
 
-    this.ipcHandle('window:close', async (): Promise<void> => {
+    ipcMainEvents.handle('window:close', async (): Promise<void> => {
       const window = BrowserWindow.getAllWindows().find(w => !w.isDestroyed());
       if (!window) {
         return;
@@ -3322,78 +3348,81 @@ export class PluginSystem {
       window.close();
     });
 
-    this.ipcHandle('welcome:getWelcomeMessages', async (): Promise<WelcomeMessages> => {
+    ipcMainEvents.handle('welcome:getWelcomeMessages', async (): Promise<WelcomeMessages> => {
       return welcome.getWelcomeMessages();
     });
 
-    this.ipcHandle('product:getUrlProtocol', async (): Promise<string> => {
+    ipcMainEvents.handle('product:getUrlProtocol', async (): Promise<string> => {
       return product.urlProtocol;
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'navigation:navigateToRoute',
       async (_listener, routeId: string, ...args: unknown[]): Promise<void> => {
         return navigationManager.navigateToRoute(routeId, ...args);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'navigation:navigateToHistoryEntry',
       async (_listener, extensionId: string, entryId: string): Promise<void> => {
         navigationManager.navigateToHistoryEntry(extensionId, entryId);
       },
     );
 
-    this.ipcHandle('navigation:getSearchableRoutes', async () => {
+    ipcMainEvents.handle('navigation:getSearchableRoutes', async () => {
       return navigationManager.getSearchableRoutes();
     });
 
-    this.ipcHandle('onboardingRegistry:listOnboarding', async (): Promise<OnboardingInfo[]> => {
+    ipcMainEvents.handle('onboardingRegistry:listOnboarding', async (): Promise<OnboardingInfo[]> => {
       return onboardingRegistry.listOnboarding();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'onboardingRegistry:getOnboarding',
       async (_listener, extension: string): Promise<OnboardingInfo | undefined> => {
         return onboardingRegistry.getOnboarding(extension);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'onboardingRegistry:updateStepState',
       async (_listener, status: OnboardingStatus, extension: string, stepId?: string): Promise<void> => {
         return onboardingRegistry.updateStepState(status, extension, stepId);
       },
     );
 
-    this.ipcHandle('onboardingRegistry:resetOnboarding', async (_listener, extensions: string[]): Promise<void> => {
-      return onboardingRegistry.resetOnboarding(extensions);
-    });
+    ipcMainEvents.handle(
+      'onboardingRegistry:resetOnboarding',
+      async (_listener, extensions: string[]): Promise<void> => {
+        return onboardingRegistry.resetOnboarding(extensions);
+      },
+    );
 
-    this.ipcHandle('notificationRegistry:listNotifications', async (): Promise<NotificationCard[]> => {
+    ipcMainEvents.handle('notificationRegistry:listNotifications', async (): Promise<NotificationCard[]> => {
       return notificationRegistry.getNotifications();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'notificationRegistry:addNotification',
       async (_listener, notification: NotificationCardOptions): Promise<void> => {
         notificationRegistry.addNotification(notification);
       },
     );
 
-    this.ipcHandle('notificationRegistry:removeNotification', async (_listener, id: number): Promise<void> => {
+    ipcMainEvents.handle('notificationRegistry:removeNotification', async (_listener, id: number): Promise<void> => {
       return notificationRegistry.removeNotificationById(id);
     });
 
-    this.ipcHandle('notificationRegistry:clearNotificationsQueue', async (): Promise<void> => {
+    ipcMainEvents.handle('notificationRegistry:clearNotificationsQueue', async (): Promise<void> => {
       return notificationRegistry.removeAll();
     });
 
-    this.ipcHandle('image-checker:getProviders', async (): Promise<ImageCheckerInfo[]> => {
+    ipcMainEvents.handle('image-checker:getProviders', async (): Promise<ImageCheckerInfo[]> => {
       return imageChecker.getImageCheckerProviders();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-checker:check',
       async (
         _listener,
@@ -3412,11 +3441,11 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('image-files:getProviders', async (): Promise<ImageFilesInfo[]> => {
+    ipcMainEvents.handle('image-files:getProviders', async (): Promise<ImageFilesInfo[]> => {
       return imageFiles.getImageFilesProviders();
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'image-files:getFilesystemLayers',
       async (
         _listener,
@@ -3435,28 +3464,28 @@ export class PluginSystem {
       },
     );
 
-    this.ipcHandle('webview:get-preload-script', async (): Promise<string> => {
+    ipcMainEvents.handle('webview:get-preload-script', async (): Promise<string> => {
       const preloadScriptPath = path.join(__dirname, '../../preload-webview/dist/index.cjs');
       return `file://${preloadScriptPath}`;
     });
 
-    this.ipcHandle('webview:get-registry-http-port', async (): Promise<number> => {
+    ipcMainEvents.handle('webview:get-registry-http-port', async (): Promise<number> => {
       return webviewRegistry.getRegistryHttpPort();
     });
 
-    this.ipcHandle('learning-center:listGuides', async () => {
+    ipcMainEvents.handle('learning-center:listGuides', async () => {
       return downloadGuideList();
     });
 
-    this.ipcHandle('explore-features:listFeatures', async () => {
+    ipcMainEvents.handle('explore-features:listFeatures', async () => {
       return exploreFeatures.downloadFeaturesList();
     });
 
-    this.ipcHandle('explore-features:closeFeatureCard', async (_listener, featureId: string): Promise<void> => {
+    ipcMainEvents.handle('explore-features:closeFeatureCard', async (_listener, featureId: string): Promise<void> => {
       return exploreFeatures.closeFeatureCard(featureId);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'dialog:openDialog',
       async (_listener, dialogId: string, options: containerDesktopAPI.OpenDialogOptions): Promise<void> => {
         dialogRegistry.openDialog(options, dialogId).catch((error: unknown) => {
@@ -3464,7 +3493,7 @@ export class PluginSystem {
         });
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'dialog:saveDialog',
       async (
         _listener,
@@ -3474,66 +3503,66 @@ export class PluginSystem {
         return dialogRegistry.saveDialog(options, dialogId);
       },
     );
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'context:collectAllValues',
       async (): Promise<Record<string, unknown>> => context.collectAllValues(),
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'docker-compatibility:getSystemDockerSocketMappingStatus',
       async (): Promise<DockerSocketMappingStatusInfo> => {
         return dockerCompatibility.getSystemDockerSocketMappingStatus();
       },
     );
 
-    this.ipcHandle('path:relative', async (_listener, from: string, to: string): Promise<string> => {
+    ipcMainEvents.handle('path:relative', async (_listener, from: string, to: string): Promise<string> => {
       return path.relative(from, to);
     });
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-development-folders:getDevelopmentFolders',
       async (): Promise<ExtensionDevelopmentFolderInfo[]> => {
         return extensionDevelopmentFolders.getDevelopmentFolders();
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-development-folders:addDevelopmentFolder',
       async (_listener: unknown, path: string): Promise<void> => {
         return extensionDevelopmentFolders.addDevelopmentFolder(path);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-development-folders:removeDevelopmentFolder',
       async (_listener: unknown, path: string): Promise<void> => {
         return extensionDevelopmentFolders.removeDevelopmentFolder(path);
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'extension-development:getExtensionDevelopmentDocsLink',
       async (_listener): Promise<string | undefined> => {
         return product.extensions.developmentDocumentation;
       },
     );
 
-    this.ipcHandle(
+    ipcMainEvents.handle(
       'kubernetes:getTroubleshootingInformation',
       async (_listener: unknown): Promise<KubernetesTroubleshootingInformation> => {
         return kubernetesClient.getTroubleshootingInformation();
       },
     );
 
-    this.ipcHandle('statusbar:pin:get-options', async (): Promise<Array<PinOption>> => {
+    ipcMainEvents.handle('statusbar:pin:get-options', async (): Promise<Array<PinOption>> => {
       return pinRegistry.getOptions();
     });
 
-    this.ipcHandle('statusbar:pin', async (_listener, optionId: string): Promise<void> => {
+    ipcMainEvents.handle('statusbar:pin', async (_listener, optionId: string): Promise<void> => {
       return pinRegistry.pin(optionId);
     });
 
-    this.ipcHandle('statusbar:unpin', async (_listener, optionId: string): Promise<void> => {
+    ipcMainEvents.handle('statusbar:unpin', async (_listener, optionId: string): Promise<void> => {
       return pinRegistry.unpin(optionId);
     });
 
