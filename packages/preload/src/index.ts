@@ -259,12 +259,12 @@ export function initExposure(): void {
     return ipcInvoke('tasks:execute', taskId);
   });
 
-  contextBridge.exposeInMainWorld('extensionSystemIsReady', async (): Promise<boolean> => {
-    return ipcInvoke('extension-system:isReady');
+  contextBridge.exposeInMainWorld('whenExtensionSystemReady', async (): Promise<void> => {
+    return ipcInvoke('extension-system:whenReady');
   });
 
-  contextBridge.exposeInMainWorld('extensionSystemIsExtensionsStarted', async (): Promise<boolean> => {
-    return ipcInvoke('extension-system:isExtensionsStarted');
+  contextBridge.exposeInMainWorld('whenExtensionsStarted', async (): Promise<void> => {
+    return ipcInvoke('extension-system:whenExtensionsStarted');
   });
 
   contextBridge.exposeInMainWorld('getDashboardSystemOverviewStatus', async (): Promise<SystemOverviewStatusInfo> => {
