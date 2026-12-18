@@ -17,16 +17,22 @@
  ***********************************************************************/
 
 import type { ProviderContainerConnectionInfo, ProviderInfo } from '@desktop-framework/api';
-import { ENHANCED_DASHBOARD_CONFIGURATION_KEY, SYSTEM_OVERVIEW_EXPANDED } from '@desktop-framework/api';
+import {
+  ENHANCED_DASHBOARD_CONFIGURATION_KEY,
+  SYSTEM_OVERVIEW_EXPANDED,
+  SYSTEM_OVERVIEW_POPOVER,
+} from '@desktop-framework/api';
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
+import type { CommandRegistry } from '/@/plugin/command-registry.js';
 import type { ConfigurationRegistry } from '/@/plugin/configuration-registry.js';
 import { DashboardService } from '/@/plugin/dashboard/dashboard-service.js';
 import type { ExperimentalConfigurationManager } from '/@/plugin/experimental-configuration-manager.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import type { StatusBarRegistry } from '/@/plugin/statusbar/statusbar-registry.js';
+import { Disposable } from '/@/plugin/types/disposable.js';
 
 const configurationRegistryMock = {
   registerConfigurations: vi.fn(),
@@ -43,6 +49,10 @@ const experimentalConfigurationManagerMock = {
 
 const ipcHandleMock = vi.fn();
 const ipcMainEvents = { handle: ipcHandleMock } as unknown as IpcMainEvents;
+
+const commandRegistryMock = {
+  registerCommand: vi.fn(),
+} as unknown as CommandRegistry;
 
 const getProviderInfosMock = vi.fn();
 const providerRegistryMock = {
@@ -107,6 +117,7 @@ function setupProviderRegistryMocks(): void {
   vi.mocked(providerRegistryMock.onDidUnregisterKubernetesConnection).mockReturnValue(disposable);
   vi.mocked(providerRegistryMock.onDidRegisterVmConnection).mockReturnValue(disposable);
   vi.mocked(providerRegistryMock.onDidUnregisterVmConnection).mockReturnValue(disposable);
+  vi.mocked(commandRegistryMock.registerCommand).mockReturnValue(Disposable.noop());
 }
 
 beforeEach(() => {
@@ -121,12 +132,23 @@ beforeEach(() => {
     experimentalConfigurationManagerMock,
     apiSenderMock,
     ipcMainEvents,
+    commandRegistryMock,
   );
   dashboardService.init();
 });
 
 test('should register IPC handler for dashboard:getSystemOverviewStatus', () => {
   expect(ipcHandleMock).toHaveBeenCalledWith('dashboard:getSystemOverviewStatus', expect.any(Function));
+});
+
+test('should register the system overview popover command sending the toggle event', () => {
+  expect(commandRegistryMock.registerCommand).toHaveBeenCalledWith(
+    SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND,
+    expect.any(Function),
+  );
+  const callback = vi.mocked(commandRegistryMock.registerCommand).mock.calls[0]?.[1];
+  callback?.();
+  expect(apiSenderMock.send).toHaveBeenCalledWith(SYSTEM_OVERVIEW_POPOVER.TOGGLE_EVENT);
 });
 
 test('should register a configuration', () => {
@@ -181,6 +203,34 @@ describe('system overview status', () => {
       status: 'stable',
       text: 'Some systems are stopped',
     });
+  });
+});
+
+describe('status bar entry', () => {
+  test('should register the popover entry for any status when the enhanced dashboard is enabled', async () => {
+    getProviderInfosMock.mockReturnValue([createProvider('started')]);
+    vi.mocked(experimentalConfigurationManagerMock.isExperimentalConfigurationEnabled).mockReturnValue(true);
+    const configCallback = vi.mocked(configurationRegistryMock.onDidChangeConfiguration).mock.calls[0]?.[0];
+    await configCallback?.({ key: ENHANCED_DASHBOARD_CONFIGURATION_KEY, value: true, scope: 'DEFAULT' });
+
+    expect(statusBarRegistryMock.setEntry).toHaveBeenCalledWith(
+      'system-overview-status',
+      false,
+      0,
+      'All systems operational',
+      'System overview',
+      undefined,
+      true,
+      SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND,
+    );
+    expect(statusBarRegistryMock.removeEntry).not.toHaveBeenCalled();
+  });
+
+  test('should remove the entry when the enhanced dashboard is disabled', () => {
+    triggerProviderChange();
+
+    expect(statusBarRegistryMock.removeEntry).toHaveBeenCalledWith('system-overview-status');
+    expect(statusBarRegistryMock.setEntry).not.toHaveBeenCalled();
   });
 });
 
