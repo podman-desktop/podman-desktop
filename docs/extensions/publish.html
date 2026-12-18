@@ -14,8 +14,8 @@
 
 <link rel="preconnect" href="https://podman-desktop-website.goatcounter.com">
 <script async src="//gc.zgo.at/count.js" data-goatcounter="https://podman-desktop-website.goatcounter.com/count"></script><link rel="stylesheet" href="/assets/css/styles.c6990205.css">
-<script src="/assets/js/runtime~main.62f42fbf.js" defer="defer"></script>
-<script src="/assets/js/main.6be039ca.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.cc69b82e.js" defer="defer"></script>
+<script src="/assets/js/main.f2769360.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -80,6 +80,7 @@ one image per platform.</li>
 <p>If the manifest does not contain an image for the platform of the user, Podman Desktop will install the
 image for Linux (amd64 or arm64 depending on the architecture of the user&#x27;s platform).</p>
 <p>You can leverage the <a href="https://github.com/redhat-actions/buildah-build" target="_blank" rel="noopener noreferrer" class="">Buildah Build action</a> to build this manifest.</p>
+<p>If the extension itself only runs on some platforms, also declare the <a class="" href="/docs/extensions/developing#restricting-the-platforms-an-extension-supports"><code>targetPlatforms</code></a> property in its <code>package.json</code>, so that Podman Desktop refuses the installation on the other platforms instead of installing an extension that cannot run.</p>
 <h4 class="anchor anchorTargetStickyNavbar_tleR" id="procedure-publish-the-extension-to-the-catalog">Procedure: Publish the extension to the catalog<a href="#procedure-publish-the-extension-to-the-catalog" class="hash-link" aria-label="Direct link to Procedure: Publish the extension to the catalog" title="Direct link to Procedure: Publish the extension to the catalog" translate="no">​</a></h4>
 <ol>
 <li class="">Fork and then clone the <a href="https://github.com/podman-desktop/podman-desktop-catalog" target="_blank" rel="noopener noreferrer" class="">Podman Desktop catalog repository</a>.</li>
