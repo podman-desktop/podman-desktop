@@ -54,6 +54,7 @@ test.each([
   },
 ])('$description', ({ activeIconClass, expectedIcon }) => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     activeIconClass,
   };
@@ -64,6 +65,7 @@ test.each([
 
 test('expect dot not rendered', async () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     activeIconClass: '${podman}',
     highlight: false,
@@ -77,6 +79,7 @@ test('expect dot not rendered', async () => {
 
 test('expect dot rendered', () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     activeIconClass: '${podman}',
     highlight: true,
@@ -90,6 +93,7 @@ test('expect dot rendered', () => {
 
 test('expect an icon-only entry to be named by its tooltip', () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     tooltip: 'Help',
     activeIconClass: 'fa fa-question-circle',
@@ -102,6 +106,7 @@ test('expect an icon-only entry to be named by its tooltip', () => {
 
 test('expect a whitespace-only text to fall back to the tooltip as accessible name', () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     text: ' ',
     tooltip: 'Help',
@@ -115,6 +120,7 @@ test('expect a whitespace-only text to fall back to the tooltip as accessible na
 
 test('expect the entry text to be the accessible name when present', () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     text: 'v1.31.0',
     tooltip: 'Using version v1.31.0',
@@ -127,6 +133,7 @@ test('expect the entry text to be the accessible name when present', () => {
 
 test('expect the tooltip to be shown on hover instead of a native title', async () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     text: 'Podman',
     tooltip: 'Podman status',
@@ -144,6 +151,7 @@ test('expect the tooltip to be shown on hover instead of a native title', async 
 
 test('expect no tooltip when the entry has none', async () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     text: 'Podman',
     activeIconClass: '${podman}',
@@ -157,6 +165,7 @@ test('expect no tooltip when the entry has none', async () => {
 
 test('expect click on the item with command/args', async () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     activeIconClass: '${podman}',
     command: 'my.command',
@@ -175,6 +184,7 @@ test('expect click on the item with command/args', async () => {
 
 test('expect click on the item with command but proxy args', async () => {
   const statusBarEntry: StatusBarEntry = {
+    id: 'entry-1',
     enabled: true,
     activeIconClass: '${podman}',
     command: 'my.command',
