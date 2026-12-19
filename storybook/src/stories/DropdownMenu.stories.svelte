@@ -74,3 +74,16 @@ const { Story } = defineMeta({
     label: 'Open Browser',
     urls: ['http://localhost:8080', 'http://localhost:9090', 'http://localhost:9443'],
   }} />
+
+<!-- A destructive action (delete, remove, clear) uses the danger style, see "Destructive actions" in DESIGN-GUIDELINES.md.
+     A disabled danger item keeps the disabled style. -->
+<Story
+  name="Danger item"
+  args={{
+    items: [
+      { title: 'Open Logs', icon: faAlignLeft },
+      { title: 'Restart Container', icon: faArrowsRotate },
+      { title: 'Delete Container', icon: faTrash, danger: true },
+      { title: 'Delete Image', icon: faTrash, danger: true, enabled: false },
+    ],
+  }} />

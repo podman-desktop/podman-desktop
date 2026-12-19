@@ -136,3 +136,32 @@ test('Expect a hidden item to render nothing', () => {
 
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
+
+test('Expect a danger item to use the danger text color and focus ring', () => {
+  render(DropDownMenuItem, { title: 'Delete Container', icon: faCircleUp, danger: true });
+
+  const button = screen.getByRole('button', { name: 'Delete Container' });
+  expect(button).toHaveClass('text-[var(--pd-dropdown-item-danger-text)]');
+  expect(button).toHaveClass('focus-visible:outline-(--pd-button-focus-ring-danger)');
+  expect(button).not.toHaveClass('text-[var(--pd-dropdown-item-text)]');
+  expect(button).not.toHaveClass('hover:text-[var(--pd-dropdown-item-hover-text)]');
+  expect(button).not.toHaveClass('focus-visible:outline-(--pd-button-focus-ring)');
+});
+
+test('Expect a non-danger item to use the default text color and focus ring', () => {
+  render(DropDownMenuItem, { title: 'dummy-title', icon: faCircleUp });
+
+  const button = screen.getByRole('button', { name: 'dummy-title' });
+  expect(button).toHaveClass('text-[var(--pd-dropdown-item-text)]');
+  expect(button).toHaveClass('focus-visible:outline-(--pd-button-focus-ring)');
+  expect(button).not.toHaveClass('text-[var(--pd-dropdown-item-danger-text)]');
+});
+
+test('Expect a disabled danger item to keep the disabled style', () => {
+  render(DropDownMenuItem, { title: 'Delete Container', icon: faCircleUp, danger: true, enabled: false });
+
+  const button = screen.getByRole('button', { name: 'Delete Container' });
+  expect(button).toHaveClass('text-[var(--pd-dropdown-disabled-item-text)]');
+  expect(button).toHaveClass('focus-visible:outline-(--pd-button-focus-ring)');
+  expect(button).not.toHaveClass('text-[var(--pd-dropdown-item-danger-text)]');
+});
