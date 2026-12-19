@@ -79,6 +79,7 @@ export enum ImageState {
 export enum TaskState {
   Canceled = 'canceled',
   Success = 'success',
+  Failure = 'failure',
 }
 
 export enum SystemOverviewState {

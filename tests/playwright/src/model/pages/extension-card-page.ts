@@ -39,6 +39,8 @@ export class ExtensionCardPage extends BasePage {
   readonly enableButton: Locator;
   readonly disableButton: Locator;
   readonly removeButton: Locator;
+  readonly bundledBadge: Locator;
+  readonly overridesBadge: Locator;
 
   constructor(page: Page, extensionName: string, extensionLabel: string) {
     super(page);
@@ -79,6 +81,8 @@ export class ExtensionCardPage extends BasePage {
     this.removeButton = this.extensionActions.getByRole('button', {
       name: 'Delete',
     });
+    this.bundledBadge = this.leftActions.getByLabel('badge-Bundled extension', { exact: true });
+    this.overridesBadge = this.leftActions.getByLabel('badge-Overrides', { exact: true });
   }
 
   public async openExtensionDetails(heading: string): Promise<ExtensionDetailsPage> {
