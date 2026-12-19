@@ -10,14 +10,36 @@ interface Props {
   icon: IconDefinition | Component | string;
   enabled?: boolean;
   hidden?: boolean;
+  /**
+   * Styles the item as a destructive action (delete, remove, clear), see "Destructive actions" in
+   * DESIGN-GUIDELINES.md. A disabled item keeps the disabled style.
+   */
+  danger?: boolean;
   onClick?: () => void;
 }
 
-let { title, tooltip = '', icon, enabled = true, hidden = false, onClick = (): void => {} }: Props = $props();
+let {
+  title,
+  tooltip = '',
+  icon,
+  enabled = true,
+  hidden = false,
+  danger = false,
+  onClick = (): void => {},
+}: Props = $props();
 
 const enabledClasses =
   'hover:bg-[var(--pd-dropdown-item-hover-bg)] hover:text-[var(--pd-dropdown-item-hover-text)] hover:rounded-md text-[var(--pd-dropdown-item-text)] hover:cursor-pointer';
+const enabledDangerClasses =
+  'hover:bg-[var(--pd-dropdown-item-hover-bg)] hover:rounded-md text-[var(--pd-dropdown-item-danger-text)] hover:cursor-pointer';
 const disabledClasses = 'text-[var(--pd-dropdown-disabled-item-text)] bg-[var(--pd-dropdown-disabled-item-bg)]';
+
+const stateClasses = $derived(enabled ? (danger ? enabledDangerClasses : enabledClasses) : disabledClasses);
+const focusRingClass = $derived(
+  enabled && danger
+    ? 'focus-visible:outline-(--pd-button-focus-ring-danger)'
+    : 'focus-visible:outline-(--pd-button-focus-ring)',
+);
 
 function handleClick(): void {
   if (enabled) {
@@ -32,9 +54,7 @@ function handleClick(): void {
   <button
     type="button"
     title={tooltip !== '' ? tooltip : title}
-    class="block w-full p-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--pd-button-focus-ring) {enabled
-      ? enabledClasses
-      : disabledClasses}"
+    class="block w-full p-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 {focusRingClass} {stateClasses}"
     aria-disabled={!enabled}
     onclick={handleClick}>
     <span class="group flex items-center no-underline whitespace-nowrap h-4">

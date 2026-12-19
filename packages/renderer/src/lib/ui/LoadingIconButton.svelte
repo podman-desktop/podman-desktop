@@ -11,7 +11,11 @@ interface Props {
   action: string;
   icon: IconDefinition;
   state?: ILoadingStatus;
-  color?: 'primary' | 'secondary';
+  /**
+   * `danger` is for destructive actions (delete, remove, clear), see "Destructive actions" in DESIGN-GUIDELINES.md.
+   * It keeps the neutral icon color at rest and shows the danger color on hover and keyboard focus.
+   */
+  color?: 'primary' | 'secondary' | 'danger';
   tooltip?: string;
   clickAction: () => Promise<void> | void;
 }
@@ -46,7 +50,9 @@ const style = $derived(
     ? 'text-[var(--pd-button-icon-disabled-text)] cursor-not-allowed'
     : color === 'secondary'
       ? 'text-[var(--pd-button-icon-text)] hover:text-[var(--pd-button-icon-hover-text)]'
-      : 'text-[var(--pd-button-icon-primary-text)] hover:text-[var(--pd-button-icon-primary-hover-text)]',
+      : color === 'danger'
+        ? 'text-[var(--pd-button-icon-text)] hover:text-[var(--pd-button-icon-danger-text)] focus-visible:text-[var(--pd-button-icon-danger-text)]'
+        : 'text-[var(--pd-button-icon-primary-text)] hover:text-[var(--pd-button-icon-primary-hover-text)]',
 );
 </script>
 

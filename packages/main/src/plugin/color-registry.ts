@@ -1689,6 +1689,14 @@ export class ColorRegistry {
       light: gray[900],
     });
 
+    // Destructive icon-only buttons: on hover and keyboard focus in rows, at rest for detailed buttons
+    this.registerColor(`${button}icon-danger-text`, {
+      dark: red[500],
+      light: red[750],
+      hcDark: red[300],
+      hcLight: red[950],
+    });
+
     // Detailed (icon with visible text) buttons
     this.registerColor(`${button}detailed-text`, {
       dark: gray[400],
@@ -1943,6 +1951,14 @@ export class ColorRegistry {
       light: charcoal[250],
       hcDark: white,
       hcLight: black,
+    });
+
+    // Destructive menu items (delete, remove, clear)
+    this.registerColor(`${dropdown}item-danger-text`, {
+      dark: red[500],
+      light: red[750],
+      hcDark: red[300],
+      hcLight: red[950],
     });
 
     this.registerColor(`${dropdown}disabled-item-text`, {
