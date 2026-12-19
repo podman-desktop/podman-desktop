@@ -305,3 +305,29 @@ test('expect correct notification is disposed when multiple are added', async ()
   expect(remainingTitles).not.toContain('notification 1');
   expect(queue.length).toEqual(1);
 });
+
+test('expect a dashboard notification to not create a task nor an OS notification', async () => {
+  const showNotificationSpy = vi.spyOn(notificationRegistry, 'showNotification');
+
+  const disposable = notificationRegistry.addDashboardNotification({ extensionId, title: 'title', type: 'info' });
+
+  expect(notificationRegistry.getNotifications()).toEqual([expect.objectContaining({ extensionId, title: 'title' })]);
+  expect(createNotificationtaskMock).not.toHaveBeenCalled();
+  expect(showNotificationSpy).not.toHaveBeenCalled();
+
+  disposable.dispose();
+  expect(notificationRegistry.getNotifications()).toEqual([]);
+});
+
+test('expect an event only when a notification is dismissed by the user', async () => {
+  const listener = vi.fn();
+  notificationRegistry.onDidDismissNotification(listener);
+  notificationRegistry.addDashboardNotification({ extensionId, title: 'withdrawn', type: 'info' }).dispose();
+  expect(listener).not.toHaveBeenCalled();
+
+  notificationRegistry.addDashboardNotification({ extensionId, title: 'dismissed', type: 'info' });
+  notificationRegistry.dismissNotification(notificationRegistry.getNotifications()[0]!.id);
+
+  expect(notificationRegistry.getNotifications()).toEqual([]);
+  expect(listener).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'dismissed' }));
+});
