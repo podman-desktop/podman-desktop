@@ -45,6 +45,8 @@ let logsTerminal: Terminal;
 // Terminal resize
 let resizeObserver: ResizeObserver;
 let termFit: FitAddon;
+let resizeHandler: () => void;
+let destroyed = false;
 let installationOptionsMenuVisible = $state<boolean>(false);
 let installationOptionSelected = $state<InitializationMode>(InitializeAndStartMode);
 let checksInProgress = $state<boolean>(false);
@@ -116,6 +118,11 @@ async function refreshTerminal(): Promise<void> {
     TerminalSettings.SectionName + '.' + TerminalSettings.Scrollback,
   );
 
+  // component destroyed while waiting for the configuration
+  if (destroyed) {
+    return;
+  }
+
   logsTerminal = new Terminal({
     fontSize,
     lineHeight,
@@ -132,15 +139,19 @@ async function refreshTerminal(): Promise<void> {
   logsTerminal.write('\x1b[?25l');
 
   // call fit addon each time we resize the window
-  window.addEventListener('resize', () => {
+  resizeHandler = (): void => {
     termFit.fit();
-  });
+  };
+  window.addEventListener('resize', resizeHandler);
   termFit.fit();
 }
 
 onMount(async () => {
   // Refresh the terminal on initial load
   await refreshTerminal();
+  if (destroyed) {
+    return;
+  }
   // show error if last execution failed
   showLastExecutionError();
 
@@ -154,6 +165,8 @@ onMount(async () => {
 });
 
 onDestroy(() => {
+  destroyed = true;
+  window.removeEventListener('resize', resizeHandler);
   // Cleanup the observer on destroy
   resizeObserver?.disconnect();
 });
