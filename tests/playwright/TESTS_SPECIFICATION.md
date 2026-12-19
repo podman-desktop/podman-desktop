@@ -356,6 +356,7 @@ configuration reset.
 | [podman-extension-smoke.spec.ts](src/specs/podman-extension-smoke.spec.ts)             | `@smoke`, `@macos_sanity`                    | Podman extension activation, disable/enable, Dashboard and preference contributions. No running engine required.                                                        |
 | [extension-installation-smoke.spec.ts](src/specs/extension-installation-smoke.spec.ts) | `@smoke`                                     | Catalog/OCI installation, details, activation, contributions, disable/enable/removal, and configured digest installation.                                               |
 | [extension-auto-update-smoke.spec.ts](src/specs/extension-auto-update-smoke.spec.ts)   | `@smoke`                                     | Quadlet installed from OCI image: per-extension auto-update on by default, toggled from details (`extensions.autoUpdateDisabled`), reset on reinstall.                  |
+| [extension-override-smoke.spec.ts](src/specs/extension-override-smoke.spec.ts)         | `@smoke`                                     | Bundled Kind replaced by `ghcr.io/podman-desktop/podman-desktop-kind-ext:next`: cancel keeps it, replace shows `Overrides`, removal restores it. No engine required.    |
 | [extension-onboarding-smoke.spec.ts](src/specs/extension-onboarding-smoke.spec.ts)     | `@smoke`                                     | Fresh Welcome onboarding, Podman setup, kubectl and Compose install/version paths; creates a machine through CLI on macOS/Windows, but skips macOS.                     |
 | [compose-onboarding-smoke.spec.ts](src/specs/compose-onboarding-smoke.spec.ts)         | `@smoke`                                     | Compose setup/version selection, local/system install and cancel/resume; no engine startup hook. Skips Linux in CI.                                                     |
 | [cli-tools-smoke.spec.ts](src/specs/cli-tools-smoke.spec.ts)                           | None                                         | Windows-only install/downgrade/upgrade/uninstall via CLI Tools and Resources; setup requires Podman.                                                                    |
@@ -378,7 +379,7 @@ installation requirements. Podman-dependent rows use the engine setup below.
 | `PRODUCT_TESTS`                   | Built-in suite chooses upstream or Red Hat preinstalled/catalog fixture files using the shared flag.                                                                                                                                                                                |
 | `PREINSTALLED_EXTENSIONS_FILE`    | Built-in suite override: text lines with `label=...,name=...[,version=...]`; blanks and `#` comments allowed. Version defaults to app version. Missing explicit file or malformed entry fails.                                                                                      |
 | `CATALOG_JSON_FILE`               | Built-in suite override: JSON with non-empty `extensions[0].displayName` used for catalog filtering; invalid input fails during discovery.                                                                                                                                          |
-| `SKIP_EXTENSIONS_TEST`            | Exact `true` skips external extension installation and auto-update.                                                                                                                                                                                                                 |
+| `SKIP_EXTENSIONS_TEST`            | Exact `true` skips external extension installation, auto-update and override.                                                                                                                                                                                                       |
 | `PODMAN_DESKTOP_EXTENSIONS`       | Comma-separated extension names; case-insensitive, trimmed prefix matching against known names. Unset uses the smoke extension list; no matches adds a failing validation test. See [extensions.ts](src/model/core/extensions.ts) for available names and OCI/digest configuration. |
 | `SKIP_EXTENSIONS_ONBOARDING_TEST` | Exact `true` skips Welcome extension onboarding.                                                                                                                                                                                                                                    |
 | `SKIP_COMPOSE_ONBOARDING_TEST`    | Any non-empty value skips Compose onboarding, including `false` or `0`.                                                                                                                                                                                                             |
@@ -403,9 +404,10 @@ disable/enable subgroup is skipped on all platforms. Selected extensions may
 have additional activation requirements. Tool suites skip affected downstream
 steps after rate limits or failed version lookups; kubectl has no Resources
 provider-card upgrade check. Installation suites remove tested external
-extensions, but cancelable-task cleanup only closes the runner and does not
-explicitly undo all enabled features or remove its extension. Verify tool state
-before starting dependent Compose or Kind tests.
+extensions and the override suite restores the bundled Kind, but cancelable-task
+cleanup only closes the runner and does not explicitly undo all enabled features
+or remove its extension. Verify tool state before starting dependent Compose or
+Kind tests.
 
 ## Podman containers, images, pods, and volumes
 
