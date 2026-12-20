@@ -321,12 +321,14 @@ let statusColumn = new TableColumn<ImageInfoUI>('Status', {
   align: 'center',
   width: '70px',
   renderer: ImageColumnStatus,
+  indentChildren: true,
   comparator: (a, b): number => b.status.localeCompare(a.status),
 });
 
 let nameColumn = new TableColumn<ImageInfoUI>('Name', {
   width: '4fr',
   renderer: ImageColumnName,
+  indentChildren: true,
   comparator: (a, b): number => a.name.localeCompare(b.name),
 });
 

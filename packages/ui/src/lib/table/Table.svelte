@@ -349,6 +349,14 @@ function toggleChildren(name: string | undefined): void {
   collapsedStateMap.set(kind, [...collapsed]);
 }
 
+// Centered content only moves by half of its padding, so it needs twice as much
+function getChildIndentation(column: Column<T>): string {
+  if (!column.info.indentChildren) {
+    return '';
+  }
+  return column.info.align === 'center' ? 'pl-8' : 'pl-4';
+}
+
 // Handle column order changes from ListOrganizer
 function handleColumnOrderChange(newOrdering: SvelteMap<string, number>): void {
   columnOrdering.clear();
@@ -629,7 +637,8 @@ function handleRowKeyDown(object: T, event: KeyboardEvent): void {
               class:rounded-b-lg={i === children.length - 1}
               role="row"
               aria-label={child.name}>
-              <div class="whitespace-nowrap justify-self-start" role="cell"></div>
+              <!-- Guide line below the expander -->
+              <div class="w-1/2 justify-self-end border-l border-[var(--pd-content-table-border)]" role="cell"></div>
               {#if row.info.selectable}
                 <div class="whitespace-nowrap place-self-center" role="cell">
                   <Checkbox
@@ -648,7 +657,7 @@ function handleRowKeyDown(object: T, event: KeyboardEvent): void {
                       ? 'justify-self-center'
                       : 'justify-self-start'} self-center {column.info.overflow === true
                     ? ''
-                    : 'overflow-hidden'} max-w-full py-1.5"
+                    : 'overflow-hidden'} max-w-full py-1.5 {getChildIndentation(column)}"
                   class:col-span-2={index === visibleColumns.length - 1 && enableLayoutConfiguration && tablePersistence.storage}
                   role="cell">
                   {#if column.info.renderer}

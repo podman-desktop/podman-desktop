@@ -38,6 +38,7 @@ const group: Group[] = [{ name: 'Teacher' }, { name: 'Student' }];
 const nameCol: TableColumn<Person, string> = new TableColumn('Name', {
   renderMapping: obj => obj.name,
   renderer: TableSimpleColumn,
+  indentChildren: true,
 });
 
 const durationCol = new TableColumn<Person, Date | undefined>('Duration', {

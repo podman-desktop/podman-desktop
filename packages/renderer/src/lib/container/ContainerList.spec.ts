@@ -1465,3 +1465,46 @@ test('Expect search not to match the raw compose-prefixed container name', async
   await waitRender({ searchTerm: 'myproject-web-1' });
   expect(screen.queryByText('web-1')).not.toBeInTheDocument();
 });
+
+test('Expect only containers inside a compose or pod group to be indented', async () => {
+  const container = {
+    Image: 'sha256:123',
+    State: 'RUNNING',
+    ImageID: 'sha256:image-id',
+    engineId: 'podman',
+    engineName: 'podman',
+  };
+  vi.mocked(window.listContainers).mockResolvedValue([
+    {
+      ...container,
+      Id: 'sha256:compose',
+      Names: ['/myproject-web-1'],
+      Labels: { 'com.docker.compose.project': 'myproject' },
+    },
+    { ...container, Id: 'sha256:pod', Names: ['/in-pod'], pod: { id: 'pod-id', name: 'mypod', status: 'Running' } },
+    { ...container, Id: 'sha256:standalone', Names: ['/standalone'] },
+  ] as unknown as ContainerInfo[]);
+
+  window.dispatchEvent(new CustomEvent('extensions-already-started'));
+  window.dispatchEvent(new CustomEvent('provider-lifecycle-change'));
+  window.dispatchEvent(new CustomEvent('tray:update-provider'));
+
+  await waitFor(() => expect(get(containersInfos)).toHaveLength(3));
+  await waitFor(() => expect(get(providerInfos)).not.toHaveLength(0));
+  await waitRender({});
+
+  function getCells(name: string): HTMLElement[] {
+    return within(screen.getByRole('row', { name })).getAllByRole('cell');
+  }
+
+  for (const name of ['web-1', 'in-pod']) {
+    const [, , statusCell, nameCell] = getCells(name);
+    expect(statusCell).toHaveClass('pl-8');
+    expect(nameCell).toHaveClass('pl-4');
+  }
+  for (const name of ['myproject', 'mypod', 'standalone']) {
+    const [, , statusCell, nameCell] = getCells(name);
+    expect(statusCell).not.toHaveClass('pl-8');
+    expect(nameCell).not.toHaveClass('pl-4');
+  }
+});
