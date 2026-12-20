@@ -375,3 +375,43 @@ test('Preserves selectedProvider when it is still available', async () => {
     }),
   );
 });
+
+test('Creates the pod on the engine hosting the selected containers', async () => {
+  vi.mocked(window.getContainerInspect).mockResolvedValue(containerInspectInfo);
+  vi.mocked(window.createPod).mockRejectedValue('abort');
+  const multiProviderInfo: ProviderInfo = {
+    ...providerInfo,
+    containerConnections: [
+      {
+        ...providerInfo.containerConnections[0],
+        name: 'machine-1',
+        endpoint: { socketPath: 'socket-1' },
+      },
+      {
+        ...providerInfo.containerConnections[0],
+        name: 'machine-2',
+        endpoint: { socketPath: 'socket-2' },
+      },
+    ],
+  };
+  providerInfos.set([multiProviderInfo]);
+  // the containers live on machine-2 (engine id is `<provider id>.<connection name>`)
+  podCreationHolder.set({
+    ...podCreation,
+    containers: podCreation.containers.map(container => ({ ...container, engineId: 'podman.machine-2' })),
+  });
+
+  render(PodCreateFromContainers, {});
+
+  // replicating the containers on another engine would fail (image not known there), so no choice is offered
+  expect(screen.queryByText('Container engine:')).not.toBeInTheDocument();
+
+  const createPodButton = screen.getByRole('button', { name: 'Create pod' });
+  await fireEvent.click(createPodButton);
+
+  expect(window.createPod).toHaveBeenCalledWith(
+    expect.objectContaining({
+      provider: expect.objectContaining({ name: 'machine-2' }),
+    }),
+  );
+});

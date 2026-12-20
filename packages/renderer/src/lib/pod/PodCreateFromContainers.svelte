@@ -23,13 +23,26 @@ let createError = $state<string>();
 let mapPortExposed = new SvelteMap<number, { exposed: boolean; container: string }>();
 let containersPorts = $state<{ containers: string[]; ports: number[] }[]>([]);
 
-let providerConnections = $derived<ProviderContainerConnectionInfo[]>(
+let startedPodmanConnections = $derived(
   $providerInfos
-    .map(provider => provider.containerConnections)
-    .flat()
-    .filter(providerContainerConnection => providerContainerConnection.type === 'podman')
-    .filter(providerContainerConnection => providerContainerConnection.status === 'started'),
+    .flatMap(provider =>
+      provider.containerConnections.map(connection => ({ connection, engineId: `${provider.id}.${connection.name}` })),
+    )
+    .filter(({ connection }) => connection.type === 'podman')
+    .filter(({ connection }) => connection.status === 'started'),
 );
+
+// the containers are replicated in the pod: this only works on the engine where they (and their images) live,
+// so offer the other engines only when none of the connections matches the engine of the containers
+let providerConnections = $derived.by<ProviderContainerConnectionInfo[]>(() => {
+  const containers = podCreation?.containers ?? [];
+  const sourceEngineConnections = startedPodmanConnections.filter(({ engineId }) =>
+    containers.every(container => container.engineId === engineId),
+  );
+  const candidates =
+    containers.length > 0 && sourceEngineConnections.length > 0 ? sourceEngineConnections : startedPodmanConnections;
+  return candidates.map(({ connection }) => connection);
+});
 
 //eslint-disable-next-line svelte/prefer-writable-derived
 let selectedProviderConnection = $state<ProviderContainerConnectionInfo>();
