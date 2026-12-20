@@ -19,7 +19,7 @@
 import type { IDisposable, NotificationCard } from '@desktop-framework/api';
 import { type IConfigurationNode, IConfigurationRegistry } from '@desktop-framework/api/configuration';
 import { inject, injectable, preDestroy } from 'inversify';
-import { coerce, satisfies } from 'semver';
+import { coerce, satisfies, valid } from 'semver';
 import { z } from 'zod';
 
 import { ExtensionApiVersion } from '/@/plugin/extension/extension-api-version.js';
@@ -82,7 +82,13 @@ export class RemoteNotifications implements IDisposable {
   // the dashboard displays 3 notifications, keep room for the ones of the extensions
   static readonly MAX_DISPLAYED = 2;
 
-  private displayed = new Map<string, { content: string; card: IDisposable }>();
+  // last notifications fetched, filtered again when the settings change
+  private published: RemoteNotification[] = [];
+  // incremented by each refresh, so only the most recent one is applied
+  private refreshCount = 0;
+  private cards: IDisposable[] = [];
+  // the notifications displayed by the cards, in order
+  private displayedSignature = '[]';
   private disposables: IDisposable[] = [];
   private interval: NodeJS.Timeout | undefined;
 
@@ -131,7 +137,7 @@ export class RemoteNotifications implements IDisposable {
     };
     this.configurationRegistry.registerConfigurations([configuration]);
 
-    const settingsToWatch = [ENABLED_KEY, URL_KEY, ...CATEGORIES.map(categoryKey)].map(key => `${SECTION}.${key}`);
+    const categoryKeys = CATEGORIES.map(category => `${SECTION}.${categoryKey(category)}`);
     this.disposables.push(
       this.notificationRegistry.onDidDismissNotification(notification => {
         this.onDismiss(notification).catch((error: unknown) => {
@@ -139,8 +145,11 @@ export class RemoteNotifications implements IDisposable {
         });
       }),
       this.configurationRegistry.onDidChangeConfiguration(({ key }) => {
-        if (settingsToWatch.includes(key)) {
+        if (key === `${SECTION}.${ENABLED_KEY}` || key === `${SECTION}.${URL_KEY}`) {
           this.refreshAndLogError();
+        } else if (categoryKeys.includes(key)) {
+          // no need to fetch again, and it must work offline
+          this.display();
         }
       }),
     );
@@ -157,18 +166,15 @@ export class RemoteNotifications implements IDisposable {
   }
 
   async refresh(): Promise<void> {
+    const refreshCount = ++this.refreshCount;
     const url = this.getUrl();
-    const notifications = url ? await this.fetchNotifications(url) : [];
-    // the settings may have changed while fetching
-    if (url !== this.getUrl()) {
+    const published = url ? await this.fetchNotifications(url) : [];
+    // ignore the response if a more recent refresh happened while fetching, for example after a change of the settings
+    if (refreshCount !== this.refreshCount) {
       return;
     }
-    const dismissed = new Set(this.getDismissed());
-    const applicable = notifications.filter(
-      notification => !dismissed.has(notification.id) && this.isApplicable(notification),
-    );
-    const byPriority = applicable.toSorted((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
-    this.display(byPriority.slice(0, RemoteNotifications.MAX_DISPLAYED));
+    this.published = published;
+    this.display();
   }
 
   private refreshAndLogError(): void {
@@ -221,28 +227,39 @@ export class RemoteNotifications implements IDisposable {
     if (!podmanDesktopVersion) {
       return true;
     }
-    const version = coerce(this.extensionApiVersion.getApiVersion());
-    return !!version && satisfies(version, podmanDesktopVersion);
+    const apiVersion = this.extensionApiVersion.getApiVersion();
+    const version = valid(apiVersion) ?? coerce(apiVersion)?.version;
+    // a prerelease is older than its release, so `<1.32.0` includes `1.32.0-next`
+    return !!version && satisfies(version, podmanDesktopVersion, { includePrerelease: true });
   }
 
-  private display(notifications: RemoteNotification[]): void {
-    const contents = new Map(notifications.map(notification => [notification.id, JSON.stringify(notification)]));
+  // the notifications to display, the most important first
+  private selectNotifications(): RemoteNotification[] {
+    const dismissed = new Set(this.getDismissed());
+    const applicable = this.published.filter(
+      notification => !dismissed.has(notification.id) && this.isApplicable(notification),
+    );
+    const byPriority = applicable.toSorted((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
+    // if an identifier is used several times, keep the most important one
+    const unique = byPriority.filter(
+      (notification, index) => byPriority.findIndex(other => other.id === notification.id) === index,
+    );
+    return unique.slice(0, RemoteNotifications.MAX_DISPLAYED);
+  }
 
-    // remove the cards which are no longer published or whose content changed
-    for (const [id, { content, card }] of this.displayed) {
-      if (contents.get(id) !== content) {
-        card.dispose();
-        this.displayed.delete(id);
-      }
+  private display(): void {
+    const notifications = this.selectNotifications();
+    const signature = JSON.stringify(notifications);
+    if (signature === this.displayedSignature) {
+      return;
     }
+    this.displayedSignature = signature;
 
-    // the latest card is displayed first, so add them in reverse to keep the published order
-    for (const notification of notifications.toReversed()) {
-      const { id, type, title, body, link } = notification;
-      if (this.displayed.has(id)) {
-        continue;
-      }
-      const card = this.notificationRegistry.addDashboardNotification({
+    // all the cards are replaced, so they always follow the order of the priority
+    this.cards.forEach(card => card.dispose());
+    // the latest card is displayed first, so add them in reverse
+    this.cards = notifications.toReversed().map(({ id, type, title, body, link }) =>
+      this.notificationRegistry.addDashboardNotification({
         extensionId: `${EXTENSION_ID_PREFIX}${id}`,
         type,
         title,
@@ -250,9 +267,8 @@ export class RemoteNotifications implements IDisposable {
         link,
         plainTextBody: true,
         highlight: true,
-      });
-      this.displayed.set(id, { content: JSON.stringify(notification), card });
-    }
+      }),
+    );
   }
 
   private async onDismiss({ extensionId }: NotificationCard): Promise<void> {
@@ -260,7 +276,6 @@ export class RemoteNotifications implements IDisposable {
       return;
     }
     const id = extensionId.substring(EXTENSION_ID_PREFIX.length);
-    this.displayed.delete(id);
     await this.configurationRegistry.updateConfigurationValue(`${SECTION}.${DISMISSED_KEY}`, [
       ...this.getDismissed(),
       id,

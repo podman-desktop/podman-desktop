@@ -265,31 +265,101 @@ test.each([
   expect(displayedTitles()).toEqual([]);
 });
 
-test('response is ignored if the notifications are disabled while fetching', async () => {
-  vi.mocked(fetch).mockImplementation(async () => {
-    settings.set('dashboard.remoteNotifications.enabled', false);
-    return new Response(JSON.stringify({ notifications: [advisory] }));
-  });
+// returns the function resolving the response of the next fetch, which stays pending until then
+function delayNextFetch(): (notifications: unknown[]) => void {
+  let resolve!: (response: Response) => void;
+  vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(r => (resolve = r)));
+  return notifications => resolve(new Response(JSON.stringify({ notifications })));
+}
 
+test('response is ignored if the notifications are disabled while fetching', async () => {
+  const respond = delayNextFetch();
+  const pendingRefresh = remoteNotifications.refresh();
+
+  // what the change of the setting triggers
+  settings.set('dashboard.remoteNotifications.enabled', false);
   await remoteNotifications.refresh();
+  respond([advisory]);
+  await pendingRefresh;
 
   expect(displayedTitles()).toEqual([]);
 });
 
-test.each(['dashboard.remoteNotifications.enabled', 'dashboard.remoteNotifications.categories.announcement'])(
-  'notifications are refreshed when %s changes',
-  async key => {
-    publish(advisory);
-    remoteNotifications.init();
-    await vi.waitFor(() => expect(displayedTitles()).toEqual(['Advisory']));
-    const listener = onDidChangeConfigurationMock.mock.calls[0]![0] as (event: IConfigurationChangeEvent) => void;
+test('response is ignored if a more recent refresh already happened', async () => {
+  const respond = delayNextFetch();
+  const pendingRefresh = remoteNotifications.refresh();
 
-    settings.set(key, false);
-    listener({ key, value: false, scope: 'DEFAULT' });
+  publish(news);
+  await remoteNotifications.refresh();
+  respond([advisory]);
+  await pendingRefresh;
 
-    await vi.waitFor(() => expect(displayedTitles()).toEqual([]));
-  },
-);
+  expect(displayedTitles()).toEqual(['News']);
+});
+
+test('notifications are refreshed when the URL or the enabled setting changes', async () => {
+  publish(advisory);
+  remoteNotifications.init();
+  await vi.waitFor(() => expect(displayedTitles()).toEqual(['Advisory']));
+  const listener = onDidChangeConfigurationMock.mock.calls[0]![0] as (event: IConfigurationChangeEvent) => void;
+
+  settings.set('dashboard.remoteNotifications.enabled', false);
+  listener({ key: 'dashboard.remoteNotifications.enabled', value: false, scope: 'DEFAULT' });
+
+  await vi.waitFor(() => expect(displayedTitles()).toEqual([]));
+});
+
+test('a category turned off applies immediately, even if the notifications cannot be fetched', async () => {
+  publish(advisory, { ...news, category: 'community' });
+  remoteNotifications.init();
+  await vi.waitFor(() => expect(displayedTitles()).toEqual(['Advisory', 'News']));
+  const listener = onDidChangeConfigurationMock.mock.calls[0]![0] as (event: IConfigurationChangeEvent) => void;
+  vi.mocked(fetch).mockClear();
+  vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+
+  settings.set('dashboard.remoteNotifications.categories.community', false);
+  listener({ key: 'dashboard.remoteNotifications.categories.community', value: false, scope: 'DEFAULT' });
+
+  expect(displayedTitles()).toEqual(['Advisory']);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('a notification identifier used several times is displayed once, with the most important category', async () => {
+  publish(
+    { ...news, id: 'duplicate', title: 'Announcement' },
+    { ...news, id: 'duplicate', title: 'Critical', category: 'critical' },
+    advisory,
+  );
+
+  await remoteNotifications.refresh();
+
+  expect(displayedTitles()).toEqual(['Critical', 'Advisory']);
+});
+
+test('the order of the priority is kept when the content of a notification changes', async () => {
+  const critical = { ...advisory, id: 'critical', title: 'Critical', category: 'critical' };
+  publish(critical, news);
+  await remoteNotifications.refresh();
+
+  publish(critical, { ...news, title: 'News updated' });
+  await remoteNotifications.refresh();
+
+  expect(displayedTitles()).toEqual(['Critical', 'News updated']);
+});
+
+test.each([
+  { version: '1.32.0-next', range: '<1.32.0', displayed: true },
+  { version: '1.32.0-next', range: '>=1.31.0', displayed: true },
+  { version: '1.32.0-next', range: '>=1.32.0', displayed: false },
+  { version: '1.32.0', range: '<1.32.0', displayed: false },
+])('notification for $range is displayed: $displayed with $version', async ({ version, range, displayed }) => {
+  vi.mocked(extensionApiVersion.getApiVersion).mockReturnValue(version);
+  publish({ ...advisory, podmanDesktopVersion: range });
+
+  await remoteNotifications.refresh();
+
+  expect(displayedTitles()).toEqual(displayed ? ['Advisory'] : []);
+});
 
 test('notifications are fetched periodically until disposed', async () => {
   vi.useFakeTimers();
