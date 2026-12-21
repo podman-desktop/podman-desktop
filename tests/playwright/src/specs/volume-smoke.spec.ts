@@ -182,6 +182,7 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
     await deleteContainer(page, containerName);
     await deleteContainer(page, preBoundContainerName);
     await deleteVolume(page, preCreatedVolumeName);
+    await deleteVolume(page, sizeVolumeName);
     await deleteImage(page, noVolumeImageToPull);
   });
 

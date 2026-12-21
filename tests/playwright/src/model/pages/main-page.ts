@@ -123,6 +123,22 @@ export abstract class MainPage extends BasePage {
     });
   }
 
+  /**
+   * Get the position of a column of the table, matching the position of its cells in each row.
+   * @param columnName title of the column, as displayed in the table header
+   * @returns the zero-based index of the column, counting the expander and checkbox columns
+   */
+  async getColumnIndex(columnName: string): Promise<number> {
+    return test.step(`Get index of column ${columnName} from ${this.title} page table`, async () => {
+      const headers = await this.rowTable.getByRole('columnheader').allTextContents();
+      const columnIndex = headers.findIndex(header => header.trim() === columnName);
+      if (columnIndex === -1) {
+        throw Error(`Column: ${columnName} does not exist`);
+      }
+      return columnIndex;
+    });
+  }
+
   async getRowByName(name: string, exact = true): Promise<Locator | undefined> {
     return test.step(`Get row from ${this.title} page table by name: ${name}`, async () => {
       const locator = this.page
