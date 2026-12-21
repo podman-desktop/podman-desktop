@@ -9,7 +9,7 @@
   "devDependencies": {
     "@argos-ci/cli": "^7.3.3",
     "@argos-ci/playwright": "^8.3.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "cheerio": "^1.2.0"
   }
 }
