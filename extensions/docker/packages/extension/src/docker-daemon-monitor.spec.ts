@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { realpath } from 'node:fs/promises';
 import * as http from 'node:http';
 
 import type { ContainerProviderConnection, Disposable, ExtensionContext, Provider } from '@podman-desktop/api';
@@ -27,6 +28,7 @@ import { getDockerInstallation } from './docker-cli';
 import type { DockerContextHandler } from './docker-context-handler';
 import { DockerDaemonMonitor } from './docker-daemon-monitor';
 
+vi.mock(import('node:fs/promises'));
 vi.mock(import('node:http'));
 vi.mock(import('./docker-cli'));
 
@@ -106,6 +108,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   engines.clear();
   mockHttpGet();
+  vi.mocked(realpath).mockImplementation(async p => String(p));
 
   vi.mocked(getDockerInstallation).mockResolvedValue({ version: '24.0.0' });
 
@@ -165,6 +168,79 @@ describe('registerConnectionForContext', () => {
 });
 
 describe('updateProvider', () => {
+  test('registers only one connection when two contexts point to the same socket through a symlink', async () => {
+    vi.mocked(realpath).mockResolvedValue('/Users/me/.docker/run/docker.sock');
+    vi.mocked(dockerContextHandler.listContexts).mockResolvedValue([
+      contextFixture('default', 'unix:///var/run/docker.sock'),
+      contextFixture('desktop-linux', 'unix:///Users/me/.docker/run/docker.sock'),
+    ]);
+    setEngine('/var/run/docker.sock', { docker: true });
+    setEngine('/Users/me/.docker/run/docker.sock', { docker: true });
+
+    await monitor.updateProvider();
+
+    expect(fakeProvider.registerContainerProviderConnection).toHaveBeenCalledOnce();
+    expect(vi.mocked(fakeProvider.registerContainerProviderConnection).mock.calls[0]?.[0].name).toBe('default');
+  });
+
+  test('disposes a registered connection once its socket becomes a duplicate of an earlier context', async () => {
+    const disposeDesktopLinux = vi.fn();
+    const disposeDefault = vi.fn();
+    vi.mocked(fakeProvider.registerContainerProviderConnection)
+      .mockReturnValueOnce({ dispose: disposeDesktopLinux })
+      .mockReturnValueOnce({ dispose: disposeDefault });
+    vi.mocked(dockerContextHandler.listContexts).mockResolvedValue([
+      contextFixture('default', 'unix:///var/run/docker.sock'),
+      contextFixture('desktop-linux', 'unix:///Users/me/.docker/run/docker.sock'),
+    ]);
+    setEngine('/Users/me/.docker/run/docker.sock', { docker: true });
+
+    await monitor.updateProvider();
+    expect(fakeProvider.registerContainerProviderConnection).toHaveBeenCalledOnce();
+
+    // symlink appears: /var/run/docker.sock -> ~/.docker/run/docker.sock
+    vi.mocked(realpath).mockResolvedValue('/Users/me/.docker/run/docker.sock');
+    setEngine('/var/run/docker.sock', { docker: true });
+
+    await monitor.updateProvider();
+
+    expect(vi.mocked(fakeProvider.registerContainerProviderConnection).mock.calls[1]?.[0].name).toBe('default');
+    expect(disposeDesktopLinux).toHaveBeenCalledOnce();
+    expect(disposeDefault).not.toHaveBeenCalled();
+  });
+
+  test('keeps contexts with different raw paths when realpath fails, logging each failure only once', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(realpath).mockRejectedValue(new Error('ENOENT'));
+    vi.mocked(dockerContextHandler.listContexts).mockResolvedValue([
+      contextFixture('default', 'unix:///var/run/docker.sock'),
+      contextFixture('colima', 'unix:///colima.sock'),
+    ]);
+    setEngine('/var/run/docker.sock', { docker: true });
+    setEngine('/colima.sock', { docker: true });
+
+    await monitor.updateProvider();
+
+    await monitor.updateProvider();
+
+    const names = vi.mocked(fakeProvider.registerContainerProviderConnection).mock.calls.map(([c]) => c.name);
+    expect(names).toEqual(['default', 'colima']);
+    // two polls, two failing sockets: one log per socket
+    expect(logSpy).toHaveBeenCalledTimes(2);
+  });
+
+  test('does not resolve named pipe endpoints', async () => {
+    vi.mocked(dockerContextHandler.listContexts).mockResolvedValue([
+      contextFixture('default', 'npipe:////./pipe/docker_engine'),
+    ]);
+    setEngine('//./pipe/docker_engine', { docker: true });
+
+    await monitor.updateProvider();
+
+    expect(realpath).not.toHaveBeenCalled();
+    expect(fakeProvider.registerContainerProviderConnection).toHaveBeenCalledOnce();
+  });
+
   test('registers one connection per alive, non-podman context', async () => {
     vi.mocked(dockerContextHandler.listContexts).mockResolvedValue([
       contextFixture('default', 'unix:///var/run/docker.sock'),
