@@ -142,7 +142,7 @@ test('Expect a danger item to use the danger text color and focus ring', () => {
 
   const button = screen.getByRole('button', { name: 'Delete Container' });
   expect(button).toHaveClass('text-[var(--pd-dropdown-item-danger-text)]');
-  expect(button).toHaveClass('focus-visible:outline-(--pd-button-focus-ring-danger)');
+  expect(button).toHaveClass('focus-visible:outline-(--pd-dropdown-item-danger-text)');
   expect(button).not.toHaveClass('text-[var(--pd-dropdown-item-text)]');
   expect(button).not.toHaveClass('hover:text-[var(--pd-dropdown-item-hover-text)]');
   expect(button).not.toHaveClass('focus-visible:outline-(--pd-button-focus-ring)');

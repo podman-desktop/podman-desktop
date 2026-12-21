@@ -1953,7 +1953,7 @@ export class ColorRegistry {
       hcLight: black,
     });
 
-    // Destructive menu items (delete, remove, clear)
+    // Destructive menu items (delete, remove, clear): text and focus ring, readable on the item hover background
     this.registerColor(`${dropdown}item-danger-text`, {
       dark: red[500],
       light: red[750],

@@ -37,7 +37,7 @@ const disabledClasses = 'text-[var(--pd-dropdown-disabled-item-text)] bg-[var(--
 const stateClasses = $derived(enabled ? (danger ? enabledDangerClasses : enabledClasses) : disabledClasses);
 const focusRingClass = $derived(
   enabled && danger
-    ? 'focus-visible:outline-(--pd-button-focus-ring-danger)'
+    ? 'focus-visible:outline-(--pd-dropdown-item-danger-text)'
     : 'focus-visible:outline-(--pd-button-focus-ring)',
 );
 
