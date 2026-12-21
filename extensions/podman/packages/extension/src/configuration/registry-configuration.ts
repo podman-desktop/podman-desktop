@@ -21,7 +21,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 
-import type { Disposable, QuickPickItem } from '@podman-desktop/api';
+import type { Disposable, QuickPickItem, RunError } from '@podman-desktop/api';
 import { commands, env, window } from '@podman-desktop/api';
 import mustache from 'mustache';
 import * as toml from 'smol-toml';
@@ -123,8 +123,18 @@ export class RegistryConfigurationImpl implements RegistryConfiguration {
       ];
 
       // check if the file is mounted
-      const result = await execPodman(commandLineArgs, machine.VMType);
-      if (!result.stdout) {
+      let stdout = '';
+      try {
+        const result = await execPodman(commandLineArgs, machine.VMType);
+        stdout = result.stdout;
+      } catch (error: unknown) {
+        // find exits with an error when the folder itself is missing in the VM,
+        // in that case the file is not mounted either
+        if (!(error as RunError).stderr?.includes('No such file or directory')) {
+          throw error;
+        }
+      }
+      if (!stdout) {
         const warningMessage = `The registries configuration file is not mounted in the Podman VM ${machine.Name} in /etc/containers/registries.conf.d/ folder. Cannot continue. Recreate the machine using ${env.appName}.`;
         if (showWindowPopupError) {
           // display an error message if the link is not found
