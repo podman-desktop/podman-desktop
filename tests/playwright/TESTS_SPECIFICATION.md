@@ -404,10 +404,10 @@ disable/enable subgroup is skipped on all platforms. Selected extensions may
 have additional activation requirements. Tool suites skip affected downstream
 steps after rate limits or failed version lookups; kubectl has no Resources
 provider-card upgrade check. Installation suites remove tested external
-extensions and the override suite restores the bundled Kind, but cancelable-task
-cleanup only closes the runner and does not explicitly undo all enabled features
-or remove its extension. Verify tool state before starting dependent Compose or
-Kind tests.
+extensions and the override suite restores the bundled Kind before and after its
+tests, but cancelable-task cleanup only closes the runner and does not explicitly
+undo all enabled features or remove its extension. Verify tool state before
+starting dependent Compose or Kind tests.
 
 ## Podman containers, images, pods, and volumes
 

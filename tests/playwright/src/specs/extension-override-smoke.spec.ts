@@ -40,7 +40,7 @@ test.use({ runnerOptions: new RunnerOptions({ customFolder: PROFILE_FOLDER }) })
 // folder in which the installer extracts the extension: the image name without its tag and special characters
 let overridingExtensionFolder: string;
 
-test.beforeAll(async ({ runner, welcomePage }) => {
+test.beforeAll(async ({ runner, welcomePage, navigationBar }) => {
   runner.setVideoAndTraceName('extension-override-e2e');
   overridingExtensionFolder = join(
     runner.getTestOutput(),
@@ -49,6 +49,8 @@ test.beforeAll(async ({ runner, welcomePage }) => {
     OVERRIDING_EXTENSION_IMAGE.split(':')[0].replace(/[^a-zA-Z0-9]/g, ''),
   );
   await welcomePage.handleWelcomePage(true);
+  // the profile may still have the bundled extension replaced, e.g. when a previous run failed before removing it
+  await removeOverridingExtension(navigationBar);
 });
 
 test.afterAll(async ({ runner, navigationBar }) => {
@@ -56,10 +58,7 @@ test.afterAll(async ({ runner, navigationBar }) => {
 
   try {
     // the bundled extension must not stay replaced if a test failed before removing the overriding one
-    const extensionCard = await getKindExtensionCard(navigationBar);
-    if (await extensionCard.overridesBadge.isVisible()) {
-      await extensionCard.removeExtension();
-    }
+    await removeOverridingExtension(navigationBar);
   } catch (error) {
     console.log('Error removing the extension overriding the bundled one:', error);
   } finally {
@@ -70,6 +69,23 @@ test.afterAll(async ({ runner, navigationBar }) => {
 async function getKindExtensionCard(navigationBar: NavigationBar): Promise<ExtensionCardPage> {
   const extensionsPage = await navigationBar.openExtensions();
   return await extensionsPage.getInstalledExtension(extension.extensionLabel, extension.extensionFullLabel);
+}
+
+/**
+ * Remove the extension replacing the bundled one, if any, and wait for the bundled one to be restored.
+ */
+async function removeOverridingExtension(navigationBar: NavigationBar): Promise<void> {
+  return test.step('Remove the extension replacing the bundled one, if any', async () => {
+    const extensionCard = await getKindExtensionCard(navigationBar);
+    if (!(await extensionCard.overridesBadge.isVisible())) {
+      return;
+    }
+
+    await extensionCard.removeExtension();
+    await playExpect(extensionCard.bundledBadge).toBeVisible({ timeout: 20_000 });
+    await playExpect(extensionCard.overridesBadge).not.toBeVisible();
+    await playExpect.poll(() => existsSync(overridingExtensionFolder), { timeout: 10_000 }).toBeFalsy();
+  });
 }
 
 async function verifyBundledExtensionIsActive(navigationBar: NavigationBar): Promise<void> {
