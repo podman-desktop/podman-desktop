@@ -81,7 +81,15 @@ async function removeOverridingExtension(navigationBar: NavigationBar): Promise<
       return;
     }
 
-    await extensionCard.removeExtension();
+    // wait for the extension to be started or to have failed: the actions available depend on it
+    await playExpect(extensionCard.status).not.toHaveText(/Enabling|Disabling/i, { timeout: 20_000 });
+    if ((await extensionCard.status.innerText()).trim() === ExtensionState.Failed) {
+      // a failed extension is not running: it has no Stop button, but it can be deleted
+      await playExpect(extensionCard.removeButton).toBeEnabled();
+      await extensionCard.removeButton.click();
+    } else {
+      await extensionCard.removeExtension();
+    }
     await playExpect(extensionCard.bundledBadge).toBeVisible({ timeout: 20_000 });
     await playExpect(extensionCard.overridesBadge).not.toBeVisible();
     await playExpect.poll(() => existsSync(overridingExtensionFolder), { timeout: 10_000 }).toBeFalsy();

@@ -69,6 +69,7 @@ export enum ExtensionState {
   Running = 'RUNNING',
   NotInstalled = 'NOT-INSTALLED',
   Downloadable = 'DOWNLOADABLE',
+  Failed = 'Failed',
 }
 
 export enum ImageState {
