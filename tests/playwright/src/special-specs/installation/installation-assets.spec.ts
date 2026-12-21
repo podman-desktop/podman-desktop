@@ -30,6 +30,7 @@ import {
   isAssetExpected,
   parseInstallationAssets,
 } from '/@/utility/installation-assets';
+import { isProduct } from '/@/utility/platform';
 
 // Load rules during discovery so each asset has its own test case in reports.
 const input: unknown = process.env.TEST_INSTALLATION_ASSETS
@@ -51,7 +52,6 @@ if (assets.length === 0) {
   throw new Error(`No asset checks configured for ${process.platform}/${process.arch}`);
 }
 
-const isRedHatProduct = process.env.PRODUCT_TESTS === '1';
 const airgap = process.env.TEST_AIRGAP_BUILD === 'true' || process.env.TEST_AIRGAP_BUILD === '1';
 
 test.describe('Installed application assets', { tag: ['@installation-assets', '@update-install'] }, () => {
@@ -67,7 +67,7 @@ test.describe('Installed application assets', { tag: ['@installation-assets', '@
   });
 
   for (const [index, asset] of assets.entries()) {
-    const expected = isAssetExpected(asset, airgap, isRedHatProduct);
+    const expected = isAssetExpected(asset, airgap, isProduct);
     const filename = asset.pattern.replaceAll('{arch}', process.arch);
     test(`${index + 1}. ${asset.name}: ${filename} (${expected ? 'present' : 'absent'})`, async () => {
       const expand = (value: string): string =>

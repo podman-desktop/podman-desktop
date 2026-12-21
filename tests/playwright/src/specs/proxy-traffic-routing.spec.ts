@@ -27,6 +27,8 @@ import { ProxyPage } from '/@/model/pages/proxy-page';
 import { RegistriesPage } from '/@/model/pages/registries-page';
 import { expect as playExpect, test } from '/@/utility/fixtures';
 import { LoggingProxyServer } from '/@/utility/logging-proxy-server';
+import { isProduct } from '/@/utility/platform';
+import { readSettings } from '/@/utility/settings';
 
 // This suite verifies that once a proxy is configured, the application actually routes real
 // traffic through it (extension catalog fetch, CLI tool version checks, image pulls, Kubernetes
@@ -43,7 +45,7 @@ const FAKE_KUBECONFIG_PATH = path.resolve(
   'proxy-fake-kube-config.yaml',
 );
 
-const CATALOG_HOST = 'registry.podman-desktop.io';
+const DEFAULT_CATALOG_HOST = isProduct ? 'redhat-developer.github.io' : 'registry.podman-desktop.io';
 const GITHUB_API_HOST = 'api.github.com';
 const REGISTRY_HOST = 'ghcr.io';
 const FAKE_CLUSTER_HOST = 'fake-cluster.proxy-test.invalid';
@@ -102,11 +104,21 @@ test.describe('Proxied requests hit the configured proxy', {
     await proxyPage.updateProxySettings();
   });
 
-  test('Extension catalog fetch goes through the proxy', async ({ navigationBar }) => {
+  test('Extension catalog fetch goes through the proxy', async ({ navigationBar, runner, runnerOptions }) => {
+    const settingsFile = path.join(
+      runner.getTestOutput(),
+      runnerOptions._customFolder,
+      'configuration',
+      'settings.json',
+    );
+    const settings = await readSettings(settingsFile);
+    const catalogUrl = settings['extensions.registryUrl'];
+    const catalogHost =
+      typeof catalogUrl === 'string' && catalogUrl.trim() ? new URL(catalogUrl).host : DEFAULT_CATALOG_HOST;
     const extensionsPage = await navigationBar.openExtensions();
     await extensionsPage.openCatalogTab();
     await extensionsPage.refreshCatalog();
-    await stubProxy.waitForHost(CATALOG_HOST);
+    await stubProxy.waitForHost(catalogHost);
   });
 
   test('CLI tool version check goes through the proxy', async ({ navigationBar }) => {

@@ -557,6 +557,15 @@ proxy on an allocated port; no external proxy environment variables are
 required. CLI-version coverage needs a tool with an update/downgrade action,
 otherwise that case skips.
 
+The catalog routing case needs the extension catalog enabled. With no
+`extensions.registryUrl` in the test profile's `configuration/settings.json`,
+it expects `registry.podman-desktop.io` for upstream builds or
+`redhat-developer.github.io` when `PRODUCT_TESTS=1` (or `true`). If
+`extensions.registryUrl` is set, the test expects the host from that URL
+instead. The runner writes this settings file from `RunnerOptions`, so a
+custom catalog URL must be supplied through `customSettings` in the suite's
+runner options.
+
 ### Execution
 
 Select exact paths: `test:e2e:suite proxy` would also match the managed
