@@ -250,6 +250,29 @@ test.each([
   expect(displayedTitles()).toEqual(['Advisory']);
 });
 
+test('a notification which expired is removed even if the notifications cannot be fetched', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  publish({ ...advisory, expirationDate: '2026-01-01T01:00:00Z' }, news);
+  await remoteNotifications.refresh();
+  expect(displayedTitles()).toEqual(['Advisory', 'News']);
+
+  vi.setSystemTime(new Date('2026-01-01T02:00:00Z'));
+  vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+  await expect(remoteNotifications.refresh()).rejects.toThrow('offline');
+
+  expect(displayedTitles()).toEqual(['News']);
+});
+
+test('only the notifications displayed are selected in a large feed', async () => {
+  const notifications = Array.from({ length: 5000 }, (_, index) => ({ ...news, id: `id-${index}`, title: `${index}` }));
+  publish(...notifications);
+
+  await remoteNotifications.refresh();
+
+  expect(displayedTitles()).toEqual(['0', '1']);
+});
+
 test.each([
   { name: 'disabled', key: 'dashboard.remoteNotifications.enabled', value: false },
   { name: 'without URL', key: 'dashboard.remoteNotifications.url', value: '' },

@@ -168,13 +168,18 @@ export class RemoteNotifications implements IDisposable {
   async refresh(): Promise<void> {
     const refreshCount = ++this.refreshCount;
     const url = this.getUrl();
-    const published = url ? await this.fetchNotifications(url) : [];
-    // ignore the response if a more recent refresh happened while fetching, for example after a change of the settings
-    if (refreshCount !== this.refreshCount) {
-      return;
+    let published: RemoteNotification[] | undefined;
+    try {
+      published = url ? await this.fetchNotifications(url) : [];
+    } finally {
+      // ignore the response if a more recent refresh happened while fetching, for example after a change of the settings
+      if (refreshCount === this.refreshCount) {
+        // if the fetch failed, keep the last notifications but check again which ones can still be displayed,
+        // for example the ones which expired
+        this.published = published ?? this.published;
+        this.display();
+      }
     }
-    this.published = published;
-    this.display();
   }
 
   private refreshAndLogError(): void {
@@ -241,10 +246,16 @@ export class RemoteNotifications implements IDisposable {
     );
     const byPriority = applicable.toSorted((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
     // if an identifier is used several times, keep the most important one
-    const unique = byPriority.filter(
-      (notification, index) => byPriority.findIndex(other => other.id === notification.id) === index,
-    );
-    return unique.slice(0, RemoteNotifications.MAX_DISPLAYED);
+    const selected = new Map<string, RemoteNotification>();
+    for (const notification of byPriority) {
+      if (selected.size === RemoteNotifications.MAX_DISPLAYED) {
+        break;
+      }
+      if (!selected.has(notification.id)) {
+        selected.set(notification.id, notification);
+      }
+    }
+    return [...selected.values()];
   }
 
   private display(): void {
