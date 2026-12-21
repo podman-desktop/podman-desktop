@@ -130,8 +130,7 @@ export class ContextsManager {
 
     // if there is no context on the kubeconfig with the value of context.context -> false
     const contextObj = this.kubeConfig.getContextObject(context.name);
-    /* eslint-disable-next-line no-null/no-null */
-    return contextObj !== null && contextObj.cluster === context.cluster && contextObj.user === context.user;
+    return contextObj?.cluster === context.cluster && contextObj.user === context.user;
   }
 
   async update(kubeconfig: KubeConfig): Promise<void> {
