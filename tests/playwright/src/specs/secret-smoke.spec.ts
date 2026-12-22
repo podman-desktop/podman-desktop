@@ -69,13 +69,17 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
   });
 
   test.afterAll(async ({ runner, page }) => {
+    // attempt each cleanup independently so one failure does not skip the rest
+    const cleanupErrors: string[] = [];
     try {
-      await deleteContainer(page, testContainerName);
-      // CLI removal so one failing step cannot skip the rest of the cleanup
+      await deleteContainer(page, testContainerName).catch(error => cleanupErrors.push(String(error)));
       for (const name of testSecretNames) {
-        await removeSecretFromCLI(name);
+        await removeSecretFromCLI(name).catch(error => cleanupErrors.push(String(error)));
       }
-      await deleteImage(page, testImageName);
+      await deleteImage(page, testImageName).catch(error => cleanupErrors.push(String(error)));
+      if (cleanupErrors.length > 0) {
+        throw new Error(`Cleanup failures:\n${cleanupErrors.join('\n')}`);
+      }
     } finally {
       await runner.close();
     }
