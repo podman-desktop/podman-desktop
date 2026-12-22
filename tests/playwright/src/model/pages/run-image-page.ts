@@ -325,8 +325,8 @@ export class RunImagePage extends BasePage {
   async removeSecretMapping(index: number): Promise<void> {
     return test.step(`Remove secret mapping at index ${index}`, async () => {
       const count = await this.removeSecretButtons.count();
-      // reject negative indexes too: nth(-1) would silently match the last row
-      if (index < 0 || index >= count) {
+      // reject invalid indexes too: nth(NaN) matches nothing and nth(-1) would silently match the last row
+      if (!Number.isInteger(index) || index < 0 || index >= count) {
         throw Error(`Cannot remove secret mapping at index ${index}: only ${count} mapping(s) present`);
       }
       await this.removeSecretButtons.nth(index).click();
