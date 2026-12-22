@@ -26,6 +26,9 @@ export enum ContainerState {
   Created = 'CREATED',
   Paused = 'PAUSED',
   Stopped = 'STOPPED',
+  // libpod reports a container that ran to completion as 'initialized'
+  // (a container whose start failed can also stay in this state)
+  Initialized = 'INITIALIZED',
   Unknown = 'UNKNOWN',
 }
 

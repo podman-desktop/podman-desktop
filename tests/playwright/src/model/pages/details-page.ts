@@ -65,7 +65,9 @@ export abstract class DetailsPage extends BasePage {
   async searchInEditor(tabName: string, text: string): Promise<boolean> {
     return test.step(`Search '${text}' in ${tabName} editor`, async () => {
       await this.activateTab(tabName);
-      const presentation = this.tabContent.getByRole('presentation');
+      // some pages render nested elements with the presentation role; Monaco's
+      // scrollable element (the first one) is the click target to focus the editor
+      const presentation = this.tabContent.getByRole('presentation').first();
       await playExpect(presentation).toBeVisible();
       await presentation.click();
       if (isMac) {

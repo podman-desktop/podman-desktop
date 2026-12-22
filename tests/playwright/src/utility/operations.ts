@@ -846,6 +846,50 @@ export async function readFileInVolumeFromCLI(volumeName: string, fileName: stri
 }
 
 /**
+ * Creates a secret through the Podman CLI by piping the data on stdin.
+ * Only use it with test constants as name and data.
+ * @param name name of the secret to create
+ * @param data value of the secret
+ */
+export async function createSecretFromCLI(name: string, data: string): Promise<void> {
+  return test.step(`Create secret ${name} from CLI`, () => {
+    try {
+      // stdio 'pipe' keeps the child's stderr out of the test output
+      // eslint-disable-next-line sonarjs/os-command, n/no-sync
+      const output = execSync(`podman secret create ${name} -`, { input: data, stdio: 'pipe' }).toString();
+      console.log(`podman secret create output: ${output}`);
+    } catch (error) {
+      throw new Error(`Error creating secret ${name} from CLI: ${error}`);
+    }
+  });
+}
+
+/**
+ * Removes a secret through the Podman CLI. Swallows the "no such secret"
+ * error, so it can also be used to pre-clean leftovers of previous runs.
+ * @param name name of the secret to remove
+ */
+export async function removeSecretFromCLI(name: string): Promise<void> {
+  return test.step(`Remove secret ${name} from CLI`, () => {
+    try {
+      // stdio 'pipe' keeps the child's stderr (e.g. the expected 'no such
+      // secret' during pre-cleaning) out of the test output
+      // eslint-disable-next-line sonarjs/os-command, n/no-sync
+      const output = execSync(`podman secret rm ${name}`, { stdio: 'pipe' }).toString();
+      console.log(`podman secret rm output: ${output}`);
+    } catch (error) {
+      const stderr = (error as { stderr?: Buffer }).stderr?.toString() ?? '';
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('no such secret') || stderr.includes('no such secret')) {
+        console.log(`secret '${name}' does not exist, skipping...`);
+      } else {
+        throw new Error(`Error removing secret ${name} from CLI: ${error}`);
+      }
+    }
+  });
+}
+
+/**
  * Verifies that a Podman machine has the specified virtualization provider type.
  * This method checks that the machine card exists and displays the correct connection type.
  *
