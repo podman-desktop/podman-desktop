@@ -120,19 +120,14 @@ export class SecretsPage extends MainPage {
     });
   }
 
-  /**
-   * Returns the number of table rows listing the given secret name.
-   */
+  /** Returns the number of table rows listing the given secret name. */
   async getSecretRowCount(name: string): Promise<number> {
     return test.step(`Count rows of secret: ${name}`, async () => {
       return await this.rowTable.getByRole('row', { name, exact: true }).count();
     });
   }
 
-  /**
-   * Returns the index of the secret's row within the table, skipping the
-   * header row, or -1 when the secret is not listed.
-   */
+  /** Returns the index of the secret's row, or -1 when it is not listed. */
   async getSecretRowIndex(name: string): Promise<number> {
     return test.step(`Get table row index of secret: ${name}`, async () => {
       const rows = this.rowTable.getByRole('row');
@@ -145,10 +140,7 @@ export class SecretsPage extends MainPage {
     });
   }
 
-  /**
-   * Returns the trimmed text of the given cell of the secret's row.
-   * Cells: [expander, checkbox, name, created at, environment, actions]
-   */
+  /** Returns the trimmed text of the given cell: [expander, checkbox, name, created at, environment, actions]. */
   async getSecretCellText(name: string, cellIndex: number): Promise<string> {
     return test.step(`Get cell ${cellIndex} text of secret: ${name}`, async () => {
       const secretRow = await this.getSecretRowByName(name);
@@ -160,11 +152,8 @@ export class SecretsPage extends MainPage {
   }
 
   /**
-   * Clears the name search and, when visible, the environment filter.
-   *
-   * The search term is backed by a module-level store and the environment
-   * filter survives re-navigating to the same page, so both must be reset
-   * before asserting on the full list or looking up a row by name.
+   * Clears the name search and the environment filter: the search term is a
+   * module-level store and the filter survives re-navigating to the page.
    */
   async clearSearch(): Promise<void> {
     return test.step('Clear search and environment filters on secrets page', async () => {

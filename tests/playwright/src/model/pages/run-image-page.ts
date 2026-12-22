@@ -262,14 +262,10 @@ export class RunImagePage extends BasePage {
   }
 
   /**
-   * Returns the secret mapping row at the given index.
-   *
-   * The mapping rows have no accessible names: both dropdowns share
-   * `name="type"` and each row holds exactly one "Remove secret" button, so
-   * the row is anchored on that button's grandparent (RunImage.svelte renders
-   * `<div class="w-fit"><button aria-label="Remove secret"></div>` inside the
-   * row div). This is the only structural locator and it stays private to this
-   * class on purpose.
+   * Returns the secret mapping row at the given index. The rows have no
+   * accessible names; each holds exactly one "Remove secret" button, so the
+   * row is anchored on that button's grandparent. This is the only structural
+   * locator and it stays private to this class.
    */
   private secretMappingRow(index: number): Locator {
     return this.removeSecretButtons.nth(index).locator('xpath=../..');
@@ -286,7 +282,6 @@ export class RunImagePage extends BasePage {
       const row = this.secretMappingRow(index);
       const hiddenInputs = row.getByLabel('hidden input', { exact: true });
       return {
-        // the first hidden input holds the secret name, the second one the mapping type
         name: await hiddenInputs.nth(0).inputValue(),
         type: await hiddenInputs.nth(1).inputValue(),
         target: await row.getByRole('textbox').inputValue(),
@@ -298,7 +293,7 @@ export class RunImagePage extends BasePage {
     return test.step(`Add secret mapping: ${secretName} as ${type} -> ${target}`, async () => {
       await this.activateTab('Basic');
 
-      // the Secrets section is only rendered when the image's engine is Podman
+      // rendered only when the image's engine is Podman
       await playExpect(
         this.addSecretMappingButton,
         `the image ${this.imageName} is not on a Podman engine, secrets can only be mapped for Podman images`,
@@ -311,8 +306,8 @@ export class RunImagePage extends BasePage {
       await playExpect(this.removeSecretButtons).toHaveCount(index + 1, { timeout: 10_000 });
 
       const row = this.secretMappingRow(index);
-      // sanity check: one target textbox and the two dropdown hidden inputs (secret name, type)
       const hiddenInputs = row.getByLabel('hidden input', { exact: true });
+      // one target textbox and the two dropdown hidden inputs (secret name, type)
       await playExpect(row.getByRole('textbox')).toHaveCount(1);
       await playExpect(hiddenInputs).toHaveCount(2);
 
@@ -339,11 +334,9 @@ export class RunImagePage extends BasePage {
   }
 
   /**
-   * Selects a value in one of the secret mapping dropdowns.
-   *
-   * When the wanted value is already selected, the dropdown is not reopened:
-   * the trigger button carries the current option's accessible name, so
-   * looking for the option button by name would match the trigger as well.
+   * Selects a value in one of the secret mapping dropdowns. When the value is
+   * already selected the dropdown is not reopened: the trigger button carries
+   * the current option's accessible name, so the option lookup would match it.
    */
   private async selectRowDropdown(hiddenInput: Locator, value: string, label: string): Promise<void> {
     return test.step(`Select '${label}' in the secret mapping dropdown`, async () => {

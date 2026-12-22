@@ -42,12 +42,10 @@ const testSecretCliData = 'e2e-cli-value-d096';
 const testSecretNames = [testSecretMountName, testSecretEnvName, testSecretAName, testSecretBName, testSecretCliName];
 const testContainerName = 'e2e-secret-test-container';
 const testImageName = 'ghcr.io/linuxcontainers/alpine';
-// deliberately different from the default /run/secrets/<name> path: the logs
-// then prove that the mapping's target was applied
+// custom path (not the default /run/secrets/<name>) so the logs prove the target was applied
 const secretMountTarget = '/run/secrets/e2e-file';
 const secretEnvVarName = 'E2E_SECRET_ENV';
-// a container that ran to completion is reported by libpod as 'initialized'
-// (observed with Podman 6.2.0); STOPPED/EXITED cover other flows
+// libpod reports a container that ran to completion as 'initialized' (observed with Podman 6.2.0)
 const finishedContainerState = new RegExp(
   [ContainerState.Stopped, ContainerState.Exited, ContainerState.Initialized].join('|'),
 );
@@ -73,7 +71,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
   test.afterAll(async ({ runner, page }) => {
     try {
       await deleteContainer(page, testContainerName);
-      // CLI removal keeps the cleanup independent of a single failing UI step
+      // CLI removal so one failing step cannot skip the rest of the cleanup
       for (const name of testSecretNames) {
         await removeSecretFromCLI(name);
       }
@@ -87,9 +85,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     await playExpect(navigationBar.networksLink).toBeVisible({ timeout: 10_000 });
     await playExpect(navigationBar.secretsLink).toBeVisible({ timeout: 10_000 });
 
-    // the Secrets entry must be placed directly after Networks; the
-    // aria-label always carries the entry name, even when the navigation bar
-    // is collapsed to icons
+    // the aria-label always carries the entry name, even when the bar is collapsed to icons
     const linkNames = await navigationBar.navigationLocator
       .getByRole('link')
       .evaluateAll(links => links.map(link => link.getAttribute('aria-label') ?? ''));
@@ -107,21 +103,17 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     const createSecretPage = await secretsPage.openCreateSecret();
     await playExpect(createSecretPage.heading).toBeVisible();
 
-    // the secret data must be masked
     await playExpect(createSecretPage.dataInput).toHaveAttribute('type', 'password');
 
-    // Create is disabled while the name and the data are empty
+    // Create is disabled while any required field is empty or whitespace-only
     await playExpect(createSecretPage.createButton).toBeDisabled();
 
-    // still disabled when only the name is filled
     await createSecretPage.nameInput.fill(testSecretAName);
     await playExpect(createSecretPage.createButton).toBeDisabled();
 
-    // enabled when both the name and the data are valid
     await createSecretPage.dataInput.fill(testSecretAData);
     await playExpect(createSecretPage.createButton).toBeEnabled();
 
-    // disabled again when the name is whitespace-only
     await createSecretPage.nameInput.fill('   ');
     await playExpect(createSecretPage.createButton).toBeDisabled();
   });
@@ -160,8 +152,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     await playExpect(createSecretPage.createButton).toBeEnabled();
     await createSecretPage.createButton.click();
 
-    // the form stays open and reports the error; do not hard-code Podman's
-    // error text, but make sure it is not the transient provider error
+    // any error except the transient provider one; Podman's error text is not stable
     await playExpect(createSecretPage.errorMessage).toBeVisible({ timeout: 10_000 });
     await playExpect(createSecretPage.errorMessage).not.toContainText('no running provider');
     await playExpect(createSecretPage.heading).toBeVisible();
@@ -175,7 +166,6 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
   test('Secret row shows the name, a creation time and the engine', async ({ navigationBar }) => {
     const secretsPage = await navigationBar.openSecrets();
 
-    // cells: [expander, checkbox, name, created at, environment, actions]
     const nameCellText = await secretsPage.getSecretCellText(testSecretAName, 2);
     playExpect(nameCellText).toContain(testSecretAName);
     const createdCellText = await secretsPage.getSecretCellText(testSecretAName, 3);
@@ -213,8 +203,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     const nameHeader = secretsPage.rowTable.getByRole('columnheader', { name: 'Name', exact: true });
     await playExpect(nameHeader).toBeVisible();
 
-    // compare the relative order of the two rows only: other secrets may
-    // exist and there is no default sort in the secrets table
+    // compare the relative order only: other secrets may exist and there is no default sort
     const getRelativeOrder = async (): Promise<number> => {
       const indexA = await secretsPage.getSecretRowIndex(testSecretAName);
       const indexB = await secretsPage.getSecretRowIndex(testSecretBName);
@@ -224,8 +213,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
       return indexA - indexB;
     };
 
-    // the first click applies a Name column sort, every further click toggles
-    // the direction
+    // each click toggles the sort direction
     await nameHeader.click();
     await playExpect.poll(async () => Math.sign(await getRelativeOrder()), { timeout: 10_000 }).not.toBe(0);
     const firstSortedOrder = Math.sign(await getRelativeOrder());
@@ -243,8 +231,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     await secretDetails.activateTab(SecretDetailsPage.SUMMARY_TAB);
     await playExpect(secretDetails.tabContent).toContainText(testSecretAName);
     await playExpect(secretDetails.tabContent).toContainText('No labels');
-    // scope to the Engine Type row: Engine Name and Engine ID also contain
-    // the string 'podman'
+    // Engine Name/ID also contain 'podman', so scope to the Engine Type row
     const engineTypeCell = secretDetails.tabContent
       .getByRole('table')
       .locator('tr:has-text("Engine Type")')
@@ -258,16 +245,13 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     const secretDetails = await secretsPage.openSecretDetails(testSecretAName);
     await playExpect(secretDetails.heading).toBeVisible({ timeout: 10_000 });
 
-    // the secret data must never be exposed in the UI; the positive check
-    // first waits for the summary to render, so the negative checks below
-    // cannot pass on empty content
+    // the secret data must never be exposed; the positive check waits for the tab to render first
     await secretDetails.activateTab(SecretDetailsPage.SUMMARY_TAB);
     await playExpect(secretDetails.tabContent).toContainText(testSecretAName);
     await playExpect(secretDetails.tabContent).not.toContainText(testSecretAData);
     await playExpect(secretDetails.tabContent).not.toContainText(testSecretMountData);
 
-    // the inspect JSON is small enough to be rendered in full, so the tab
-    // content can be asserted directly
+    // the JSON is small enough to assert on the rendered tab content
     await secretDetails.activateTab(SecretDetailsPage.INSPECT_TAB);
     await playExpect(secretDetails.tabContent).toContainText(testSecretAName);
     await playExpect(secretDetails.tabContent).not.toContainText(testSecretAData);
@@ -324,9 +308,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     await playExpect(runImagePage.heading).toBeVisible();
     await runImagePage.activateTab('Basic');
 
-    // the Secrets section is rendered only once the image inspect info (with
-    // the engine type) is loaded; the same data pre-fills the
-    // entrypoint/command inputs, so wait for it before overriding them
+    // the secrets section and the entrypoint/command pre-fill appear once the image inspect info is loaded
     await playExpect(runImagePage.addSecretMappingButton).toBeVisible({ timeout: 10_000 });
     await runImagePage.containerEntryPointInput.fill('/bin/sh');
     await playExpect(runImagePage.containerEntryPointInput).toHaveValue('/bin/sh');
@@ -339,8 +321,7 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
 
     await runImagePage.startContainer(testContainerName);
 
-    // after startContainer() the app may navigate to Container Details,
-    // so open the Containers page explicitly
+    // the app may navigate to Container Details after startContainer()
     const containersPage = await navigationBar.openContainers();
     await playExpect(containersPage.heading).toBeVisible();
 
@@ -356,14 +337,11 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     const containerDetails = await containersPage.openContainersDetails(testContainerName);
     await playExpect(containerDetails.heading).toContainText(testContainerName);
 
-    // the command exits right away, so the container is expected to have
-    // finished (libpod reports a container that ran to completion as
-    // 'initialized', see the comment on finishedContainerState)
+    // the command exits right away, so the container must be in a finished state
     await playExpect
       .poll(async () => await containerDetails.getState(), { timeout: 30_000 })
       .toMatch(finishedContainerState);
 
-    // both secret values must have been printed to the container logs
     await containerDetails.activateTab(ContainerDetailsPage.LOGS_TAB);
     await playExpect(containerDetails.terminalContent).toContainText(testSecretMountData, { timeout: 15_000 });
     await playExpect(containerDetails.terminalContent).toContainText(testSecretEnvData, { timeout: 15_000 });
@@ -430,7 +408,6 @@ test.describe('Secret smoke tests', { tag: ['@smoke'] }, () => {
     await secretsPage.deleteSecret(testSecretMountName, false);
     playExpect(await secretsPage.getSecretRowByName(testSecretMountName)).toBeDefined();
 
-    // confirming removes it
     await secretsPage.deleteSecret(testSecretMountName, true);
     await playExpect
       .poll(async () => await secretsPage.getSecretRowByName(testSecretMountName), { timeout: 30_000 })

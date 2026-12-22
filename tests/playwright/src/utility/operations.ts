@@ -847,14 +847,12 @@ export async function readFileInVolumeFromCLI(volumeName: string, fileName: stri
 
 /**
  * Creates a secret through the Podman CLI by piping the data on stdin.
- * Only use it with test constants as name and data.
  * @param name name of the secret to create
  * @param data value of the secret
  */
 export async function createSecretFromCLI(name: string, data: string): Promise<void> {
   return test.step(`Create secret ${name} from CLI`, () => {
     try {
-      // stdio 'pipe' keeps the child's stderr out of the test output
       // eslint-disable-next-line sonarjs/os-command, n/no-sync
       const output = execSync(`podman secret create ${name} -`, { input: data, stdio: 'pipe' }).toString();
       console.log(`podman secret create output: ${output}`);

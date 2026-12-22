@@ -63,13 +63,9 @@ export class CreateSecretPage extends BasePage {
   }
 
   /**
-   * Selects the Podman connection in the "Container Engine" picker.
-   *
-   * The picker is only rendered when more than one engine is started (e.g.
-   * Docker Desktop alongside Podman). Docker secrets need swarm mode, so the
-   * Podman connection must be picked explicitly. The connection name is
-   * determined at runtime from the dropdown options instead of being
-   * hard-coded.
+   * Selects the Podman connection in the "Container Engine" picker, which is
+   * only rendered when more than one engine is started (Docker secrets need
+   * swarm mode). The connection name is resolved at runtime, not hard-coded.
    */
   async selectPodmanEngineIfNeeded(): Promise<void> {
     return test.step('Select the Podman engine when the engine picker is shown', async () => {
@@ -77,8 +73,7 @@ export class CreateSecretPage extends BasePage {
         return;
       }
 
-      // the options are rendered inside the dropdown container, i.e. the
-      // parent of the labelled trigger button
+      // the options are rendered inside the dropdown container, i.e. the parent of the trigger button
       const dropdownContainer = this.engineDropdown.locator('..');
       await this.engineDropdown.click();
       // the first button is the trigger, the options follow once opened
@@ -112,18 +107,13 @@ export class CreateSecretPage extends BasePage {
 
   async create(): Promise<SecretsPage> {
     return test.step('Submit secret creation form', async () => {
-      // the renderer can list a started connection before the main process has
-      // registered the provider API for it, which makes the create call fail
-      // with 'no running provider for the matching container' (thrown by
-      // getMatchingContainerProvider). It is the same app-level startup race
-      // that PullImagePage.waitForPullCompletion retries for image pulls.
+      // the renderer can list a connection before main registers its provider API; retry like PullImagePage
       const maxRetries = 3;
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         await playExpect(this.createButton).toBeEnabled();
         await this.createButton.click();
 
-        // on success the form navigates back to the list, on failure it stays
-        // open and shows an alert; wait for whichever happens first
+        // on success the form navigates back to the list, on failure it shows an alert
         const outcome = await Promise.race([
           this.errorMessage.waitFor({ state: 'visible', timeout: 15_000 }).then(
             () => 'error' as const,
