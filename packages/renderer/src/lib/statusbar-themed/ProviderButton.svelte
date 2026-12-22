@@ -1,9 +1,12 @@
 <script lang="ts">
 import type { ProviderInfo } from '@desktop-framework/api';
+import { Spinner } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 import type { Snippet } from 'svelte';
 
-import ProviderButtonStatus from './ProviderButtonStatus.svelte';
+import { ConnectionStatusDisplay } from './connection-status';
+import { ProviderDisplayStatus } from './provider-status';
+import arrowUp from './status-icons/arrow-up.svg';
 
 interface Props {
   provider: ProviderInfo;
@@ -14,23 +17,8 @@ interface Props {
 
 let { provider, onclick, left, class: className }: Props = $props();
 
-let providerStatus = $derived.by(() => {
-  if (provider) {
-    if (provider.updateInfo?.version) {
-      return 'Update available';
-    } else if (provider.containerConnections.length > 0) {
-      return provider.containerConnections[0].status;
-    } else if (provider.kubernetesConnections.length > 0) {
-      return provider.kubernetesConnections[0].status;
-    } else if (provider.vmConnections.length > 0) {
-      return provider.vmConnections[0].status;
-    } else {
-      return provider.status;
-    }
-  } else {
-    return 'unknown';
-  }
-});
+let providerStatus = $derived(new ProviderDisplayStatus(provider).value);
+let display = $derived(ConnectionStatusDisplay.of(providerStatus));
 
 let classes = $derived(`max-h-[15px] grayscale ${providerStatus === 'stopped' ? 'brightness-50' : ''}`);
 </script>
@@ -47,7 +35,14 @@ let classes = $derived(`max-h-[15px] grayscale ${providerStatus === 'stopped' ? 
     {:else if provider.images.icon}
       <Icon icon={provider.images.icon} class={classes} title={provider.name} />
     {/if}
-    <ProviderButtonStatus status={providerStatus} />
+    {#if display.spinner}
+      <Spinner size="12px" />
+    {:else if providerStatus === 'ready' || providerStatus === 'started' || providerStatus === 'error'}
+      <div aria-label="Connection Status Icon"
+        class="h-[7px] w-[7px] absolute top-[0px] right-[-2px] rounded-full border-1 border-[var(--pd-statusbar-bg)] {providerStatus === 'error' ? 'bg-[var(--pd-state-error)]' : 'bg-[var(--pd-status-contrast)]'}"></div>
+    {:else if providerStatus === 'Update available'}
+      <Icon icon={arrowUp} title="Connection Status Icon" class="h-[12px] w-auto absolute top-0 right-[-30%]" />
+    {/if}
     </div>
   {/if}
   {#if provider.name}

@@ -24,9 +24,6 @@ import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import ProviderButton from '/@/lib/statusbar-themed/ProviderButton.svelte';
-import ProviderButtonStatus from '/@/lib/statusbar-themed/ProviderButtonStatus.svelte';
-
-vi.mock(import('/@/lib/statusbar-themed/ProviderButtonStatus.svelte'));
 
 const PROVIDER_MOCK = {
   name: 'provider1',
@@ -101,17 +98,51 @@ test('left slot should be rendered if defined', async () => {
   });
 });
 
-test('expect ProviderButtonStatus to be called with the current status when a provider icon is provided', () => {
+test.each(['starting', 'stopping'] satisfies ProviderStatus[])('status %s renders a spinner', status => {
   render(ProviderButton, {
-    provider: PROVIDER_MOCK,
+    provider: { ...PROVIDER_MOCK, status },
     onclick: vi.fn(),
-    class: 'potatoes',
   });
 
-  expect(ProviderButtonStatus).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.objectContaining({
-      status: PROVIDER_MOCK.status,
-    }),
-  );
+  expect(screen.getByRole('status')).toBeInTheDocument();
 });
+
+test.each(['ready', 'started'] satisfies ProviderStatus[])('status %s renders the running dot', status => {
+  render(ProviderButton, {
+    provider: { ...PROVIDER_MOCK, status },
+    onclick: vi.fn(),
+  });
+
+  expect(screen.getByLabelText('Connection Status Icon')).toHaveClass('bg-[var(--pd-status-contrast)]');
+});
+
+test('status error renders the error dot', () => {
+  render(ProviderButton, {
+    provider: { ...PROVIDER_MOCK, status: 'error' },
+    onclick: vi.fn(),
+  });
+
+  expect(screen.getByLabelText('Connection Status Icon')).toHaveClass('bg-[var(--pd-state-error)]');
+});
+
+test('a pending update renders the update arrow', () => {
+  render(ProviderButton, {
+    provider: { ...PROVIDER_MOCK, updateInfo: { version: '1.2.3' } },
+    onclick: vi.fn(),
+  });
+
+  expect(screen.getByRole('img', { name: 'Connection Status Icon' })).toBeInTheDocument();
+});
+
+test.each(['stopped', 'unknown'] satisfies ProviderStatus[])(
+  'status %s renders no connection status indicator',
+  status => {
+    render(ProviderButton, {
+      provider: { ...PROVIDER_MOCK, status },
+      onclick: vi.fn(),
+    });
+
+    expect(screen.queryByLabelText('Connection Status Icon')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  },
+);
