@@ -13,7 +13,6 @@ import {
 import moment from 'moment';
 import { onDestroy, onMount } from 'svelte';
 import type { Unsubscriber } from 'svelte/store';
-import { router } from 'tinro';
 
 import { withBulkConfirmation } from '/@/lib/actions/BulkActions';
 import type { EngineInfoUI } from '/@/lib/engine/EngineInfoUI';
@@ -25,6 +24,7 @@ import EnvironmentDropdown from '/@/lib/ui/EnvironmentDropdown.svelte';
 import { providerInfos } from '/@/stores/providers';
 import { fetchVolumesWithData, filtered, searchPattern, setVolumeStatus, volumeListInfos } from '/@/stores/volumes';
 
+import CreateVolume from './CreateVolume.svelte';
 import VolumeColumnActions from './VolumeColumnActions.svelte';
 import VolumeColumnName from './VolumeColumnName.svelte';
 import VolumeColumnStatus from './VolumeColumnStatus.svelte';
@@ -133,8 +133,14 @@ async function fetchUsageData(): Promise<void> {
   }
 }
 
-function gotoCreateVolume(): void {
-  router.goto('/volumes/create');
+let createVolumeModal = $state(false);
+
+function openCreateVolumeModal(): void {
+  createVolumeModal = true;
+}
+
+function closeCreateVolumeModal(): void {
+  createVolumeModal = false;
 }
 
 let selectedItemsNumber: number = $state(0);
@@ -213,7 +219,7 @@ function label(obj: VolumeInfoUI): string {
         aria-label="Gather volume sizes">Gather volume sizes</Button>
     {/if}
     {#if providerConnections.length > 0}
-      <Button type="primary" on:click={gotoCreateVolume} icon={faPlusCircle} title="Create a volume" aria-label="Create"
+      <Button type="primary" on:click={openCreateVolumeModal} icon={faPlusCircle} title="Create a volume" aria-label="Create"
         >Create</Button>
     {/if}
   {/snippet}
@@ -264,3 +270,7 @@ function label(obj: VolumeInfoUI): string {
   </div>
   {/snippet}
 </NavPage>
+
+{#if createVolumeModal}
+  <CreateVolume closeCallback={closeCreateVolumeModal} />
+{/if}

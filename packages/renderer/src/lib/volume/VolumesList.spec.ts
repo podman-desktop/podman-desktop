@@ -246,8 +246,12 @@ describe('Create volume', () => {
     // click on the button
     await userEvent.click(createVolumeButton);
 
-    // check we are redirected to the right page
-    expect(window.location.pathname).toBe('/volumes/create');
+    // check the create volume dialog is opened
+    const dialog = screen.getByRole('dialog', { name: 'Create volume' });
+
+    // cancel closes the dialog
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Create volume' })).not.toBeInTheDocument();
   });
 });
 
