@@ -40,17 +40,6 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test('class props should be propagated to button', async () => {
-  const { findByRole } = render(ProviderButton, {
-    provider: PROVIDER_MOCK,
-    onclick: vi.fn(),
-    class: 'potatoes',
-  });
-
-  const widget = await findByRole('button', { name: 'provider1' });
-  expect(widget).toHaveClass('potatoes');
-});
-
 test('provider with an imageClass should render it', async () => {
   const provider = {
     ...PROVIDER_MOCK,
@@ -66,7 +55,6 @@ test('provider with an imageClass should render it', async () => {
   const { findByRole } = render(ProviderButton, {
     provider,
     onclick: vi.fn(),
-    class: 'potatoes',
   });
 
   const icon = await findByRole('img');
@@ -82,20 +70,6 @@ test('provider with an image should render it', async () => {
   const icon = screen.getByAltText(PROVIDER_MOCK.name);
   expect(icon).toBeVisible();
   expect(icon).toHaveAttribute('src', PROVIDER_MOCK.images.icon);
-});
-
-test('left slot should be rendered if defined', async () => {
-  const left = vi.fn();
-  render(ProviderButton, {
-    provider: PROVIDER_MOCK,
-    onclick: vi.fn(),
-    class: 'potatoes',
-    left,
-  });
-
-  await vi.waitFor(() => {
-    expect(left).toHaveBeenCalled();
-  });
 });
 
 test.each(['starting', 'stopping'] satisfies ProviderStatus[])('status %s renders a spinner', status => {
