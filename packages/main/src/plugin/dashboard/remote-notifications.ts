@@ -60,7 +60,7 @@ const RemoteNotificationSchema = z.object({
   podmanDesktopVersion: z.string().optional(),
   // platforms concerned, in the same format as in the extensions catalog, all platforms if not set
   targetPlatforms: z.array(z.string()).optional(),
-  // the notification is no longer displayed after this date
+  // the notification is removed at the first refresh after this date, so it can stay displayed for up to 4 hours more
   expirationDate: z.coerce.date().optional(),
 });
 
