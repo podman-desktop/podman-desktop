@@ -37,7 +37,7 @@ type WindowState = {
 export class ElectronRunner extends Runner {
   protected _app: ElectronApplication | undefined;
 
-  protected static readonly MAX_STARTUP_ATTEMPTS = 5;
+  protected static readonly MAX_STARTUP_ATTEMPTS = 10;
 
   public constructor(options?: { runnerOptions?: RunnerOptions }) {
     super(options);
