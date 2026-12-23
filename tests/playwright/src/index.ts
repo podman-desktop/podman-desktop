@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2024 Red Hat, Inc.
+ * Copyright (C) 2024-2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -65,6 +65,7 @@ export * from './model/pages/create-kind-cluster-page';
 export * from './model/pages/create-machine-page';
 export * from './model/pages/create-network-page';
 export * from './model/pages/create-pod-page';
+export * from './model/pages/create-secret-page';
 export * from './model/pages/dashboard-page';
 export * from './model/pages/deploy-to-kubernetes-page';
 export * from './model/pages/details-page';
@@ -102,6 +103,8 @@ export * from './model/pages/resource-creation-page';
 export * from './model/pages/resource-details-page';
 export * from './model/pages/resources-page';
 export * from './model/pages/run-image-page';
+export * from './model/pages/secret-details-page';
+export * from './model/pages/secrets-page';
 export * from './model/pages/select-image-page';
 export * from './model/pages/settings-bar';
 export * from './model/pages/settings-page';

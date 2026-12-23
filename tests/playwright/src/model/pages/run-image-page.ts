@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2023 Red Hat, Inc.
+ * Copyright (C) 2023-2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,6 +40,8 @@ export class RunImagePage extends BasePage {
   readonly containerEntryPointInput: Locator;
   readonly containerComamndInput: Locator;
   readonly containerAddCustomPortMappingButton: Locator;
+  readonly addSecretMappingButton: Locator;
+  readonly removeSecretButtons: Locator;
   readonly volumeNameInput: Locator;
   readonly volumeContainerPath: Locator;
 
@@ -62,6 +64,8 @@ export class RunImagePage extends BasePage {
     this.containerEntryPointInput = page.getByLabel('Entrypoint');
     this.containerComamndInput = page.getByLabel('Command');
     this.containerAddCustomPortMappingButton = page.getByLabel('Add custom port mapping', { exact: true });
+    this.addSecretMappingButton = page.getByRole('button', { name: 'Add secret mapping', exact: true });
+    this.removeSecretButtons = page.getByRole('button', { name: 'Remove secret', exact: true });
     this.volumeNameInput = page.getByPlaceholder('Path on the host');
     this.volumeContainerPath = page.getByPlaceholder('Path inside the container');
   }
@@ -254,6 +258,98 @@ export class RunImagePage extends BasePage {
       await this.page
         .getByRole('button', { name: new RegExp(`^${networkName} \\(used by \\d+ containers\\)$`) })
         .click();
+    });
+  }
+
+  /**
+   * Returns the secret mapping row at the given index. The rows have no
+   * accessible names; each holds exactly one "Remove secret" button, so the
+   * row is anchored on that button's grandparent. This is the only structural
+   * locator and it stays private to this class.
+   */
+  private secretMappingRow(index: number): Locator {
+    return this.removeSecretButtons.nth(index).locator('xpath=../..');
+  }
+
+  async getSecretMappingRowCount(): Promise<number> {
+    return test.step('Count secret mapping rows', async () => {
+      return await this.removeSecretButtons.count();
+    });
+  }
+
+  async getSecretMappingInfo(index: number): Promise<{ name: string; type: string; target: string }> {
+    return test.step(`Get secret mapping info at index ${index}`, async () => {
+      const row = this.secretMappingRow(index);
+      const hiddenInputs = row.getByLabel('hidden input', { exact: true });
+      return {
+        name: await hiddenInputs.nth(0).inputValue(),
+        type: await hiddenInputs.nth(1).inputValue(),
+        target: await row.getByRole('textbox').inputValue(),
+      };
+    });
+  }
+
+  async addSecretMapping(secretName: string, type: 'mount' | 'env', target: string): Promise<void> {
+    return test.step(`Add secret mapping: ${secretName} as ${type} -> ${target}`, async () => {
+      await this.activateTab('Basic');
+
+      // rendered only when the image's engine is Podman
+      await playExpect(
+        this.addSecretMappingButton,
+        `the image ${this.imageName} is not on a Podman engine, secrets can only be mapped for Podman images`,
+      ).toBeVisible({ timeout: 10_000 });
+
+      const index = await this.removeSecretButtons.count();
+      // the button stays disabled until the engine has at least one secret
+      await playExpect(this.addSecretMappingButton).toBeEnabled({ timeout: 10_000 });
+      await this.addSecretMappingButton.click();
+      await playExpect(this.removeSecretButtons).toHaveCount(index + 1, { timeout: 10_000 });
+
+      const row = this.secretMappingRow(index);
+      const hiddenInputs = row.getByLabel('hidden input', { exact: true });
+      // one target textbox and the two dropdown hidden inputs (secret name, type)
+      await playExpect(row.getByRole('textbox')).toHaveCount(1);
+      await playExpect(hiddenInputs).toHaveCount(2);
+
+      await this.selectRowDropdown(hiddenInputs.nth(0), secretName, secretName);
+      await this.selectRowDropdown(hiddenInputs.nth(1), type, type === 'mount' ? 'Mount' : 'Env');
+
+      const targetInput = row.getByRole('textbox');
+      const expectedPlaceholder = type === 'mount' ? 'Path inside the container' : 'Name of the environment variable';
+      await playExpect(targetInput).toHaveAttribute('placeholder', expectedPlaceholder);
+      await targetInput.fill(target);
+      await playExpect(targetInput).toHaveValue(target);
+    });
+  }
+
+  async removeSecretMapping(index: number): Promise<void> {
+    return test.step(`Remove secret mapping at index ${index}`, async () => {
+      const count = await this.removeSecretButtons.count();
+      // reject invalid indexes too: nth(NaN) matches nothing and nth(-1) would silently match the last row
+      if (!Number.isInteger(index) || index < 0 || index >= count) {
+        throw Error(`Cannot remove secret mapping at index ${index}: only ${count} mapping(s) present`);
+      }
+      await this.removeSecretButtons.nth(index).click();
+      await playExpect(this.removeSecretButtons).toHaveCount(count - 1, { timeout: 10_000 });
+    });
+  }
+
+  /**
+   * Selects a value in one of the secret mapping dropdowns. When the value is
+   * already selected the dropdown is not reopened: the trigger button carries
+   * the current option's accessible name, so the option lookup would match it.
+   */
+  private async selectRowDropdown(hiddenInput: Locator, value: string, label: string): Promise<void> {
+    return test.step(`Select '${label}' in the secret mapping dropdown`, async () => {
+      if ((await hiddenInput.inputValue()) === value) {
+        return;
+      }
+      const container = hiddenInput.locator('..');
+      await container.getByRole('button').first().click();
+      const option = container.getByRole('button', { name: label, exact: true });
+      await playExpect(option).toBeVisible({ timeout: 10_000 });
+      await option.click();
+      await playExpect(hiddenInput).toHaveValue(value);
     });
   }
 }

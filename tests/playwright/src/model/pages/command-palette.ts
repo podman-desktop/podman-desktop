@@ -1,5 +1,5 @@
 /**********************************************************************
- * Copyright (C) 2025 Red Hat, Inc.
+ * Copyright (C) 2025-2026 Red Hat, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ import { ContainersPage } from './containers-page';
 import { ImagesPage } from './images-page';
 import { NetworksPage } from './networks-page';
 import { PodsPage } from './pods-page';
+import { SecretsPage } from './secrets-page';
 import { VolumesPage } from './volumes-page';
 
 export class CommandPalette extends BasePage {
@@ -166,6 +167,13 @@ export class CommandPalette extends BasePage {
     return test.step('Open Networks page via search bar', async () => {
       await this.navigateTo('Networks');
       return new NetworksPage(this.page);
+    });
+  }
+
+  async openSecrets(): Promise<SecretsPage> {
+    return test.step('Open Secrets page via search bar', async () => {
+      await this.navigateTo('Secrets');
+      return new SecretsPage(this.page);
     });
   }
 }
