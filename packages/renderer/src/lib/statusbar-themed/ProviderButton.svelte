@@ -2,7 +2,6 @@
 import type { ProviderInfo } from '@desktop-framework/api';
 import { Spinner } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
-import type { Snippet } from 'svelte';
 
 import { ConnectionStatusDisplay } from './connection-status';
 import { ProviderDisplayStatus } from './provider-status';
@@ -11,11 +10,9 @@ import arrowUp from './status-icons/arrow-up.svg';
 interface Props {
   provider: ProviderInfo;
   onclick: () => void;
-  class?: string;
-  left?: Snippet<[]>;
 }
 
-let { provider, onclick, left, class: className }: Props = $props();
+let { provider, onclick }: Props = $props();
 
 let providerStatus = $derived(new ProviderDisplayStatus(provider).value);
 let display = $derived(ConnectionStatusDisplay.of(providerStatus));
@@ -25,9 +22,8 @@ let classes = $derived(`max-h-[15px] grayscale ${providerStatus === 'stopped' ? 
 
 <button
   onclick={onclick}
-  class="px-1 py-px flex flex-row h-full items-center gap-1 min-w-fit hover:bg-[var(--pd-statusbar-hover-bg)] hover:cursor-pointer relative {className}"
+  class="px-1 py-px flex flex-row h-full items-center gap-1 min-w-fit hover:bg-[var(--pd-statusbar-hover-bg)] hover:cursor-pointer relative"
   aria-label={provider.name}>
-  {@render left?.()}
   {#if provider.images.icon}
     <div class="relative flex h-full items-center">
     {#if typeof provider.images.icon !== 'string' && provider.images.icon.fontId}
