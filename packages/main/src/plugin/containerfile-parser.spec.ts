@@ -16,18 +16,29 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { readFile } from 'node:fs/promises';
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IpcMainEvents } from '/@/app/ipc-main-events.js';
 
 import { ContainerfileParser } from './containerfile-parser.js';
 
+vi.mock(import('node:fs/promises'));
+
 let containerFileParser: ContainerfileParser;
+
+const originalConsoleError = console.error;
 
 const ipcMainEvents = {} as unknown as IpcMainEvents;
 beforeEach(() => {
   vi.resetAllMocks();
+  console.error = vi.fn();
   containerFileParser = new ContainerfileParser(ipcMainEvents);
+});
+
+afterEach(() => {
+  console.error = originalConsoleError;
 });
 
 describe('Should parse info from container files', () => {
@@ -106,8 +117,32 @@ describe('Should parse info from container files', () => {
   });
 
   test('should throw error if file does not exist', async () => {
+    vi.mocked(readFile).mockRejectedValue(new Error('ENOENT: no such file or directory'));
+
     await expect(containerFileParser.parseContainerFile('/tmp/nonexistent-Containerfile')).rejects.toThrow(
       'ENOENT: no such file or directory',
     );
   });
+});
+
+describe('parseContainerFile', () => {
+  test('reads and parses an absolute path', async () => {
+    vi.mocked(readFile).mockResolvedValue('FROM alpine AS build\nFROM build AS final\n');
+
+    const info = await containerFileParser.parseContainerFile('/project/Containerfile');
+
+    expect(readFile).toHaveBeenCalledWith('/project/Containerfile', 'utf-8');
+    expect(info).toEqual({ targets: ['build', 'final'] });
+  });
+
+  test.each(['Containerfile', './Containerfile', '../other/Containerfile', ''])(
+    'rejects the non-absolute path %j',
+    async containerfilePath => {
+      await expect(containerFileParser.parseContainerFile(containerfilePath)).rejects.toThrow(
+        /^Containerfile path must be absolute$/,
+      );
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`'${containerfilePath}'`));
+      expect(readFile).not.toHaveBeenCalled();
+    },
+  );
 });
