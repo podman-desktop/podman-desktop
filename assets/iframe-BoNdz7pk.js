@@ -1,0 +1,1 @@
+import{t as e}from"./iframe-BtDSql9-.js";e();

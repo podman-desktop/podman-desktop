@@ -1,0 +1,1 @@
+import"./iframe-BtDSql9-.js";import{at as e,ot as t}from"./DocsRenderer-JROSPFPF-7PYxIsve.js";t();export{e as createCopyToClipboardFunction};
