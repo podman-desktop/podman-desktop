@@ -1,1 +1,0 @@
-import"./iframe-BtDSql9-.js";import{Dt as e,Ut as t}from"./DocsRenderer-JROSPFPF-7PYxIsve.js";e();export{t as color};
