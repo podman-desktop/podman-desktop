@@ -30,7 +30,7 @@
     "@xterm/addon-serialize": "^0.14.0",
     "dompurify": "^3.5.2",
     "eslint-plugin-svelte": "^3.24.1",
-    "filesize": "^11.0.38",
+    "filesize": "^11.0.39",
     "humanize-duration": "^3.36.1",
     "jsdom": "^31.3.0",
     "micromark": "^4.0.3",
