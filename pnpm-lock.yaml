@@ -825,7 +825,7 @@ importers:
         version: 3.9.0
       tar:
         specifier: ^8.0.0
-        version: 8.1.10
+        version: 8.1.12
       tar-fs:
         specifier: ^3.1.4
         version: 3.1.4
@@ -11460,8 +11460,8 @@ packages:
   tar-stream@3.3.0:
     resolution: {integrity: sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA==}
 
-  tar@8.1.10:
-    resolution: {integrity: sha512-2IlAw0dLp0+kNuJYBrd8mqvIWu7TBJUY3+C0iJW2FvjIKGlzxwVVGN37xrdjvMzCmwxBgDSSYUjJa5LvAvw5Cg==}
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -17813,7 +17813,7 @@ snapshots:
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
-      tar: 8.1.10
+      tar: 8.1.12
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
       unzipper: 0.12.5
@@ -22276,7 +22276,7 @@ snapshots:
       nopt: 9.0.0
       proc-log: 6.1.0
       semver: 7.8.6
-      tar: 8.1.10
+      tar: 8.1.12
       tinyglobby: 0.2.17
       undici: 6.29.1
       which: 6.0.1
@@ -24482,7 +24482,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.1.10: {}
+  tar@8.1.12: {}
 
   teex@1.0.1:
     dependencies:
