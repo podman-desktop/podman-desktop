@@ -697,18 +697,43 @@ export class ContainerProviderRegistry {
                 }
               }
 
-              // get labels or nothing
-              let Ports: ContainerPortInfo[] = [];
+              // get ports or nothing
+              const Ports: ContainerPortInfo[] = [];
 
               if (podmanContainer.Ports) {
-                Ports = podmanContainer.Ports.map(port => {
-                  return {
+                for (const port of podmanContainer.Ports) {
+                  Ports.push({
                     PrivatePort: port.container_port,
                     PublicPort: port.host_port,
                     Type: port.protocol,
                     IP: port.host_ip,
-                  };
-                });
+                  });
+                }
+              }
+
+              // Add ports that are exposed but not forwarded to the host.
+              // Podman reports them in a separate ExposedPorts map, keyed by container port.
+              if (podmanContainer.ExposedPorts) {
+                const mappedPorts = new Set(Ports.map(port => `${port.PrivatePort}/${port.Type}`));
+                for (const [containerPort, protocols] of Object.entries(podmanContainer.ExposedPorts)) {
+                  const portNumber = Number(containerPort);
+                  if (Number.isNaN(portNumber)) {
+                    continue;
+                  }
+                  for (const protocol of protocols) {
+                    const portKey = `${portNumber}/${protocol}`;
+                    if (mappedPorts.has(portKey)) {
+                      continue;
+                    }
+                    mappedPorts.add(portKey);
+                    Ports.push({
+                      PrivatePort: portNumber,
+                      PublicPort: 0,
+                      Type: protocol,
+                      IP: '',
+                    });
+                  }
+                }
               }
 
               // convert StartedAt which is a unix timestamp to a iso8601 date

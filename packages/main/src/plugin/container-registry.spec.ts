@@ -1015,6 +1015,67 @@ describe('listContainers', () => {
     expect(container?.State).toBe('running');
   });
 
+  test('list containers with Podman API includes exposed ports not published to the host', async () => {
+    const containersWithPodmanAPI = [
+      {
+        Id: '31a4b282691420be2611817f203765402d8da7e13cd530f80a6ddd1bb4aa63b4',
+        Image: 'docker.io/library/httpd:latest',
+        ImageID: '911d72fc5020723f0c003a134a8d2f062b4aea884474a11d1db7dcd28ce61d6a',
+        IsInfra: false,
+        Labels: {},
+        Names: ['admiring_wing'],
+        Ports: [
+          {
+            host_ip: '',
+            container_port: 80,
+            host_port: 8080,
+            range: 1,
+            protocol: 'tcp',
+          },
+        ],
+        // 80/tcp is also mapped above and must not be duplicated, 443/tcp and 53/udp are exposed only.
+        ExposedPorts: {
+          '80': ['tcp'],
+          '443': ['tcp'],
+          '53': ['udp', 'tcp'],
+        },
+        StartedAt: 1691674664,
+        State: 'running',
+      },
+    ];
+
+    const handlers = [
+      http.get('http://localhost/v4.2.0/libpod/containers/json', () => HttpResponse.json(containersWithPodmanAPI)),
+      http.get('http://localhost/v4.2.0/libpod/pods/json', () => HttpResponse.json([])),
+    ];
+    server = setupServer(...handlers);
+    server.listen({ onUnhandledFrame: 'error' });
+
+    const dockerAPI = new Dockerode({ protocol: 'http', host: 'localhost' });
+    const libpod = new LibpodDockerode();
+    libpod.enhancePrototypeWithLibPod();
+
+    containerRegistry.addInternalProvider('podman1', {
+      name: 'podman',
+      id: 'podman1',
+      api: dockerAPI,
+      libpodApi: dockerAPI,
+      connection: {
+        type: 'podman',
+      },
+    } as unknown as InternalContainerProvider);
+
+    const containers = await containerRegistry.listContainers();
+
+    expect(containers).toHaveLength(1);
+    expect(containers[0]?.Ports).toStrictEqual([
+      { IP: '', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+      { IP: '', PrivatePort: 53, PublicPort: 0, Type: 'udp' },
+      { IP: '', PrivatePort: 53, PublicPort: 0, Type: 'tcp' },
+      { IP: '', PrivatePort: 443, PublicPort: 0, Type: 'tcp' },
+    ]);
+  });
+
   test('list containers with Docker API', async () => {
     const containersWithDockerAPI = [
       {

@@ -150,6 +150,10 @@ onMount(() => {
     const mapPortPrivate = new SvelteMap<number, string[]>();
     podCreation.containers.forEach(container => {
       container.ports.forEach(port => {
+        // Only published ports can be exposed to the pod.
+        if (!port.PublicPort) {
+          return;
+        }
         mapPortExposed.set(port.PublicPort, {
           exposed: true,
           container: container.name,
