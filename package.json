@@ -174,7 +174,7 @@
     "eslint-plugin-unicorn": "^81.0.2",
     "fzstd": "^0.1.1",
     "get-tsconfig": "^4.14.8",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
     "jsonc-parser": "^3.3.1",
     "lint-staged": "^17.7.0",
