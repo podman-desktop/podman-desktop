@@ -285,3 +285,21 @@ describe('UpdateContext', () => {
     });
   });
 });
+
+test('Enter in the name field runs the default Save action', async () => {
+  render(PreferencesKubernetesContextsRenderingEditModal, { contextToEdit: mockContext1, closeCallback });
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('data-default');
+
+  await userEvent.type(screen.getByLabelText('Name'), '-renamed{Enter}');
+
+  expect(kubernetesUpdateContextMock).toHaveBeenCalledOnce();
+});
+
+test('Enter does nothing while Save is disabled', async () => {
+  render(PreferencesKubernetesContextsRenderingEditModal, { contextToEdit: mockContext1, closeCallback });
+
+  await userEvent.click(screen.getByLabelText('Name'));
+  await userEvent.keyboard('{Enter}');
+
+  expect(kubernetesUpdateContextMock).not.toHaveBeenCalled();
+});

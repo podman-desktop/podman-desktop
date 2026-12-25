@@ -32,6 +32,7 @@ const SMILEYS = [
 let smileyRating = $state(0);
 let tellUsWhyFeedback = $state('');
 let contactInformation = $state('');
+let sending = $state(false);
 let repository = $derived(await window.getAppRepository());
 let hasFeedback = $derived(
   (tellUsWhyFeedback && tellUsWhyFeedback.trim().length > 4) ||
@@ -63,7 +64,12 @@ async function sendFeedback(): Promise<void> {
   }
 
   // 1. send the feedback
-  await window.sendFeedback(properties);
+  sending = true;
+  try {
+    await window.sendFeedback(properties);
+  } finally {
+    sending = false;
+  }
 
   // 2. close the form without confirmation
   onCloseForm(false);
@@ -152,7 +158,7 @@ async function openGitHub(): Promise<void> {
   {/snippet}
   {#snippet buttons()}
     <Button class="underline" type="link" aria-label="Cancel" on:click={(): void => onCloseForm(true)}>Cancel</Button>
-    <Button disabled={smileyRating === 0 || (smileyRating === 1 && !hasFeedback)} on:click={sendFeedback}
+    <Button data-default inProgress={sending} disabled={smileyRating === 0 || (smileyRating === 1 && !hasFeedback)} on:click={sendFeedback}
     >Send feedback</Button>
   {/snippet}
 </FeedbackForm>

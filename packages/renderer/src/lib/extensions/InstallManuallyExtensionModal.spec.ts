@@ -149,3 +149,26 @@ test('expect dialog title to use sentence case', () => {
 
   expect(screen.getByRole('dialog', { name: 'Install custom extension' })).toBeInTheDocument();
 });
+
+test('Enter in the image field runs the default Install action', async () => {
+  render(InstallManuallyExtensionModal, { closeCallback });
+  expect(screen.getByRole('button', { name: 'Install' })).toHaveAttribute('data-default');
+
+  await userEvent.type(
+    screen.getByRole('textbox', { name: 'Image name to install custom extension' }),
+    'my-custom-image.io/foo{Enter}',
+  );
+
+  expect(window.extensionInstallFromImage).toHaveBeenCalledOnce();
+});
+
+test('Enter does nothing after a valid image is cleared', async () => {
+  render(InstallManuallyExtensionModal, { closeCallback });
+  const input = screen.getByRole('textbox', { name: 'Image name to install custom extension' });
+
+  await userEvent.type(input, 'my-custom-image.io/foo');
+  await userEvent.clear(input);
+  await userEvent.keyboard('{Enter}');
+
+  expect(window.extensionInstallFromImage).not.toHaveBeenCalled();
+});
