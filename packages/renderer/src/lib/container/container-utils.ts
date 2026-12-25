@@ -28,6 +28,7 @@ import moment from 'moment';
 import type { ContextUI } from '/@/lib/context/context';
 import { ContextKeyExpr } from '/@/lib/context/contextKey';
 
+import { formatPort } from './container-ports';
 import type { ContainerGroupInfoUI, ContainerGroupPartInfoUI, ContainerInfoUI } from './ContainerInfoUI';
 import { ContainerGroupInfoTypeUI } from './ContainerInfoUI';
 
@@ -96,27 +97,53 @@ export class ContainerUtils {
     return image;
   }
 
+  // All ports reported by the engine, including ports that are only exposed
+  // (not published to the host). Duplicate entries are removed.
   getPorts(containerInfo: ContainerInfo): Port[] {
-    return containerInfo.Ports?.filter(port => port.PublicPort).map(port => port) || [];
+    const ports = containerInfo.Ports ?? [];
+    const publishedKeys = new Set(
+      ports.filter(port => port.PublicPort > 0).map(port => `${port.PrivatePort}/${port.Type}`),
+    );
+    const seen = new Set<string>();
+    return ports.filter(port => {
+      const key = `${port.IP ?? ''}/${port.PrivatePort}/${port.PublicPort ?? 0}/${port.Type ?? ''}`;
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      if (port.PublicPort > 0) {
+        return true;
+      }
+      // Some engines report both a published mapping and an exposed-only entry
+      // for the same container port. Keep only the published mapping.
+      return !publishedKeys.has(`${port.PrivatePort}/${port.Type}`);
+    });
+  }
+
+  // Ports published to the host (have a host/public port).
+  getPublishedPorts(containerInfo: ContainerInfo): Port[] {
+    return this.getPorts(containerInfo).filter(port => port.PublicPort > 0);
   }
 
   getDisplayPort(containerInfo: ContainerInfo): string {
-    const ports = this.getPorts(containerInfo).map(port => port.PublicPort);
-    if (ports.length === 0) {
+    // Collapse duplicate mappings (e.g. the same port published on IPv4 and IPv6)
+    // and include exposed-only ports so the container list shows the full picture.
+    const portLabels = [...new Set(this.getPorts(containerInfo).map(formatPort).filter(Boolean))];
+    if (portLabels.length === 0) {
       return '';
     }
-    return `PORT${ports.length > 1 ? 'S' : ''} ${ports}`;
+    return `PORT${portLabels.length > 1 ? 'S' : ''} ${portLabels.join(', ')}`;
   }
 
   hasPublicPort(containerInfo: ContainerInfo): boolean {
-    const publicPorts = containerInfo.Ports?.filter(port => port.PublicPort).map(port => port.PublicPort);
+    const publicPorts = this.getPublishedPorts(containerInfo).map(port => port.PublicPort);
 
     return publicPorts && publicPorts.length > 0;
   }
 
   // one URL per published host port; a port bound on both IPv4 and IPv6 is listed once
   getOpeningUrls(containerInfo: ContainerInfo): string[] {
-    return [...new Set(this.getPorts(containerInfo).map(port => `http://localhost:${port.PublicPort}`))];
+    return [...new Set(this.getPublishedPorts(containerInfo).map(port => `http://localhost:${port.PublicPort}`))];
   }
 
   getEngineId(containerInfo: ContainerInfo): string {
@@ -265,7 +292,7 @@ export class ContainerUtils {
   }
 
   getPortsAsString(containerInfo: ContainerInfo): string {
-    const ports = this.getPorts(containerInfo).map(port => port.PublicPort);
+    const ports = this.getPublishedPorts(containerInfo).map(port => port.PublicPort);
     if (ports.length > 1) {
       return `${ports.join(', ')}`;
     } else if (ports.length === 1) {

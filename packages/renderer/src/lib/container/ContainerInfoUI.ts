@@ -58,6 +58,8 @@ export interface ContainerInfoUI {
   state: string;
   uptime: string;
   startedAt: string;
+  // All ports reported by the engine: published ports (PublicPort set) and
+  // exposed-only ports (PublicPort is 0 or undefined).
   ports: Port[];
   portsAsString: string;
   displayPort: string;
