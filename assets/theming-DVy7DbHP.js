@@ -1,0 +1,1 @@
+import"./iframe-_3BW-SIf.js";import{Dt as e,Ut as t}from"./DocsRenderer-JROSPFPF-iul6_HIB.js";e();export{t as color};
