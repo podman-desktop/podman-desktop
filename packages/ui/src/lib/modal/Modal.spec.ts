@@ -62,6 +62,17 @@ test('Escape key should trigger close', async () => {
   expect(closeMock).toHaveBeenCalled();
 });
 
+test('ignoreFocusOut blocks backdrop clicks but still allows Escape', async () => {
+  const onclose = vi.fn();
+  render(Modal, { onclose, ignoreFocusOut: true });
+
+  await userEvent.click(screen.getByLabelText('fade-bg'));
+  expect(onclose).not.toHaveBeenCalled();
+
+  await userEvent.keyboard('{Escape}');
+  expect(onclose).toHaveBeenCalledOnce();
+});
+
 describe('Enter activates the default button', () => {
   const defaultClick = vi.fn();
   const otherClick = vi.fn();
