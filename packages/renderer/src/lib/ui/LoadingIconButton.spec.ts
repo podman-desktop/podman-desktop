@@ -28,7 +28,7 @@ import { capitalize } from '/@/lib/ui/Util';
 type TestScenario = {
   name: string;
   action: string;
-  color: 'primary' | 'secondary' | undefined;
+  color: 'primary' | 'secondary' | 'danger' | undefined;
   state: ILoadingStatus | undefined;
   expected: { disabled: boolean; classes: string[] };
 };
@@ -107,6 +107,33 @@ test.each([
     name: 'primary disable should have disabled classes',
     color: 'primary',
     action: 'start',
+    state: {
+      status: 'started',
+      inProgress: false,
+    },
+    expected: EXPECT_DISABLE,
+  },
+  {
+    name: 'danger enable should be neutral at rest and use the danger color on hover and focus',
+    color: 'danger',
+    action: 'delete',
+    state: {
+      status: 'stopped',
+      inProgress: false,
+    },
+    expected: {
+      disabled: false,
+      classes: [
+        'text-[var(--pd-button-icon-text)]',
+        'hover:text-[var(--pd-button-icon-danger-text)]',
+        'focus-visible:text-[var(--pd-button-icon-danger-text)]',
+      ],
+    },
+  },
+  {
+    name: 'danger disable should have disabled classes',
+    color: 'danger',
+    action: 'delete',
     state: {
       status: 'started',
       inProgress: false,
