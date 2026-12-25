@@ -168,7 +168,7 @@ pwsh .agents/skills/mcp-testing/start.ps1 -Mode dev-fast
 
 **If `DEV_RUNNING=true` and `DEV_CDP_PORT=none`** (pnpm watch alive but CDP not responding — treat as full restart):
 
-Use `--mode dev` (not `dev-fast`). The start script will kill the stale process and restart cleanly.
+Ask the user before restarting: `--mode dev` removes `node_modules` and every `dist/` folder, which a `pnpm watch` they started by hand in this checkout depends on. Then use `--mode dev` (not `dev-fast`). On Linux and macOS, `start.sh` stops the `pnpm watch` it launched earlier and whatever holds port 9223, including a dev instance started by hand. It leaves any other `pnpm watch` running, such as one started by hand that has not opened port 9223 yet. On Windows, `start.ps1 -Mode dev` still stops `pnpm watch` processes by matching their command line, including ones it did not launch.
 
 **If `DEV_RUNNING=false`** (full startup) — set Bash tool timeout to `600000` (10 minutes):
 

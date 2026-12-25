@@ -430,6 +430,7 @@ const setupExtensionApiWatcher = name => {
     await setupMainPackageWatcher(viteDevServer);
   } catch (e) {
     console.error(e);
-    process.exit(1);
+    // Stop the package watchers already spawned, so they are not orphaned.
+    cleanupAndExit(1);
   }
 })();
