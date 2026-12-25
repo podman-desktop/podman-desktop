@@ -114,9 +114,14 @@ export class HyperVPrepOnboarding {
   }
 
   private getStatusSummary(status: HyperVPrepStatus | undefined): string {
-    return status === HyperVPrepStatus.NOT_APPLIED
-      ? 'You are not a member of the Hyper-V Administrators group.'
-      : 'Hyper-V preparation status could not be confirmed.';
+    switch (status) {
+      case HyperVPrepStatus.NOT_APPLIED:
+        return 'You are not a member of the Hyper-V Administrators group.';
+      case HyperVPrepStatus.PARTIALLY_APPLIED:
+        return 'Hyper-V preparation is only partially applied: some required vsock registry entries or Hyper-V Administrators group membership are missing.';
+      default:
+        return 'Hyper-V preparation status could not be confirmed.';
+    }
   }
 
   private setOnboardingStatus(available: boolean, summary: string, outcome: HyperVPrepOnboardingOutcome): void {
