@@ -2801,6 +2801,42 @@ describe('startProvider', () => {
     expect(startMock).toBeCalled();
   });
 
+  test('if the first container connection has no start lifecycle, start the next one that has it', async () => {
+    const provider = providerRegistry.createProvider('id', 'name', {
+      id: 'internal',
+      name: 'internal',
+      status: 'installed',
+    });
+    provider.registerContainerProviderConnection({
+      name: 'builder',
+      displayName: 'builder',
+      type: 'podman',
+      endpoint: {
+        socketPath: '/builder.sock',
+      },
+      status() {
+        return 'started';
+      },
+    });
+    const startMock = vi.fn();
+    provider.registerContainerProviderConnection({
+      name: 'podman-machine-default',
+      displayName: 'podman-machine-default',
+      type: 'podman',
+      lifecycle: {
+        start: startMock,
+      },
+      endpoint: {
+        socketPath: '/machine.sock',
+      },
+      status() {
+        return 'stopped';
+      },
+    });
+    await providerRegistry.startProvider((provider as ProviderImpl).internalId);
+    expect(startMock).toBeCalled();
+  });
+
   test('if the provider has one VM connection with the start lifecycle, execute the start action', async () => {
     const provider = providerRegistry.createProvider('id', 'name', {
       id: 'internal',

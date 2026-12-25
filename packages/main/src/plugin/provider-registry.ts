@@ -642,15 +642,20 @@ export class ProviderRegistry {
     }
 
     const provider = this.getMatchingProvider(providerInternalId);
-    let connection: ProviderConnection | undefined;
+    let connections: ProviderConnection[] = [];
 
     if (provider.containerConnections && provider.containerConnections.length > 0) {
-      connection = provider.containerConnections[0];
+      connections = provider.containerConnections;
     } else if (provider.kubernetesConnections && provider.kubernetesConnections.length > 0) {
-      connection = provider.kubernetesConnections[0];
+      connections = provider.kubernetesConnections;
     } else if (provider.vmConnections && provider.vmConnections.length > 0) {
-      connection = provider.vmConnections[0];
+      connections = provider.vmConnections;
     }
+
+    // the list can contain connections that cannot be started (e.g. remote ssh connections),
+    // so pick the first one that can be started instead of the first one of the list
+    const connection: ProviderConnection | undefined =
+      connections.find(connection => connection.lifecycle?.start) ?? connections[0];
 
     if (!connection) {
       throw new Error('The provider does not have any connection to start');
