@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Button, FilteredEmptyScreen } from '@podman-desktop/ui-svelte';
+import { Button } from '@podman-desktop/ui-svelte';
 
 import DevelopmentExtensionListTable from '/@/lib/extensions/dev-mode/table/ListTable.svelte';
-import ExtensionIcon from '/@/lib/images/ExtensionIcon.svelte';
+import ExtensionFilteredEmptyScreen from '/@/lib/extensions/ExtensionFilteredEmptyScreen.svelte';
 
 import type { SelectableExtensionDevelopmentFolderInfoUI } from './development-folder-info-ui';
 import DevelopmentExtensionEmptyScreen from './DevelopmentExtensionEmptyScreen.svelte';
@@ -59,11 +59,7 @@ async function addLocalFolderExtension(): Promise<void> {
         <!-- List of extensions in development mode -->
         {#if extensionFolders.length === 0}
           {#if searchTerm}
-            <FilteredEmptyScreen
-              icon={ExtensionIcon}
-              kind="extensions"
-              searchTerm={searchTerm}
-              on:resetFilter={resetFilter} />
+            <ExtensionFilteredEmptyScreen onClearFilters={resetFilter} />
           {:else}
             <div class="italic">No extension for now</div>
           {/if}
