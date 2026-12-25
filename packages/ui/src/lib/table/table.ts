@@ -92,14 +92,6 @@ export interface ColumnInformation<Type, RenderType = Type> {
    * Defaults to 'false'.
    */
   readonly excludeFromRowClick?: boolean;
-
-  /**
-   * When true, child rows are indented in this column.
-   * Has no visible effect on right-aligned columns.
-   *
-   * Defaults to 'false'.
-   */
-  readonly indentChildren?: boolean;
 }
 
 /**

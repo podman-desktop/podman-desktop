@@ -20,7 +20,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { Table, TableColumn, tablePersistence } from '/@/lib';
 import type { ListOrganizerItem } from '/@/lib/layouts/ListOrganizer';
@@ -1574,7 +1574,7 @@ describe('Table#rowClick', () => {
   });
 });
 
-describe('Table#indentChildren', () => {
+describe('Table#child rows', () => {
   interface Item {
     id: string;
     name: string;
@@ -1598,13 +1598,11 @@ describe('Table#indentChildren', () => {
         new Column<Item, string>('Name', {
           renderMapping: (item): string => item.name,
           renderer: SimpleColumn,
-          indentChildren: true,
         }),
         new Column<Item, string>('Status', {
           align: 'center',
           renderMapping: (item): string => `status-${item.id}`,
           renderer: SimpleColumn,
-          indentChildren: true,
         }),
       ],
       row: new Row<Item, Item>({
@@ -1615,33 +1613,20 @@ describe('Table#indentChildren', () => {
     });
   }
 
-  function getCell(rowName: string, text: string): HTMLElement {
+  function getCell(rowName: string, text: string): Element {
     const row = screen.getByRole('row', { name: rowName });
-    return within(row).getByText(text).closest('[role="cell"]') as HTMLElement;
+    const cell = within(row).getByText(text).closest('[role="cell"]');
+    assert(cell);
+    return cell;
   }
 
-  test('only child rows are indented, and only in the flagged column', () => {
+  test('indents the Name column of child rows', () => {
     renderTable();
 
     expect(getCell('child', 'child')).toHaveClass('pl-4');
     expect(getCell('child', 'id-child')).not.toHaveClass('pl-4');
+    expect(getCell('child', 'status-child')).not.toHaveClass('pl-4');
     expect(getCell('group', 'group')).not.toHaveClass('pl-4');
     expect(getCell('single', 'single')).not.toHaveClass('pl-4');
-  });
-
-  test('centered columns use twice the padding to be indented by the same distance', () => {
-    renderTable();
-
-    expect(getCell('child', 'status-child')).toHaveClass('pl-8');
-    expect(getCell('child', 'status-child')).not.toHaveClass('pl-4');
-    expect(getCell('group', 'status-group')).not.toHaveClass('pl-8');
-  });
-
-  test('parent and child rows have the same number of cells', () => {
-    renderTable();
-
-    const parentCells = within(screen.getByRole('row', { name: 'group' })).getAllByRole('cell');
-    const childCells = within(screen.getByRole('row', { name: 'child' })).getAllByRole('cell');
-    expect(childCells).toHaveLength(parentCells.length);
   });
 });

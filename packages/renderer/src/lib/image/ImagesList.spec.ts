@@ -1196,28 +1196,3 @@ test('Expect environment dropdown to filter images by selected environment', asy
     expect(screen.queryByText('docker-image')).not.toBeInTheDocument();
   });
 });
-
-test('Expect only images inside a manifest to be indented', async () => {
-  const image = { Created: 1644009612, Size: 123, Status: 'Running', engineId: 'podman', engineName: 'podman' };
-  await renderWithImages([
-    {
-      ...image,
-      Id: 'sha256:manifest',
-      RepoTags: ['manifestimage:latest'],
-      isManifest: true,
-      manifests: [{ digest: 'sha256:child-digest' }],
-    },
-    { ...image, Id: 'sha256:child', RepoTags: ['childimage:latest'], Digest: 'sha256:child-digest' },
-    { ...image, Id: 'sha256:single', RepoTags: ['singleimage:latest'], Digest: 'sha256:single-digest' },
-  ] as unknown as ImageInfo[]);
-
-  function getNameCell(name: string): Element | null {
-    return within(screen.getByRole('row', { name }))
-      .getByText(new RegExp(`^${name}`))
-      .closest('[role="cell"]');
-  }
-
-  expect(getNameCell('childimage')).toHaveClass('pl-4');
-  expect(getNameCell('manifestimage')).not.toHaveClass('pl-4');
-  expect(getNameCell('singleimage')).not.toHaveClass('pl-4');
-});

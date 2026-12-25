@@ -376,7 +376,6 @@ let statusColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Stat
   align: 'center',
   width: '70px',
   renderer: ContainerColumnStatus,
-  indentChildren: true,
   comparator: (a, b): number => {
     const bStatus = ('status' in b ? b.status : 'state' in b ? b.state : '') ?? '';
     const aStatus = ('status' in a ? a.status : 'state' in a ? a.state : '') ?? '';
@@ -387,7 +386,6 @@ let statusColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Stat
 let nameColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Name', {
   width: '2fr',
   renderer: ContainerColumnName,
-  indentChildren: true,
   comparator: (a, b): number => a.name.localeCompare(b.name),
 });
 
