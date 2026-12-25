@@ -23,25 +23,23 @@ import { BasePage } from './base-page';
 import { VolumesPage } from './volumes-page';
 
 export class CreateVolumePage extends BasePage {
+  readonly dialog: Locator;
   readonly heading: Locator;
-  readonly closeLink: Locator;
   readonly volumeNameBox: Locator;
-  readonly doneButton: Locator;
   readonly closeButton: Locator;
   readonly createVolumeButton: Locator;
   readonly providerChoice: Locator;
 
   constructor(page: Page) {
     super(page);
-    this.heading = this.page.getByRole('heading', { name: 'Create a volume' });
-    this.closeLink = this.page.getByRole('link', { name: 'Close' });
-    this.volumeNameBox = this.page.getByRole('textbox', {
+    this.dialog = this.page.getByRole('dialog', { name: 'Create volume', exact: true });
+    this.heading = this.dialog.getByRole('heading', { name: 'Create volume' });
+    this.volumeNameBox = this.dialog.getByRole('textbox', {
       name: 'Volume name',
     });
-    this.doneButton = this.page.getByRole('button', { name: 'Done' });
-    this.closeButton = this.page.getByRole('button', { name: 'Close' });
-    this.createVolumeButton = this.page.getByRole('button', { name: 'Create' });
-    this.providerChoice = this.page.getByLabel('Provider Choice');
+    this.closeButton = this.dialog.getByRole('button', { name: 'Close' });
+    this.createVolumeButton = this.dialog.getByRole('button', { name: 'Create', exact: true });
+    this.providerChoice = this.dialog.getByLabel('Provider Choice');
   }
 
   async selectContainerEngine(connectionName: string): Promise<void> {
@@ -53,12 +51,12 @@ export class CreateVolumePage extends BasePage {
 
   async createVolume(name: string, connectionName?: string): Promise<VolumesPage> {
     return test.step(`Create volume ${name}`, async () => {
+      await playExpect(this.dialog).toBeVisible();
       await this.volumeNameBox.fill(name);
       if (connectionName) await this.selectContainerEngine(connectionName);
       await playExpect(this.createVolumeButton).toBeEnabled();
       await this.createVolumeButton.click();
-      await playExpect(this.doneButton).toBeEnabled({ timeout: 30000 });
-      await this.doneButton.click();
+      await playExpect(this.dialog).toBeHidden({ timeout: 30_000 });
       return new VolumesPage(this.page);
     });
   }
