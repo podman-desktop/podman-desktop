@@ -60,7 +60,7 @@
     "os-locale": "^8.0.0",
     "proxy": "^4.1.0",
     "semver": "^7.8.6",
-    "stream-json": "^3.9.0",
+    "stream-json": "^3.9.1",
     "tar": "^8.1.12",
     "tar-fs": "^3.1.4",
     "tar-stream": "^3.3.0",
