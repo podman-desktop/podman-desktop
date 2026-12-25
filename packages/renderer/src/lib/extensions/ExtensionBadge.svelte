@@ -13,9 +13,11 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
     bundled: boolean;
     overrides?: OverriddenExtension;
   };
+  /** Hide the bundled badge when the caller shows a built-in name indicator. */
+  suppressBuiltIn?: boolean;
 }
 
-let { extension, class: className = '', ...restProps }: Props = $props();
+let { extension, suppressBuiltIn = false, class: className = '', ...restProps }: Props = $props();
 </script>
 
 <div class="flex flex-row gap-1 items-center {className}" role="region" aria-label="Extension Badge" {...restProps}>
@@ -27,7 +29,7 @@ let { extension, class: className = '', ...restProps }: Props = $props();
     <Tooltip right tip="In Development Mode Extension">
       <Badge class="text-[8px] text-(--pd-badge-text)" color="bg-(--pd-badge-devmode-extension-bg)" label="devMode Extension" />
     </Tooltip>
-  {:else if extension.bundled}
+  {:else if extension.bundled && !suppressBuiltIn}
     <Tooltip right tip="Bundled extension">
       <Badge class="text-[8px] text-(--pd-badge-text)" color="bg-(--pd-badge-bundled-extension-bg)" label="Bundled extension" />
     </Tooltip>

@@ -139,3 +139,37 @@ test('Expect no Overrides badge for an extension not replacing a bundled one', (
 
   expect(screen.queryByText('Overrides')).not.toBeInTheDocument();
 });
+
+test('suppressBuiltIn hides the bundled badge without suppressing Overrides', () => {
+  const extension: ExtensionType = {
+    type: 'pd',
+    removable: false,
+    devMode: false,
+    bundled: true,
+    overrides: { id: 'example.extension', version: '1.0.0' },
+  };
+  render(ExtensionBadge, { extension, suppressBuiltIn: true });
+
+  expect(screen.queryByText('Bundled extension')).not.toBeInTheDocument();
+  screen.getByText('Overrides');
+});
+
+test.each([
+  { type: 'dd', devMode: false, label: 'Docker Desktop extension' },
+  { type: 'pd', devMode: true, label: 'devMode Extension' },
+] as const)('suppressBuiltIn preserves the $label badge', ({ type, devMode, label }) => {
+  const extension: ExtensionType = { type, devMode, removable: false, bundled: true };
+  render(ExtensionBadge, { extension, suppressBuiltIn: true });
+
+  screen.getByText(label);
+  expect(screen.queryByText('Bundled extension')).not.toBeInTheDocument();
+});
+
+test('the bundled badge responds to suppressBuiltIn changes', async () => {
+  const extension: ExtensionType = { type: 'pd', devMode: false, removable: false, bundled: true };
+  const { rerender } = render(ExtensionBadge, { extension, suppressBuiltIn: true });
+  expect(screen.queryByText('Bundled extension')).not.toBeInTheDocument();
+
+  await rerender({ extension, suppressBuiltIn: false });
+  screen.getByText('Bundled extension');
+});
