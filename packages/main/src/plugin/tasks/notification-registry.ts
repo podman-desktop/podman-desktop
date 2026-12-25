@@ -16,12 +16,13 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { NotificationCard, NotificationCardOptions } from '@desktop-framework/api';
+import type { Event, NotificationCard, NotificationCardOptions } from '@desktop-framework/api';
 import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type * as containerDesktopAPI from '@desktop-framework/extension-api';
 import { Notification } from 'electron';
 import { inject, injectable } from 'inversify';
 
+import { Emitter } from '/@/plugin/events/emitter.js';
 import { Disposable } from '/@/plugin/types/disposable.js';
 
 import { TaskManager } from './task-manager.js';
@@ -30,6 +31,9 @@ import { TaskManager } from './task-manager.js';
 export class NotificationRegistry {
   private notificationId = 0;
   private notificationQueue: NotificationCard[] = [];
+
+  private readonly _onDidDismissNotification = new Emitter<NotificationCard>();
+  readonly onDidDismissNotification: Event<NotificationCard> = this._onDidDismissNotification.event;
 
   constructor(
     @inject(ApiSenderType)
@@ -45,20 +49,7 @@ export class NotificationRegistry {
   }
 
   addNotification(notificationInfo: NotificationCardOptions): Disposable {
-    ++this.notificationId;
-    const notification: NotificationCard = {
-      ...notificationInfo,
-      id: this.notificationId,
-    };
-    // if there is the same notification already in the queue we remove it and put it at the head of the queue
-    this.notificationQueue = this.notificationQueue.filter(
-      notification =>
-        notification.extensionId !== notificationInfo.extensionId || notification.title !== notificationInfo.title,
-    );
-    // we add the new notification to the beginning of the queue to display the queue head in the dashboard
-    this.notificationQueue.unshift(notification);
-    // send event
-    this.apiSender.send('notifications-updated');
+    const notification = this.enqueueNotification(notificationInfo);
     // create task
     const notificationTask = this.taskManager.createNotificationTask({
       title: notification.title,
@@ -78,6 +69,41 @@ export class NotificationRegistry {
       electronNotification.dispose();
       this.removeNotificationById(notification.id);
     });
+  }
+
+  // only adds a card to the dashboard, without creating a task or showing an OS notification
+  addDashboardNotification(notificationInfo: NotificationCardOptions): Disposable {
+    const notification = this.enqueueNotification(notificationInfo);
+    return Disposable.create(() => {
+      this.removeNotificationById(notification.id);
+    });
+  }
+
+  private enqueueNotification(notificationInfo: NotificationCardOptions): NotificationCard {
+    ++this.notificationId;
+    const notification: NotificationCard = {
+      ...notificationInfo,
+      id: this.notificationId,
+    };
+    // if there is the same notification already in the queue we remove it and put it at the head of the queue
+    this.notificationQueue = this.notificationQueue.filter(
+      notification =>
+        notification.extensionId !== notificationInfo.extensionId || notification.title !== notificationInfo.title,
+    );
+    // we add the new notification to the beginning of the queue to display the queue head in the dashboard
+    this.notificationQueue.unshift(notification);
+    // send event
+    this.apiSender.send('notifications-updated');
+    return notification;
+  }
+
+  // removal requested by the user, as opposed to the source of the notification removing it
+  dismissNotification(id: number): void {
+    const dismissed = this.notificationQueue.find(notification => notification.id === id);
+    this.removeNotificationById(id);
+    if (dismissed) {
+      this._onDidDismissNotification.fire(dismissed);
+    }
   }
 
   showNotification(options: containerDesktopAPI.NotificationOptions): Disposable {
