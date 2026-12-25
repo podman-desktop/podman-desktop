@@ -123,3 +123,12 @@ test('Click on tutorial button', async () => {
 
   expect(window.openExternal).toHaveBeenCalledWith('/link/to/tutorial');
 });
+
+test.each([
+  { enhanced: false, bg: 'bg-(--pd-content-card-carousel-card-bg)' },
+  { enhanced: true, bg: 'bg-(--pd-content-card-inner-bg)' },
+])('enhanced=$enhanced uses $bg', ({ enhanced, bg }) => {
+  render(ExploreFeatureCard, { feature: featureMock, closeFeature, enhanced });
+
+  expect(screen.getByText(featureMock.title).closest('.rounded-lg')).toHaveClass(bg);
+});

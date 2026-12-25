@@ -127,3 +127,14 @@ test('Expanded when the config value is set to expanded', async () => {
   const button = screen.getByRole('button', { name: 'Learning Center' });
   expect(button).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('enhanced dashboard: renders the section header with a hide button', async () => {
+  const onHide = vi.fn();
+  render(LearningCenter, { enhanced: true, onHide });
+
+  await waitFor(() => expect(screen.getByText(guides[0].title)).toBeVisible());
+
+  expect(screen.getByRole('button', { name: 'Learning Center' })).toBeInTheDocument();
+  await fireEvent.click(screen.getByRole('button', { name: 'Hide Learning Center' }));
+  expect(onHide).toHaveBeenCalled();
+});
