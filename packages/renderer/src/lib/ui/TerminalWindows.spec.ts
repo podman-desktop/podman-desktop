@@ -33,6 +33,8 @@ vi.mock(import('@xterm/addon-search'));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // the component chains .catch on the promise clipboardWriteText returns
+  vi.mocked(window.clipboardWriteText).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -166,4 +168,51 @@ test('search props should add terminal search controls', async () => {
   });
 
   expect(searchTextbox).toBeInTheDocument();
+});
+
+// Renders the component and returns the custom key event handler attached to the terminal
+async function getCustomKeyEventHandler(): Promise<(event: KeyboardEvent) => boolean> {
+  render(TerminalWindow, {
+    terminal: createTerminalMock(),
+  });
+
+  return vi.waitFor(() => {
+    const attachCustomKeyEventHandler = vi.mocked(Terminal.prototype.attachCustomKeyEventHandler);
+    expect(attachCustomKeyEventHandler).toHaveBeenCalledOnce();
+    const handler = attachCustomKeyEventHandler.mock.calls[0][0] as (event: KeyboardEvent) => boolean;
+    expect(handler).toBeInstanceOf(Function);
+    return handler;
+  });
+}
+
+test('Ctrl+C with a terminal selection copies it to the clipboard and is not sent to the terminal', async () => {
+  const handler = await getCustomKeyEventHandler();
+
+  vi.mocked(Terminal.prototype.hasSelection).mockReturnValue(true);
+  vi.mocked(Terminal.prototype.getSelection).mockReturnValue('some selected text');
+
+  const event = { type: 'keydown', repeat: false, ctrlKey: true, code: 'KeyC' } as KeyboardEvent;
+  expect(handler(event)).toBe(false);
+  expect(window.clipboardWriteText).toHaveBeenCalledWith('some selected text');
+});
+
+test('Ctrl+C without a terminal selection is sent to the terminal so it can still be used as SIGINT', async () => {
+  const handler = await getCustomKeyEventHandler();
+
+  vi.mocked(Terminal.prototype.hasSelection).mockReturnValue(false);
+
+  const event = { type: 'keydown', repeat: false, ctrlKey: true, code: 'KeyC' } as KeyboardEvent;
+  expect(handler(event)).toBe(true);
+  expect(window.clipboardWriteText).not.toHaveBeenCalled();
+});
+
+test('keys other than Ctrl+C are always sent to the terminal', async () => {
+  const handler = await getCustomKeyEventHandler();
+
+  vi.mocked(Terminal.prototype.hasSelection).mockReturnValue(true);
+  vi.mocked(Terminal.prototype.getSelection).mockReturnValue('some selected text');
+
+  expect(handler({ type: 'keydown', repeat: false, ctrlKey: true, code: 'KeyV' } as KeyboardEvent)).toBe(true);
+  expect(handler({ type: 'keydown', repeat: false, ctrlKey: false, code: 'KeyC' } as KeyboardEvent)).toBe(true);
+  expect(window.clipboardWriteText).not.toHaveBeenCalled();
 });
