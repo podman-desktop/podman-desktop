@@ -125,8 +125,8 @@ let rosettaProvisioner: RosettaProvisioner;
 let linuxSocketWaiter: LinuxSocketWaiter;
 let podmanMachineLifecycle: PodmanMachineLifecycle;
 let socketCompatibility: SocketCompatibility | undefined;
+let wslHelper: WslHelper;
 
-const wslHelper = new WslHelper();
 const qemuHelper = new QemuHelper();
 const krunkitHelper = new KrunkitHelper();
 const podmanBinaryHelper = new PodmanBinaryLocationHelper();
@@ -1447,6 +1447,7 @@ export async function initInversify(
   podmanBinary = inversifyContainer.get(PodmanBinary);
   rosettaProvisioner = inversifyContainer.get(RosettaProvisioner);
   linuxSocketWaiter = inversifyContainer.get(LinuxSocketWaiter);
+  wslHelper = inversifyContainer.get(WslHelper);
   podmanMachineLifecycle = inversifyContainer.get(PodmanMachineLifecycle);
   socketCompatibility = inversifyContainer.get(SocketCompatibility, { optional: true });
   extensionNotifications = inversifyContainer.get(ExtensionNotifications);
