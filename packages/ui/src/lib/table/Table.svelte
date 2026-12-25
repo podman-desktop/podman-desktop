@@ -649,6 +649,7 @@ function handleRowKeyDown(object: T, event: KeyboardEvent): void {
                       : 'justify-self-start'} self-center {column.info.overflow === true
                     ? ''
                     : 'overflow-hidden'} max-w-full py-1.5"
+                  class:pl-4={column.title === 'Name'}
                   class:col-span-2={index === visibleColumns.length - 1 && enableLayoutConfiguration && tablePersistence.storage}
                   role="cell">
                   {#if column.info.renderer}
