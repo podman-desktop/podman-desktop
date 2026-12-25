@@ -17,3 +17,8 @@
  ***********************************************************************/
 
 export const ENHANCED_DASHBOARD_CONFIGURATION_KEY = 'dashboard.enhancedDashboard';
+
+export enum SYSTEM_OVERVIEW_POPOVER {
+  TOGGLE_COMMAND = 'system-overview.popover',
+  TOGGLE_EVENT = 'dashboard:toggle-system-overview-popover',
+}
