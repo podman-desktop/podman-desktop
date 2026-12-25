@@ -16,6 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import { isLinux } from '/@/utility/platform';
+
 export class RunnerOptions {
   public readonly _profile: string;
   public readonly _customFolder: string;
@@ -96,6 +98,8 @@ export class RunnerOptions {
         'extensions.autoCheckUpdates': this._autoCheckUpdates,
         'extensions.disabled': this._extensionsDisabled,
         'ai-lab.modelUploadDisabled': this._aiLabModelUploadDisabled,
+        // CI runners can be slow to start the podman service on Linux
+        ...(isLinux ? { 'podman.linux.socketWaitTimeout': 30 } : {}),
         'podman.binary.path': this._binaryPath,
         ...this._customSettings,
       });
@@ -107,6 +111,8 @@ export class RunnerOptions {
       'extensions.autoCheckUpdates': this._autoCheckUpdates,
       'extensions.disabled': this._extensionsDisabled,
       'ai-lab.modelUploadDisabled': this._aiLabModelUploadDisabled,
+      // CI runners can be slow to start the podman service on Linux
+      ...(isLinux ? { 'podman.linux.socketWaitTimeout': 30 } : {}),
       ...this._customSettings,
     });
   }
