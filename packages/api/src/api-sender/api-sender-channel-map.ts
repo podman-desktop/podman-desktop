@@ -139,7 +139,6 @@ export interface ApiSenderChannelMap {
   'showMessageBox:open': unknown;
   'showQuickPick:add': unknown;
   'showQuickPick:cancel': number;
-  'starting-extensions': string;
   'status-bar-updated': never;
   'statusbar:pin:update': PinOption[];
   'statusbar:toggle-pin-menu': never;
