@@ -28,6 +28,8 @@ let terminalContent: string = '';
 let serializeAddon: SerializeAddon;
 let lastState = $state<ProviderConnectionStatus>('started');
 let terminalOnDataListener: IDisposable | undefined = undefined;
+let resizeHandler: () => void;
+let destroyed = false;
 
 $effect(() => {
   const connectionStatus = connectionInfo.status;
@@ -135,6 +137,11 @@ async function refreshTerminal(): Promise<void> {
     TerminalSettings.SectionName + '.' + TerminalSettings.Scrollback,
   );
 
+  // component destroyed while waiting for the configuration
+  if (destroyed) {
+    return;
+  }
+
   // get terminal if any
   const existingTerminal = getExistingTerminal(provider.internalId, connectionInfo.name);
   shellTerminal = new Terminal({
@@ -160,7 +167,7 @@ async function refreshTerminal(): Promise<void> {
   shellTerminal.open(terminalXtermDiv);
 
   // call fit addon each time we resize the window
-  window.addEventListener('resize', () => {
+  resizeHandler = (): void => {
     fitAddon.fit();
     if (sendCallbackId) {
       const dimensions: ProviderConnectionShellDimensions = {
@@ -171,24 +178,32 @@ async function refreshTerminal(): Promise<void> {
         .shellInProviderConnectionResize(sendCallbackId, dimensions)
         .catch((err: unknown) => console.error(`Error resizing terminal for provider ${connectionInfo.name}`, err));
     }
-  });
+  };
+  window.addEventListener('resize', resizeHandler);
   fitAddon.fit();
 }
 
 onMount(async () => {
   await refreshTerminal();
+  if (destroyed) {
+    return;
+  }
   await executeShellIntoProviderConnection();
 });
 
 onDestroy(async () => {
-  terminalContent = serializeAddon.serialize();
-  // register terminal for reusing it
-  registerTerminal({
-    providerInternalId: provider.internalId,
-    connectionName: connectionInfo.name,
-    callbackId: sendCallbackId,
-    terminal: terminalContent,
-  });
+  destroyed = true;
+  window.removeEventListener('resize', resizeHandler);
+  if (serializeAddon) {
+    terminalContent = serializeAddon.serialize();
+    // register terminal for reusing it
+    registerTerminal({
+      providerInternalId: provider.internalId,
+      connectionName: connectionInfo.name,
+      callbackId: sendCallbackId,
+      terminal: terminalContent,
+    });
+  }
   serializeAddon?.dispose();
   shellTerminal?.dispose();
   // Closes session
