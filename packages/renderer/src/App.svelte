@@ -33,6 +33,7 @@ import DashboardPage from './lib/dashboard/DashboardPage.svelte';
 import DeploymentDetails from './lib/deployments/DeploymentDetails.svelte';
 import DeploymentsList from './lib/deployments/DeploymentsList.svelte';
 import CustomPick from './lib/dialogs/CustomPick.svelte';
+import ExternalLinkDialog from './lib/dialogs/ExternalLinkDialog.svelte';
 import MessageBox from './lib/dialogs/MessageBox.svelte';
 import QuickPickInput from './lib/dialogs/QuickPickInput.svelte';
 import DockerExtension from './lib/docker-extension/DockerExtension.svelte';
@@ -178,6 +179,7 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
       <QuickPickInput />
       <CustomPick />
       <MessageBox />
+      <ExternalLinkDialog />
       <AppNavigation meta={meta} exitSettingsCallback={(): void => router.goto(nonSettingsPage)} />
       {#if meta.url.startsWith('/preferences')}
         <PreferencesNavigation meta={meta} />

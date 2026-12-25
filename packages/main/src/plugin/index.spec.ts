@@ -32,7 +32,7 @@ import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { PlayKubeInfo } from '@desktop-framework/api/libpod';
 import type { ImageChecks, PullEvent } from '@desktop-framework/extension-api';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
-import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { Container as InversifyContainer } from 'inversify';
 import type { MockInstance } from 'vitest';
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -52,6 +52,7 @@ import { ContainerProviderRegistry } from './container-registry.js';
 import { DefaultConfiguration } from './default-configuration.js';
 import { Directories } from './directories.js';
 import { Emitter } from './events/emitter.js';
+import type { ExternalLinkDialog } from './external-link-dialog.js';
 import { ImageCheckerImpl } from './image-checker.js';
 import { ImageFilesRegistry } from './image-files-registry.js';
 import { ImageRegistry } from './image-registry.js';
@@ -60,7 +61,6 @@ import { PluginSystem } from './index.js';
 import { LockedConfiguration } from './locked-configuration.js';
 import { MacManagedConfiguration } from './mac-managed-configuration.js';
 import { ManagedConfiguration } from './managed-configuration.js';
-import type { MessageBox } from './message-box.js';
 import { NavigationManager } from './navigation/navigation-manager.js';
 import { ProviderRegistry } from './provider-registry.js';
 import { TaskImpl } from './tasks/task-impl.js';
@@ -289,121 +289,52 @@ test('initExtensions resolves the services of the parent container', async () =>
 });
 
 test('Check SecurityRestrictions on Links and user accept', async () => {
-  const showMessageBoxMock = vi.fn();
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
+  const externalLinkDialog = { confirm: vi.fn().mockResolvedValue(true) } as unknown as ExternalLinkDialog;
 
-  // configure
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
+  await pluginSystem.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
-  // expect user click on Yes
-  showMessageBoxMock.mockResolvedValue({ response: 'Open' });
-
-  // call with a link
   const value = await securityRestrictionCurrentHandler.handler?.('https://www.my-custom-domain.io');
 
-  expect(showMessageBoxMock).toBeCalledWith({
-    buttons: ['Open', 'Copy Link', 'Cancel'],
-    message: 'Are you sure you want to open the external website?',
-    detail: 'https://www.my-custom-domain.io',
-    cancelId: 2,
-    title: 'Open External Link?',
-    type: 'question',
-  });
+  expect(externalLinkDialog.confirm).toHaveBeenCalledWith('https://www.my-custom-domain.io');
+  expect(shell.openExternal).toHaveBeenCalledWith('https://www.my-custom-domain.io');
   expect(value).toBeTruthy();
 });
 
-test('Check SecurityRestrictions on Links and user copy link', async () => {
-  const showMessageBoxMock = vi.fn();
-
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
-
-  // configure
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
-
-  // expect user click on Yes
-  showMessageBoxMock.mockResolvedValue({ response: 'Copy Link' });
-
-  // call with a link
-  const value = await securityRestrictionCurrentHandler.handler?.('https://www.my-custom-domain.io');
-
-  expect(showMessageBoxMock).toBeCalledWith({
-    buttons: ['Open', 'Copy Link', 'Cancel'],
-    message: 'Are you sure you want to open the external website?',
-    detail: 'https://www.my-custom-domain.io',
-    title: 'Open External Link?',
-    cancelId: 2,
-    type: 'question',
-  });
-  expect(value).toBeFalsy();
-
-  // expect clipboard has been called
-  expect(clipboard.writeText).toBeCalledWith('https://www.my-custom-domain.io');
-});
-
 test('Check SecurityRestrictions on Links and user refuses', async () => {
-  const showMessageBoxMock = vi.fn();
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
+  const externalLinkDialog = { confirm: vi.fn().mockResolvedValue(false) } as unknown as ExternalLinkDialog;
 
-  // configure
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
+  await pluginSystem.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
-  // expect user click on Yes
-  showMessageBoxMock.mockResolvedValue({ response: 'Cancel' });
-
-  // call with a link
   const value = await securityRestrictionCurrentHandler.handler?.('https://www.my-custom-domain.io');
 
-  expect(showMessageBoxMock).toBeCalledWith({
-    cancelId: 2,
-    buttons: ['Open', 'Copy Link', 'Cancel'],
-    message: 'Are you sure you want to open the external website?',
-    detail: 'https://www.my-custom-domain.io',
-    title: 'Open External Link?',
-    type: 'question',
-  });
+  expect(shell.openExternal).not.toHaveBeenCalled();
   expect(value).toBeFalsy();
 });
 
 test('Check SecurityRestrictions on known domains', async () => {
-  const showMessageBoxMock = vi.fn();
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
+  const externalLinkDialog = { confirm: vi.fn() } as unknown as ExternalLinkDialog;
 
-  // configure
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
+  await pluginSystem.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
-  // call with a link
   const value = await securityRestrictionCurrentHandler.handler?.('https://www.podman-desktop.io');
   expect(value).toBeTruthy();
 
-  expect(showMessageBoxMock).not.toBeCalled();
-
-  // expect openExternal has been called
-  expect(shell.openExternal).toBeCalledWith('https://www.podman-desktop.io');
+  expect(externalLinkDialog.confirm).not.toHaveBeenCalled();
+  expect(shell.openExternal).toHaveBeenCalledWith('https://www.podman-desktop.io');
 });
 
 test.each(['https://podman.io', 'https://docs.podman-desktop.io', 'http://localhost:8080', 'http://127.0.0.1'])(
   'Check SecurityRestrictions skips confirmation for exact domain or subdomain %s',
   async url => {
-    const showMessageBoxMock = vi.fn();
-    const messageBox = {
-      showMessageBox: showMessageBoxMock,
-    } as unknown as MessageBox;
+    const externalLinkDialog = { confirm: vi.fn() } as unknown as ExternalLinkDialog;
 
-    await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
+    await pluginSystem.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
     const value = await securityRestrictionCurrentHandler.handler?.(url);
     expect(value).toBeTruthy();
 
-    expect(showMessageBoxMock).not.toBeCalled();
-    expect(shell.openExternal).toBeCalledWith(url);
+    expect(externalLinkDialog.confirm).not.toHaveBeenCalled();
+    expect(shell.openExternal).toHaveBeenCalledWith(url);
   },
 );
 
@@ -412,40 +343,17 @@ test.each([
   'https://notlocalhost.com',
   'https://evilpodman-desktop.io',
   'https://podman.io.evil.com',
-])('Check SecurityRestrictions asks confirmation for look-alike domain %s', async url => {
-  const showMessageBoxMock = vi.fn();
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
+  'file:///foobar',
+])('Check SecurityRestrictions asks confirmation for %s', async url => {
+  const externalLinkDialog = { confirm: vi.fn().mockResolvedValue(false) } as unknown as ExternalLinkDialog;
 
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
-
-  showMessageBoxMock.mockResolvedValue({ response: 'Cancel' });
+  await pluginSystem.setupSecurityRestrictionsOnLinks(externalLinkDialog);
 
   const value = await securityRestrictionCurrentHandler.handler?.(url);
   expect(value).toBeFalsy();
 
-  expect(showMessageBoxMock).toBeCalledWith(expect.objectContaining({ detail: url }));
-  expect(shell.openExternal).not.toBeCalled();
-});
-
-test('Check SecurityRestrictions asks confirmation on open external files', async () => {
-  const showMessageBoxMock = vi.fn();
-  const messageBox = {
-    showMessageBox: showMessageBoxMock,
-  } as unknown as MessageBox;
-
-  // configure
-  await pluginSystem.setupSecurityRestrictionsOnLinks(messageBox);
-
-  showMessageBoxMock.mockResolvedValue({ response: 'Cancel' });
-
-  // call with a file link
-  const value = await securityRestrictionCurrentHandler.handler?.('file:///foobar');
-  expect(value).toBeFalsy();
-
-  expect(showMessageBoxMock).toBeCalledWith(expect.objectContaining({ detail: 'file:///foobar' }));
-  expect(shell.openExternal).not.toBeCalled();
+  expect(externalLinkDialog.confirm).toHaveBeenCalledWith(url);
+  expect(shell.openExternal).not.toHaveBeenCalled();
 });
 
 test('Should return no AbortController if the token is undefined', async () => {

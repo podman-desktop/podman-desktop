@@ -2,7 +2,7 @@
 import { createEventDispatcher, onDestroy, onMount, type Snippet } from 'svelte';
 
 import { tabWithinParent } from '../utils/dialog-utils';
-import { defaultButtonOnEnter } from './default-button-attachment';
+import { defaultButtonOnEnter, isTopmostModal } from './default-button-attachment';
 
 const dispatch = createEventDispatcher();
 
@@ -13,6 +13,7 @@ interface Props {
   onclose?: () => void;
   children?: Snippet;
   focusContainer?: boolean;
+  describedBy?: string;
 }
 
 let modal: HTMLDivElement;
@@ -25,6 +26,7 @@ let {
   },
   children,
   focusContainer = false,
+  describedBy,
 }: Props = $props();
 
 function getTabIndex(): number | undefined {
@@ -38,6 +40,9 @@ onMount(() => {
 });
 
 const handle_keydown = (e: KeyboardEvent): void => {
+  // every open modal listens on the window: leave the event to the topmost one
+  if (!isTopmostModal(modal)) return;
+
   if (e.key === 'Escape') {
     onclose();
     return;
@@ -57,6 +62,9 @@ if (previously_focused) {
 }
 
 function handleMousedown(e: MouseEvent): void {
+  // a click in a modal stacked above this one is not a click outside
+  if (!isTopmostModal(modal)) return;
+
   // if click is outside modal but
   if (modal && e.target instanceof Node && e.target !== modal && !modal.contains(e.target)) {
     // if ignoreFocusOut is true, we do nothing and stop propagation of the click, else we dispatch the close
@@ -82,6 +90,7 @@ function handleMousedown(e: MouseEvent): void {
     class="bg-[var(--pd-modal-bg)] z-50 rounded-xl overflow-visible w-[calc(200vw-4rem)] h-fit max-w-[32rem] max-h-[calc(100vh-4rem)] border-[1px] border-[var(--pd-modal-border)]"
     role="dialog"
     aria-label={name}
+    aria-describedby={describedBy}
     aria-modal="true"
     tabindex={getTabIndex()}
     bind:this={modal}

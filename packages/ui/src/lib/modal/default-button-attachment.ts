@@ -18,8 +18,12 @@
 
 import type { Attachment } from 'svelte/attachments';
 
-// Attached modals in mount order, so only the topmost one handles Enter when modals are stacked.
+// Attached modals in mount order, so only the topmost one handles input when modals are stacked.
 const openModals: HTMLElement[] = [];
+
+export function isTopmostModal(modal: HTMLElement): boolean {
+  return openModals.at(-1) === modal;
+}
 
 /**
  * Enter activates the button marked `data-default`, like a native desktop dialog. Controls that consume Enter
@@ -30,7 +34,7 @@ export const defaultButtonOnEnter: Attachment<HTMLElement> = modal => {
   const onKeydown = (e: KeyboardEvent): void => {
     if (
       e.key !== 'Enter' ||
-      openModals.at(-1) !== modal ||
+      !isTopmostModal(modal) ||
       e.defaultPrevented ||
       e.isComposing ||
       e.repeat ||
