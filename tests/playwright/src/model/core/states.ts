@@ -71,6 +71,7 @@ export enum ExtensionState {
   Running = 'RUNNING',
   NotInstalled = 'NOT-INSTALLED',
   Downloadable = 'DOWNLOADABLE',
+  Failed = 'Failed',
 }
 
 export enum ImageState {
@@ -81,6 +82,7 @@ export enum ImageState {
 export enum TaskState {
   Canceled = 'canceled',
   Success = 'success',
+  Failure = 'failure',
 }
 
 export enum SystemOverviewState {
