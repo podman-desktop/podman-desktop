@@ -181,7 +181,7 @@
     "minimist": "^1.2.8",
     "msw": "^3.0.13",
     "prettier": "^3.10.3",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",
     "mustache": "^4.2.0",
