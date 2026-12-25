@@ -17,6 +17,7 @@
  ***********************************************************************/
 
 import { readFile } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 
 import type { ContainerfileInfo } from '@desktop-framework/api';
 import { inject, injectable } from 'inversify';
@@ -36,6 +37,10 @@ export class ContainerfileParser {
   }
 
   async parseContainerFile(containerfilePath: string): Promise<ContainerfileInfo> {
+    if (!isAbsolute(containerfilePath)) {
+      console.error(`containerfile:getInfo rejected non-absolute path '${containerfilePath}'`);
+      throw new Error('Containerfile path must be absolute');
+    }
     const content = await readFile(containerfilePath, 'utf-8');
     return this.parseContent(content);
   }
