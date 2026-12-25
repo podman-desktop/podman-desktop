@@ -21,8 +21,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 // to use vi.spyOn(os, methodName)
 import * as os from 'node:os';
 
+import type { RunError, RunResult } from '@podman-desktop/api';
 import { commands, env, window } from '@podman-desktop/api';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { getJSONMachineList } from '/@/extension';
+import { execPodman } from '/@/utils/util';
 
 import type { DefaultRegistryLoader } from './default-registry-loader';
 import type { RegistryConfigurationFile } from './registry-configuration';
@@ -40,6 +44,7 @@ vi.mock(import('node:os'), async () => {
   };
 });
 vi.mock(import('/@/extension'));
+vi.mock(import('/@/utils/util'), async importOriginal => ({ ...(await importOriginal()), execPodman: vi.fn() }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -190,6 +195,51 @@ describe('saveRegistriesConfContent', async () => {
         '[[registry]]\nlocation = "docker.io"\n\n[[registry.mirror]]\nlocation = "localhost:5000"',
       ),
       'utf-8',
+    );
+  });
+});
+
+describe('checkRegistryConfFileExistsInVm', () => {
+  beforeEach(() => {
+    vi.mocked(env).isMac = true;
+    vi.mocked(getJSONMachineList).mockResolvedValue({
+      list: [{ Name: 'podman-machine-default', Running: true, VMType: 'applehv' }],
+    } as unknown as Awaited<ReturnType<typeof getJSONMachineList>>);
+  });
+
+  test('returns true when the symlink is found in the VM', async () => {
+    vi.mocked(execPodman).mockResolvedValue({
+      stdout: '/etc/containers/registries.conf.d/999-podman-machine.conf',
+    } as RunResult);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).resolves.toBeTruthy();
+    expect(window.showErrorMessage).not.toBeCalled();
+  });
+
+  test('shows the not mounted error when the registries.conf.d folder does not exist in the VM', async () => {
+    const error = new Error('Command execution failed with exit code 1') as RunError;
+    error.exitCode = 1;
+    error.stdout = '';
+    error.stderr = 'find: ‘/etc/containers/registries.conf.d/’: No such file or directory';
+    vi.mocked(execPodman).mockRejectedValue(error);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).resolves.toBeFalsy();
+    expect(window.showErrorMessage).toBeCalledWith(
+      expect.stringContaining(
+        'The registries configuration file is not mounted in the Podman VM podman-machine-default',
+      ),
+    );
+  });
+
+  test('rethrows other errors', async () => {
+    const error = new Error('Command execution failed with exit code 255') as RunError;
+    error.exitCode = 255;
+    error.stdout = '';
+    error.stderr = 'ssh: connect to host localhost port 52617: Connection refused';
+    vi.mocked(execPodman).mockRejectedValue(error);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).rejects.toThrowError(
+      'Command execution failed with exit code 255',
     );
   });
 });
