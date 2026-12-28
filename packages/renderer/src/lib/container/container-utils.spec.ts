@@ -585,11 +585,41 @@ describe('getCpuUsagePercentage', () => {
     expect(percentage).toBe(20);
   });
 
-  test('should fall back to the number of per-cpu usages when online cpus is missing', () => {
+  test.each([
+    { name: 'the number of per-cpu usages when online cpus is missing', percpuUsage: [1, 1, 1, 1], expected: 40 },
+    { name: 'one CPU when online cpus and per-cpu usages are missing', percpuUsage: [], expected: 10 },
+  ])('should fall back to $name', ({ percpuUsage, expected }) => {
     const current = cpuStats(300, 3000, 0);
-    current.cpu_usage.percpu_usage = [1, 1, 1, 1];
-    const percentage = containerUtils.getCpuUsagePercentage(current, cpuStats(100, 1000, 0));
-    expect(percentage).toBe(40);
+    current.cpu_usage.percpu_usage = percpuUsage;
+    expect(containerUtils.getCpuUsagePercentage(current, cpuStats(100, 1000, 0))).toBe(expected);
+  });
+
+  test('should be zero when the container is idle', () => {
+    expect(containerUtils.getCpuUsagePercentage(cpuStats(100, 3000, 2), cpuStats(100, 1000, 2))).toBe(0);
+  });
+
+  test.each([
+    { name: 'neither usage moved', totalUsage: 100, systemCpuUsage: 1000 },
+    { name: 'only the container usage moved', totalUsage: 300, systemCpuUsage: 1000 },
+    { name: 'the system usage went backwards', totalUsage: 300, systemCpuUsage: 500 },
+    { name: 'the container usage went backwards after a restart', totalUsage: 50, systemCpuUsage: 3000 },
+  ])('should be undefined when $name', ({ totalUsage, systemCpuUsage }) => {
+    const percentage = containerUtils.getCpuUsagePercentage(
+      cpuStats(totalUsage, systemCpuUsage, 2),
+      cpuStats(100, 1000, 2),
+    );
+    expect(percentage).toBeUndefined();
+  });
+
+  // Docker leaves the system usage out of one reading when the container is restarted
+  test('should be undefined when the system usage is missing from a reading', () => {
+    const complete = cpuStats(300, 3000, 2);
+    const incomplete = {
+      ...cpuStats(100, 0, 2),
+      system_cpu_usage: undefined,
+    } as unknown as ContainerStatsInfo['cpu_stats'];
+    expect(containerUtils.getCpuUsagePercentage(complete, incomplete)).toBeUndefined();
+    expect(containerUtils.getCpuUsagePercentage(incomplete, complete)).toBeUndefined();
   });
 });
 

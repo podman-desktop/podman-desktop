@@ -40,8 +40,12 @@ export async function updateStatistics(containerStats: ContainerStatsInfo): Prom
   memoryUsagePercentage = (usedMemory / availableMemory) * 100.0;
   memoryUsage = containerUtils.getMemoryUsageTitle(usedMemory);
 
-  cpuUsagePercentage = containerUtils.getCpuUsagePercentage(containerStats.cpu_stats, containerStats.precpu_stats);
-  cpuUsage = containerUtils.getCpuUsageTitle(cpuUsagePercentage);
+  const cpuPercentage = containerUtils.getCpuUsagePercentage(containerStats.cpu_stats, containerStats.precpu_stats);
+  // keep the last known CPU usage when it can't be computed from this reading
+  if (cpuPercentage !== undefined) {
+    cpuUsagePercentage = cpuPercentage;
+    cpuUsage = containerUtils.getCpuUsageTitle(cpuPercentage);
+  }
 }
 
 onMount(async () => {
