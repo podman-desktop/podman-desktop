@@ -62,7 +62,7 @@
     "semver": "^7.8.6",
     "stream-json": "^3.9.1",
     "tar": "^8.2.1",
-    "tar-fs": "^3.1.4",
+    "tar-fs": "^3.1.5",
     "tar-stream": "^3.3.0",
     "undici": "^7.30.5",
     "validator": "^13.15.35",
