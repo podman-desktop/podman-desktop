@@ -700,8 +700,8 @@ importers:
         specifier: workspace:*
         version: link:../extension-api
       '@types/hosted-git-info':
-        specifier: ^3.0.5
-        version: 3.0.5
+        specifier: ^10.1.0
+        version: 10.1.0
       vite-plugin-dts:
         specifier: ^5.1.2
         version: 5.1.2(@rspack/core@1.7.12)(esbuild@0.28.2)(rolldown@1.5.1)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.5(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(webpack@5.105.0(@swc/core@1.16.2)(esbuild@0.28.2))
@@ -5196,8 +5196,8 @@ packages:
   '@types/history@4.7.11':
     resolution: {integrity: sha512-qjDJRrmvBMiTx+jyLxvLfJU7UznFuokDv4f3WRuriHKERccVpFU+8XMQUAbDzoiJCsmexxRExQeMwwCdamSKDA==}
 
-  '@types/hosted-git-info@3.0.5':
-    resolution: {integrity: sha512-Dmngh7U003cOHPhKGyA7LWqrnvcTyILNgNPmNCxlx7j8MIi54iBliiT8XqVLIQ3GchoOjVAyBzNJVyuaJjqokg==}
+  '@types/hosted-git-info@10.1.0':
+    resolution: {integrity: sha512-E2HciuBQDUASaDWeg69UaIaiQF0afadblRtlhVqPYFbZyYMVVcJ94Z4cgRwa3XKRtm4TXex6qTk+yIdMkGEH3w==}
 
   '@types/html-minifier-terser@6.1.0':
     resolution: {integrity: sha512-oh/6byDPnL1zeNXFrDXFLyZjkr1MsBG667IM792caf1L2UPOOMf65NFzjUH/ltyfwjAGfs1rsX1eftK0jC/KIg==}
@@ -17060,7 +17060,9 @@ snapshots:
 
   '@types/history@4.7.11': {}
 
-  '@types/hosted-git-info@3.0.5': {}
+  '@types/hosted-git-info@10.1.0':
+    dependencies:
+      '@types/node': 26.2.0
 
   '@types/html-minifier-terser@6.1.0': {}
 
