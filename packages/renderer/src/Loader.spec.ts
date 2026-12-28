@@ -19,10 +19,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { render } from '@testing-library/svelte';
-/* eslint-disable import/no-duplicates */
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-/* eslint-enable import/no-duplicates */
 import { router } from 'tinro';
 import { beforeAll, expect, test, vi } from 'vitest';
 

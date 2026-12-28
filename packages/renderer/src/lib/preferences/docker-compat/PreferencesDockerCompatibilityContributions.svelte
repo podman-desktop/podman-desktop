@@ -1,5 +1,4 @@
 <script lang="ts">
-/* eslint-disable import/no-duplicates */
 import type { ExtensionInfo } from '@desktop-framework/api';
 import type { IConfigurationPropertyRecordedSchema } from '@desktop-framework/api/configuration';
 import { Dropdown } from '@podman-desktop/ui-svelte';
@@ -10,7 +9,6 @@ import { get, type Unsubscriber, type Writable } from 'svelte/store';
 import type { ContextUI } from '/@/lib/context/context';
 import Markdown from '/@/lib/markdown/Markdown.svelte';
 import { isPropertyValidInContext } from '/@/lib/preferences/Util';
-/* eslint-enable import/no-duplicates */
 import { configurationProperties } from '/@/stores/configurationProperties';
 import { context } from '/@/stores/context';
 import { extensionInfos } from '/@/stores/extensions';

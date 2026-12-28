@@ -26,10 +26,8 @@ import type {
 } from '@desktop-framework/api';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-/* eslint-disable import/no-duplicates */
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-/* eslint-enable import/no-duplicates */
 import { router } from 'tinro';
 import { beforeAll, expect, test, vi } from 'vitest';
 
