@@ -133,14 +133,14 @@ async function fetchUsageData(): Promise<void> {
   }
 }
 
-let createVolumeModal = $state(false);
+let showCreateVolumeModal = $state(false);
 
 function openCreateVolumeModal(): void {
-  createVolumeModal = true;
+  showCreateVolumeModal = true;
 }
 
 function closeCreateVolumeModal(): void {
-  createVolumeModal = false;
+  showCreateVolumeModal = false;
 }
 
 let selectedItemsNumber: number = $state(0);
@@ -271,6 +271,6 @@ function label(obj: VolumeInfoUI): string {
   {/snippet}
 </NavPage>
 
-{#if createVolumeModal}
+{#if showCreateVolumeModal}
   <CreateVolume closeCallback={closeCreateVolumeModal} />
 {/if}

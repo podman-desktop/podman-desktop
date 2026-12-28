@@ -26,7 +26,8 @@ let volumeName = $state(initialVolumeName);
 let selectedIndex = $state(-1);
 let createVolumeInProgress = $state(false);
 let createError: string | undefined = $state(undefined);
-let volumeNameInput: HTMLInputElement | undefined = $state(undefined);
+let volumeNameInput = $state<HTMLInputElement>();
+let destroyed = false;
 
 let connectionsWithEngine: ConnectionWithEngine[] = $derived(
   $providerInfos.flatMap(provider =>
@@ -49,7 +50,8 @@ $effect(() => {
 });
 
 let invalidName = $derived.by(() => {
-  if (!volumeName || !selectedEngineId) return false;
+  // skipped while creating: the store can list the new volume before window.createVolume resolves
+  if (!volumeName || !selectedEngineId || createVolumeInProgress) return false;
   return $volumeListInfos
     .filter(volume => volume.engineId === selectedEngineId)
     .some(volume => volume.name === volumeName);
@@ -62,7 +64,14 @@ let volumeNameError: string | undefined = $derived(
 
 onMount(() => {
   volumeNameInput?.focus();
+  return (): void => {
+    destroyed = true;
+  };
 });
+
+function clearCreateError(): void {
+  createError = undefined;
+}
 
 async function createVolume(): Promise<void> {
   if (!selectedProvider) return;
@@ -70,7 +79,8 @@ async function createVolume(): Promise<void> {
   createVolumeInProgress = true;
   try {
     await window.createVolume(selectedProvider, { Name: volumeName });
-    closeCallback();
+    // the creation keeps running if the dialog is dismissed: never close a dialog opened afterwards
+    if (!destroyed) closeCallback();
   } catch (error: unknown) {
     createError = error instanceof Error ? error.message : String(error);
   } finally {
@@ -81,27 +91,30 @@ async function createVolume(): Promise<void> {
 
 <Dialog
   title="Create volume"
-  onclose={closeCallback}>
+  onclose={closeCallback}
+  ignoreFocusOut>
   {#snippet content()}
   <div class="flex flex-col space-y-5">
     <div>
-      <label for="volumeName" class="block pb-2 text-[var(--pd-modal-text)]">Volume name:</label>
+      <label for="volumeName" class="block pb-2 text-(--pd-modal-text)">Volume name:</label>
       <Input
         id="volumeName"
         clearable
         aria-label="Volume Name"
         bind:element={volumeNameInput}
         bind:value={volumeName}
+        oninput={clearCreateError}
         error={volumeNameError}
         required />
     </div>
     <div class:hidden={providerConnections.length < 2}>
       {#if providerConnections.length > 1}
-        <label for="providerChoice" class="block pb-2 text-[var(--pd-modal-text)]"
+        <label for="providerChoice" class="block pb-2 text-(--pd-modal-text)"
           >Container Engine
           <select
-            class="w-full p-2 outline-hidden bg-[var(--pd-select-bg)] rounded-xs text-[var(--pd-content-card-text)]"
+            class="w-full p-2 outline-hidden bg-(--pd-select-bg) rounded-xs text-(--pd-content-card-text)"
             aria-label="Provider Choice"
+            onchange={clearCreateError}
             bind:value={selectedIndex}>
             {#each providerConnections as providerConnection, index (index)}
               <option value={index}>{providerConnection.name}</option>

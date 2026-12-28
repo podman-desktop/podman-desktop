@@ -52,6 +52,16 @@ test('bg click should trigger close event', async () => {
   expect(closeMock).toHaveBeenCalled();
 });
 
+test('bg click should not trigger close event with ignoreFocusOut', async () => {
+  const closeMock = vi.fn();
+  render(Dialog, { title: 'A dialog', onclose: closeMock, ignoreFocusOut: true });
+
+  const bg = screen.getByLabelText('fade-bg');
+  await userEvent.click(bg);
+
+  expect(closeMock).not.toHaveBeenCalled();
+});
+
 test('Escape key should trigger close', async () => {
   const closeMock = vi.fn();
   render(Dialog, { title: 'A dialog', onclose: closeMock });
