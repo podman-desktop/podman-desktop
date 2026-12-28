@@ -38,6 +38,8 @@ let screenReaderMode = true;
 
 let id: number | undefined;
 let onDataDisposable: IDisposable | undefined;
+let resizeHandler: () => void;
+let destroyed = false;
 
 router.subscribe(route => {
   curRouterPath = route.path;
@@ -46,6 +48,9 @@ router.subscribe(route => {
 onMount(async () => {
   const savedState = getSavedTerminalState(podName, containerName);
   await initializeNewTerminal(terminalXtermDiv);
+  if (destroyed) {
+    return;
+  }
 
   // If there is a saved state with information in the terminal, we will write it to the terminal (it was serialized into a string before using the SerializeAddon)
   // and then add a \r\n to the end of the terminal to ensure the cursor is on a new line.
@@ -56,10 +61,14 @@ onMount(async () => {
 });
 
 onDestroy(() => {
-  terminalContent = serializeAddon.serialize();
-  saveTerminalState(originalPodName, originalContainerName, { terminal: terminalContent, id: id } as State);
-  serializeAddon.dispose();
-  shellTerminal.dispose();
+  destroyed = true;
+  window.removeEventListener('resize', resizeHandler);
+  if (serializeAddon) {
+    terminalContent = serializeAddon.serialize();
+    saveTerminalState(originalPodName, originalContainerName, { terminal: terminalContent, id: id } as State);
+  }
+  serializeAddon?.dispose();
+  shellTerminal?.dispose();
 });
 
 function reconnect(): void {
@@ -103,6 +112,11 @@ async function initializeNewTerminal(container: HTMLElement): Promise<void> {
     TerminalSettings.SectionName + '.' + TerminalSettings.Scrollback,
   );
 
+  // component destroyed while waiting for the configuration
+  if (destroyed) {
+    return;
+  }
+
   shellTerminal = new Terminal({
     fontSize,
     lineHeight,
@@ -123,6 +137,11 @@ async function initializeNewTerminal(container: HTMLElement): Promise<void> {
     reconnect,
   );
 
+  // component destroyed while waiting for the exec session
+  if (destroyed) {
+    return;
+  }
+
   onDataDisposable?.dispose();
   onDataDisposable = shellTerminal.onData(data => {
     window.kubernetesExecSend(id!, data).catch((err: unknown) => console.error('Error sending data', err));
@@ -134,7 +153,7 @@ async function initializeNewTerminal(container: HTMLElement): Promise<void> {
   shellTerminal.loadAddon(serializeAddon);
   shellTerminal.open(container);
 
-  window.addEventListener('resize', () => {
+  resizeHandler = (): void => {
     const resizeAsync = async (): Promise<void> => {
       //resize all opened terminals
       if (curRouterPath.endsWith('/k8s-terminal')) {
@@ -145,7 +164,8 @@ async function initializeNewTerminal(container: HTMLElement): Promise<void> {
       }
     };
     resizeAsync().catch(console.error);
-  });
+  };
+  window.addEventListener('resize', resizeHandler);
   fitAddon.fit();
 
   await window.kubernetesExecResize(id, shellTerminal.cols, shellTerminal.rows);

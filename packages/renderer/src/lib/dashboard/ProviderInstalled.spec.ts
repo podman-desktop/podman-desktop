@@ -21,6 +21,8 @@ import '@testing-library/jest-dom/vitest';
 import type { ProviderInfo } from '@desktop-framework/api';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { FitAddon } from '@xterm/addon-fit';
+import { Terminal } from '@xterm/xterm';
 import { assert, beforeEach, expect, test, vi } from 'vitest';
 
 import {
@@ -411,3 +413,36 @@ test.each([
     });
   },
 );
+
+test('resize listener is removed when the component is destroyed', async () => {
+  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
+  const initializationContext: InitializationContext = { mode: InitializeAndStartMode };
+  const { unmount } = render(ProviderInstalled, { provider, initializationContext });
+  await vi.waitFor(() => expect(Terminal.prototype.open).toHaveBeenCalled());
+
+  fitSpy.mockClear();
+  window.dispatchEvent(new Event('resize'));
+  expect(fitSpy).toHaveBeenCalled();
+
+  unmount();
+  fitSpy.mockClear();
+  window.dispatchEvent(new Event('resize'));
+  expect(fitSpy).not.toHaveBeenCalled();
+});
+
+test('terminal is not set up when destroyed before the configuration is loaded', async () => {
+  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
+  const { promise, resolve } = Promise.withResolvers<number | undefined>();
+  vi.mocked(window.getConfigurationValue).mockReturnValue(promise);
+  const initializationContext: InitializationContext = { mode: InitializeAndStartMode };
+  const { unmount } = render(ProviderInstalled, { provider, initializationContext });
+  await vi.waitFor(() => expect(window.getConfigurationValue).toHaveBeenCalled());
+
+  unmount();
+  resolve(undefined);
+  await vi.waitFor(() => expect(window.getConfigurationValue).toHaveBeenCalledTimes(3));
+
+  window.dispatchEvent(new Event('resize'));
+  expect(Terminal).not.toHaveBeenCalled();
+  expect(fitSpy).not.toHaveBeenCalled();
+});

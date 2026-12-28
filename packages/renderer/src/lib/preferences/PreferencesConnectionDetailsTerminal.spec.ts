@@ -24,6 +24,7 @@ import type {
   ProviderKubernetesConnectionInfo,
 } from '@desktop-framework/api';
 import { render, screen, waitFor } from '@testing-library/svelte';
+import { FitAddon } from '@xterm/addon-fit';
 import { get } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -253,4 +254,45 @@ test('terminal active/ restarts connection after stopping and starting a provide
     },
     { timeout: 2000 },
   );
+});
+
+test('resize listener is removed when the terminal is destroyed', async () => {
+  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
+  const provider = { id: 'myProvider', internalId: 'myInternalProvider', status: 'started' } as unknown as ProviderInfo;
+  const connectionInfo = { name: 'myConnection', status: 'started' } as unknown as ProviderContainerConnectionInfo;
+  shellInProviderConnectionMock.mockResolvedValue(12345);
+  shellInProviderConnectionResizeMock.mockResolvedValue(undefined);
+  shellInProviderConnectionCloseMock.mockResolvedValue(undefined);
+
+  const renderObject = render(PreferencesConnectionDetailsTerminal, { provider, connectionInfo });
+  await waitFor(() => expect(shellInProviderConnectionResizeMock).toHaveBeenCalled());
+
+  fitSpy.mockClear();
+  window.dispatchEvent(new Event('resize'));
+  expect(fitSpy).toHaveBeenCalled();
+
+  renderObject.unmount();
+  fitSpy.mockClear();
+  window.dispatchEvent(new Event('resize'));
+  expect(fitSpy).not.toHaveBeenCalled();
+});
+
+test('terminal is not set up when destroyed before the configuration is loaded', async () => {
+  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
+  const provider = { id: 'myProvider', internalId: 'otherProvider', status: 'started' } as unknown as ProviderInfo;
+  const connectionInfo = { name: 'myConnection', status: 'started' } as unknown as ProviderContainerConnectionInfo;
+  const { promise, resolve } = Promise.withResolvers<number | undefined>();
+  getConfigurationValueMock.mockReturnValue(promise);
+
+  const renderObject = render(PreferencesConnectionDetailsTerminal, { provider, connectionInfo });
+  await waitFor(() => expect(getConfigurationValueMock).toHaveBeenCalled());
+
+  renderObject.unmount();
+  resolve(undefined);
+  await waitFor(() => expect(getConfigurationValueMock).toHaveBeenCalledTimes(3));
+
+  window.dispatchEvent(new Event('resize'));
+  expect(fitSpy).not.toHaveBeenCalled();
+  expect(shellInProviderConnectionMock).not.toHaveBeenCalled();
+  expect(get(providerTerminals).some(terminal => terminal.providerInternalId === 'otherProvider')).toBeFalsy();
 });
