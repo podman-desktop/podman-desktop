@@ -169,9 +169,8 @@ test('Expect running environments to appear in dropdown options', async () => {
   const dropdown = screen.getByRole('button');
   await fireEvent.click(dropdown);
 
-  // "All" option should be present (there are 2 - one in trigger, one in dropdown)
-  const allButtons = screen.getAllByRole('button', { name: /All$/ });
-  expect(allButtons.length).toBeGreaterThanOrEqual(2);
+  // "All" option should be present
+  expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
 
   // Single connection types should show capitalized type name
   expect(screen.getByRole('button', { name: 'Podman' })).toBeInTheDocument();

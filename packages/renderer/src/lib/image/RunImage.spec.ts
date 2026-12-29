@@ -808,14 +808,14 @@ describe('RunImage volume mounts', () => {
     await fireEvent.click(basicTab);
 
     // Switch source type from Host path to Existing volume
-    const sourceTypeDropdown = screen.getByRole('button', { name: 'Host path' });
+    const sourceTypeDropdown = screen.getByRole('button', { name: 'Volume source type 0' });
     await fireEvent.click(sourceTypeDropdown);
 
     const existingVolumeOption = screen.getByRole('button', { name: 'Existing volume' });
     await fireEvent.click(existingVolumeOption);
 
     // Open existing volume dropdown
-    const volumeDropdown = screen.getByRole('button', { name: 'Select a volume' });
+    const volumeDropdown = screen.getByRole('button', { name: 'Existing volume 0' });
     await fireEvent.click(volumeDropdown);
 
     expect(screen.getByRole('button', { name: 'volume-a' })).toBeInTheDocument();
@@ -841,13 +841,13 @@ describe('RunImage volume mounts', () => {
     await fireEvent.click(basicTab);
 
     // Switch source type to Existing volume
-    const sourceTypeDropdown = screen.getByRole('button', { name: 'Host path' });
+    const sourceTypeDropdown = screen.getByRole('button', { name: 'Volume source type 0' });
     await fireEvent.click(sourceTypeDropdown);
     const existingVolumeOption = screen.getByRole('button', { name: 'Existing volume' });
     await fireEvent.click(existingVolumeOption);
 
     // Verify option label uses the short name
-    const volumeDropdown = screen.getByRole('button', { name: 'Select a volume' });
+    const volumeDropdown = screen.getByRole('button', { name: 'Existing volume 0' });
     await fireEvent.click(volumeDropdown);
     const shortOption = screen.getByRole('button', { name: shortVolumeName });
     await fireEvent.click(shortOption);
@@ -885,13 +885,13 @@ describe('RunImage volume mounts', () => {
     await fireEvent.click(basicTab);
 
     // Switch source type to Existing volume
-    const sourceTypeDropdown = screen.getByRole('button', { name: 'Host path' });
+    const sourceTypeDropdown = screen.getByRole('button', { name: 'Volume source type 0' });
     await fireEvent.click(sourceTypeDropdown);
     const existingVolumeOption = screen.getByRole('button', { name: 'Existing volume' });
     await fireEvent.click(existingVolumeOption);
 
     // Select application-data
-    const volumeDropdown = screen.getByRole('button', { name: 'Select a volume' });
+    const volumeDropdown = screen.getByRole('button', { name: 'Existing volume 0' });
     await fireEvent.click(volumeDropdown);
     const appDataOption = screen.getByRole('button', { name: 'application-data' });
     await fireEvent.click(appDataOption);
@@ -936,16 +936,16 @@ describe('RunImage volume mounts', () => {
     await userEvent.type(targetInput, '/container/data');
 
     // Switch to Existing volume and verify source was cleared
-    const sourceTypeDropdown = screen.getByRole('button', { name: 'Host path' });
+    const sourceTypeDropdown = screen.getByRole('button', { name: 'Volume source type 0' });
     await fireEvent.click(sourceTypeDropdown);
     const existingVolumeOption = screen.getByRole('button', { name: 'Existing volume' });
     await fireEvent.click(existingVolumeOption);
 
     // Dropdown should be on 'Select a volume' (cleared)
-    expect(screen.getByRole('button', { name: 'Select a volume' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Existing volume 0' })).toHaveTextContent('Select a volume');
 
     // Switch back to Host path
-    const sourceTypeDropdown2 = screen.getByRole('button', { name: 'Existing volume' });
+    const sourceTypeDropdown2 = screen.getByRole('button', { name: 'Volume source type 0' });
     await fireEvent.click(sourceTypeDropdown2);
     const hostPathOption = screen.getByRole('button', { name: 'Host path' });
     await fireEvent.click(hostPathOption);
@@ -987,8 +987,8 @@ describe('RunImage volume mounts', () => {
     await fireEvent.click(addVolumeButton);
 
     // Switch row 1 to Existing volume without selecting a volume
-    const sourceTypeDropdowns = screen.getAllByRole('button', { name: 'Host path' });
-    await fireEvent.click(sourceTypeDropdowns[1]);
+    const sourceTypeDropdown = screen.getByRole('button', { name: 'Volume source type 1' });
+    await fireEvent.click(sourceTypeDropdown);
     const existingVolumeOption = screen.getByRole('button', { name: 'Existing volume' });
     await fireEvent.click(existingVolumeOption);
 

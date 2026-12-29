@@ -40,8 +40,9 @@ export class KubernetesDashboardPage extends MainPage {
 
   constructor(page: Page) {
     super(page, 'Dashboard');
-    this.namespaceLocator = this.page.getByLabel('Kubernetes Namespace', { exact: true });
-    this.namespaceDropdownButton = this.namespaceLocator.getByRole('button', { name: 'Namespace' });
+    this.namespaceDropdownButton = this.page.getByRole('button', { name: 'Kubernetes Namespace', exact: true });
+    // the options and the hidden input are rendered inside the parent of the trigger button
+    this.namespaceLocator = this.namespaceDropdownButton.locator('..');
     this.currentNamespace = this.namespaceLocator.getByLabel('hidden input', { exact: true });
 
     this.nodesMetricsButton = this.metricsLocatorByName(KubernetesResources.Nodes);

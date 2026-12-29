@@ -24,7 +24,7 @@ import type {
   ProviderContainerConnectionInfo,
   ProviderInfo,
 } from '@desktop-framework/api';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
@@ -763,8 +763,7 @@ test('Expect environment dropdown to filter pods by selected environment', async
   expect(screen.getByText('docker-pod')).toBeInTheDocument();
 
   // Select Podman environment from dropdown
-  const dropdownContainer = screen.getByLabelText('Environment');
-  const dropdownButton = within(dropdownContainer).getByRole('button');
+  const dropdownButton = screen.getByRole('button', { name: 'Environment' });
   await fireEvent.click(dropdownButton);
 
   const podmanOption = await waitFor(async () => {

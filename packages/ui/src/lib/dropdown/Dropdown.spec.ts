@@ -187,6 +187,50 @@ test('Left snippet is renderered', async () => {
   expect(left.parentElement).toHaveClass('bg-[var(--pd-input-field-bg)]');
 });
 
+describe('trigger accessibility', () => {
+  const options = [
+    { label: 'A', value: 'a' },
+    { label: 'B', value: 'b' },
+  ];
+
+  test('ariaLabel names the trigger and the selected label describes it', async () => {
+    render(Dropdown, { ariaLabel: 'Letter', options });
+
+    const trigger = screen.getByRole('button', { name: 'Letter' });
+    expect(trigger).toHaveAccessibleDescription('A');
+
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'B' }));
+    expect(trigger).toHaveAccessibleName('Letter');
+    expect(trigger).toHaveAccessibleDescription('B');
+  });
+
+  test('without ariaLabel the trigger is named by the selected label', () => {
+    render(Dropdown, { options });
+
+    const trigger = screen.getByRole('button', { name: 'A' });
+    expect(trigger).not.toHaveAttribute('aria-label');
+    expect(trigger).not.toHaveAttribute('aria-describedby');
+  });
+
+  test.each([false, true])('ariaInvalid is set on the trigger (ariaInvalid=%s)', ariaInvalid => {
+    render(Dropdown, { options, ariaInvalid });
+
+    expect(screen.getByRole('button')).toHaveAttribute('aria-invalid', `${ariaInvalid}`);
+  });
+
+  test('trigger exposes the popup and its state', async () => {
+    render(Dropdown, { ariaLabel: 'Letter', options });
+
+    const trigger = screen.getByRole('button', { name: 'Letter' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 describe('label truncation', () => {
   const options = [
     { value: 'first', label: 'A very long selected label that exceeds the available dropdown width' },

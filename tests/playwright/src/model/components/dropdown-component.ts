@@ -24,8 +24,8 @@ import test, { expect as playExpect } from '@playwright/test';
  * Handles the standard dropdown pattern used in Podman Desktop UI based on the Dropdown.svelte component.
  *
  * This component encapsulates the proper interaction patterns for dropdowns that follow the structure:
- * - Container with aria-label
- * - Button for triggering dropdown open/close
+ * - Container without a name
+ * - Button with aria-label for triggering dropdown open/close
  * - Hidden input that holds the actual selected value
  * - Options list that appears when opened
  */
@@ -39,17 +39,17 @@ export class DropdownComponent {
   /**
    * Creates a new DropdownComponent instance
    * @param page - The Playwright page object
-   * @param ariaLabel - The aria-label used to identify the dropdown container
+   * @param ariaLabel - The aria-label used to identify the dropdown trigger button
    */
   constructor(page: Page, ariaLabel: string) {
     this.page = page;
     this.ariaLabel = ariaLabel;
 
-    // Find the dropdown container by its aria-label
-    this.containerLocator = page.getByLabel(ariaLabel, { exact: true });
+    // Find the trigger button by its aria-label
+    this.triggerButton = page.getByRole('button', { name: ariaLabel, exact: true });
 
-    // The trigger button is inside the container - first button element
-    this.triggerButton = this.containerLocator.getByRole('button').first();
+    // The options and the hidden input are rendered next to the trigger button, inside its parent
+    this.containerLocator = this.triggerButton.locator('..');
 
     // The hidden input holds the actual value
     this.hiddenInput = this.containerLocator.getByLabel('hidden input', { exact: true });

@@ -228,14 +228,15 @@ export class RunImagePage extends BasePage {
     return test.step(`Select existing volume: ${volumeName}`, async () => {
       await this.activateTab('Basic');
 
-      const sourceType = this.page.getByLabel(`Volume source type ${index}`, { exact: true });
-      await sourceType.getByRole('button', { name: 'Host path' }).click();
-      await sourceType.getByRole('button', { name: 'Existing volume', exact: true }).click();
+      // the options are rendered inside the dropdown container, i.e. the parent of the trigger button
+      const sourceType = this.page.getByRole('button', { name: `Volume source type ${index}`, exact: true });
+      await sourceType.click();
+      await sourceType.locator('..').getByRole('button', { name: 'Existing volume', exact: true }).click();
 
-      const existingVolume = this.page.getByLabel(`Existing volume ${index}`, { exact: true });
-      await existingVolume.getByRole('button', { name: 'Select a volume' }).click();
-      await existingVolume.getByRole('button', { name: volumeName, exact: true }).click();
-      await playExpect(existingVolume.getByRole('button', { name: volumeName, exact: true })).toBeVisible();
+      const existingVolume = this.page.getByRole('button', { name: `Existing volume ${index}`, exact: true });
+      await existingVolume.click();
+      await existingVolume.locator('..').getByRole('button', { name: volumeName, exact: true }).click();
+      await playExpect(existingVolume).toHaveText(volumeName);
 
       const targetInput = this.page.getByLabel(`Path inside the container ${index}`, { exact: true });
       await targetInput.fill(containerPath);

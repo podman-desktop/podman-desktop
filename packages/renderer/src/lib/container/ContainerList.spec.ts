@@ -1272,8 +1272,7 @@ test('Expect environment dropdown to filter containers by selected environment',
   expect(screen.getByText('docker-container')).toBeInTheDocument();
 
   // Select Podman environment from dropdown
-  const dropdownContainer = screen.getByLabelText('Environment');
-  const dropdownButton = within(dropdownContainer).getByRole('button');
+  const dropdownButton = screen.getByRole('button', { name: 'Environment' });
   await fireEvent.click(dropdownButton);
 
   const podmanOption = await waitFor(async () => {

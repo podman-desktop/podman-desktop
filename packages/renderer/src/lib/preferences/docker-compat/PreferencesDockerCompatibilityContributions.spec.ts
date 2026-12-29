@@ -196,8 +196,8 @@ test('display enum', async () => {
   expect(dropdownElement).toBeInTheDocument();
 
   // check that the selected value is being displayed
-  const selectedValue = screen.getByRole('button', { name: 'Value 2' });
-  expect(selectedValue).toBeInTheDocument();
+  const selectedValue = screen.getByRole('button', { name: 'dropdown for property my.property' });
+  expect(selectedValue).toHaveTextContent('Value 2');
 
   // click on the first child of the dropdown
   await userEvent.click(selectedValue);
@@ -210,8 +210,7 @@ test('display enum', async () => {
   await userEvent.click(value1);
 
   // check that the value 1 is now selected
-  const selectedValue1 = screen.getByRole('button', { name: 'Value 1' });
-  expect(selectedValue1).toBeInTheDocument();
+  expect(selectedValue).toHaveTextContent('Value 1');
 
   // now expect that there is a call to update the configuration
   await vi.waitFor(() =>
