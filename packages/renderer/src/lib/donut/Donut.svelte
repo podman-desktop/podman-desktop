@@ -35,7 +35,7 @@ let stroke = $derived(
         : 'stroke-[var(--pd-state-error)]',
 );
 
-let tooltip = $derived(percent ? percent.toFixed(0) + '% ' + title + ' usage' : '');
+let tooltip = $derived(percent > 0 ? percent.toFixed(0) + '% ' + title + ' usage' : '');
 </script>
 
 <Tooltip bottom tip={tooltip}>

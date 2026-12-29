@@ -209,3 +209,21 @@ test('Expect the last CPU usage to be kept when the system CPU usage did not inc
   await screen.findByText('512 B');
   expect(screen.getByText('88.9%')).toBeInTheDocument();
 });
+
+test('Expect no CPU tooltip until the CPU usage is known', async () => {
+  const { component, container } = render(ContainerStatistics, { container: myContainer });
+  const cpuTooltipSlot = container.querySelectorAll('.tooltip-slot')[0]; // First donut is CPU
+  await fireEvent.mouseEnter(cpuTooltipSlot);
+  expect(screen.queryByText(/vCPUs usage/)).not.toBeInTheDocument();
+
+  // needs two samples, the second one can't be used to compute the CPU usage
+  await component.updateStatistics(stats);
+  await component.updateStatistics({ ...stats, precpu_stats: stats.cpu_stats });
+  await screen.findByText('256 B');
+  expect(screen.queryByText(/vCPUs usage/)).not.toBeInTheDocument();
+
+  await component.updateStatistics(stats);
+  await screen.findByText('88.9%');
+  await fireEvent.mouseEnter(cpuTooltipSlot);
+  expect(await screen.findByText('89% vCPUs usage')).toBeInTheDocument();
+});
