@@ -8,7 +8,7 @@ import { containerLogsClearTimestamps } from '/@/stores/container-logs';
 
 import type { ContainerInfoUI } from './ContainerInfoUI';
 
-const { terminal, container }: { terminal: Terminal; container: ContainerInfoUI } = $props();
+const { terminal, container }: { terminal: Pick<Terminal, 'clear'>; container: ContainerInfoUI } = $props();
 
 let clearTimestamp: string = $state('');
 
