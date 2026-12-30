@@ -47,8 +47,8 @@ overrides:
   minimatch@^5: ^5.1.9
   minimatch@^9: ^9.0.9
   minimatch@^10: ^10.2.6
-  minimatch@^11: ^11.0.10
-  typedoc>minimatch: ^11.0.10
+  minimatch@^11: ^11.0.25
+  typedoc>minimatch: ^11.0.25
   picomatch@^2: ^2.3.2
   picomatch@^3: ^3.0.2
   picomatch@^4: ^4.0.4
