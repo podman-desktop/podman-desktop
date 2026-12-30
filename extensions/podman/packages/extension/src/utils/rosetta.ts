@@ -32,6 +32,10 @@ export const ROSETTA_ENABLE_FILE = '/etc/containers/enable-rosetta';
 // Darwin kernel major version for macOS Tahoe (macOS 26)
 const MACOS_TAHOE_DARWIN_MAJOR_VERSION = 25;
 
+// Since macOS 27, Intel translation for Linux VMs is part of macOS and works without installing Rosetta
+// https://developer.apple.com/documentation/virtualization/running-intel-binaries-in-linux-vms
+const MACOS_27_DARWIN_MAJOR_VERSION = 27;
+
 // Podman 5.6 introduced the /etc/containers/enable-rosetta opt-in mechanism
 // for machines running with Linux kernel 6.13+ on macOS Tahoe
 const PODMAN_MINIMUM_VERSION_FOR_ROSETTA_ENABLE_FILE = '5.6.0';
@@ -59,8 +63,7 @@ export class RosettaProvisioner {
     if (vmType !== VMTYPE.APPLEHV) return false;
 
     // The Apple-side fix only landed in macOS Tahoe (Darwin 25.x / macOS 26)
-    const darwinMajor = Number.parseInt(release().split('.')[0], 10);
-    if (darwinMajor < MACOS_TAHOE_DARWIN_MAJOR_VERSION) return false;
+    if (this.getDarwinMajorVersion() < MACOS_TAHOE_DARWIN_MAJOR_VERSION) return false;
 
     // The enable-rosetta file mechanism was introduced in Podman 5.6 machine images
     if (compare(podmanVersion, PODMAN_MINIMUM_VERSION_FOR_ROSETTA_ENABLE_FILE) < 0) return false;
@@ -132,9 +135,13 @@ export class RosettaProvisioner {
     return true;
   }
 
+  private getDarwinMajorVersion(): number {
+    return Number.parseInt(release().split('.')[0], 10);
+  }
+
   async checkRosettaMacArm(podmanConfiguration: PodmanConfiguration): Promise<void> {
     // check that rosetta is there for macOS / arm as the machine may fail to start
-    if (env.isMac && arch() === 'arm64') {
+    if (env.isMac && arch() === 'arm64' && this.getDarwinMajorVersion() < MACOS_27_DARWIN_MAJOR_VERSION) {
       const isEnabled = await podmanConfiguration.isRosettaEnabled();
       if (isEnabled) {
         // call the command `arch -arch x86_64 uname -m` to check if rosetta is enabled
