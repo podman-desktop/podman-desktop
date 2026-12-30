@@ -55,6 +55,11 @@ describe('checkRosettaMacArm', async () => {
     isRosettaEnabled: vi.fn(),
   } as unknown as PodmanConfiguration;
 
+  beforeEach(() => {
+    // macOS 26
+    vi.mocked(release).mockReturnValue('25.3.0');
+  });
+
   test('check do nothing on non-macOS', async () => {
     await rosettaProvisioner.checkRosettaMacArm(podmanConfiguration);
     // not called as not on macOS
@@ -112,6 +117,18 @@ describe('checkRosettaMacArm', async () => {
     expect(processAPI.exec).toBeCalled();
     expect(podmanConfiguration.isRosettaEnabled).toBeCalled();
     expect(windowAPI.showInformationMessage).toBeCalled();
+  });
+
+  test('check no dialog on macOS 27 with arm64 if rosetta is not installed', async () => {
+    vi.mocked(envAPI).isMac = true;
+    vi.mocked(arch).mockReturnValue('arm64');
+    vi.mocked(release).mockReturnValue('27.0.0');
+    vi.mocked(podmanConfiguration.isRosettaEnabled).mockResolvedValue(true);
+    vi.mocked(processAPI.exec).mockRejectedValue({ stderr: 'Bad CPU' } as RunError);
+
+    await rosettaProvisioner.checkRosettaMacArm(podmanConfiguration);
+    expect(processAPI.exec).not.toBeCalled();
+    expect(windowAPI.showInformationMessage).not.toBeCalled();
   });
 });
 
