@@ -128,11 +128,14 @@ export class RegistryConfigurationImpl implements RegistryConfiguration {
         const result = await execPodman(commandLineArgs, machine.VMType);
         stdout = result.stdout;
       } catch (error: unknown) {
-        // find exits with an error when the folder itself is missing in the VM,
-        // in that case the file is not mounted either
-        if (!(error as RunError).stderr?.includes('No such file or directory')) {
+        // find exits with code 1 when the folder itself is missing in the VM,
+        // in that case the file is not mounted either.
+        // ssh prints the same text when the connection fails, but exits with code 255
+        const { exitCode, stderr } = error as RunError;
+        if (exitCode !== 1 || !stderr?.includes('No such file or directory')) {
           throw error;
         }
+        console.debug(`Unable to find the registries configuration file in the Podman VM ${machine.Name}`, error);
       }
       if (!stdout) {
         const warningMessage = `The registries configuration file is not mounted in the Podman VM ${machine.Name} in /etc/containers/registries.conf.d/ folder. Cannot continue. Recreate the machine using ${env.appName}.`;
