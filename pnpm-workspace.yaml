@@ -29,7 +29,7 @@ overrides:
   glob@^14: ^14.0.7
   compression: ^1.8.2
   compression>on-headers: ^1.1.0
-  js-yaml@^4: ^4.3.2
+  js-yaml@^4: ^4.3.3
   js-yaml@^5: ^5.4.1
   tmp-promise>tmp: ^0.2.7
   tar: ^8.0.0
