@@ -15,6 +15,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
+import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { IConfigurationRegistry } from '@desktop-framework/api/configuration';
 import type { App as ElectronApp, BrowserWindow, Menu as ElectronMenu } from 'electron';
 import { Menu } from 'electron';
@@ -96,7 +97,9 @@ beforeEach(() => {
     options
       .bind<PromiseWithResolvers<BrowserWindow>>(MainWindowDeferred)
       .toConstantValue(Promise.withResolvers<BrowserWindow>());
-    options.bind<ProtocolLauncher>(ProtocolLauncher).toConstantValue(new ProtocolLauncher(Promise.withResolvers()));
+    options
+      .bind<ProtocolLauncher>(ProtocolLauncher)
+      .toConstantValue(new ProtocolLauncher({ send: vi.fn(), receive: vi.fn() } as ApiSenderType));
   });
 
   // mock process.exit
