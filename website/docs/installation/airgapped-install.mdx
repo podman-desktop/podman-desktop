@@ -1,0 +1,65 @@
+---
+sidebar_position: 6
+title: Air-gapped installation
+description: Install Podman Desktop without internet access on Windows and macOS.
+tags: [podman-desktop, installing, airgap, air-gapped]
+keywords: [podman desktop, airgap, air-gapped, all-in-one, offline, installing, installation]
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Air-gapped installation
+
+An air-gapped installation bundles Podman Desktop with the extensions required to run without internet access. You can use it on Windows and macOS when the target host has no connection to the internet. All required assets are included in the installer, so the initial installation can complete offline.
+
+Download links are labeled **Air-gapped** on the Downloads page (macOS: Intel and Apple silicon, Windows: x64 and arm64). There is no air-gapped installer for Linux.
+
+## What an air-gapped build provides
+
+The air-gapped build is an all-in-one installer that includes the Podman machine base image. On first run, Podman Desktop can create a Podman machine without fetching that image from the network. In a standard installation, the same image is downloaded on demand.
+
+In an air-gapped environment every network-dependent step becomes manual:
+
+| Core workflow area            | Connected (default)                                      | Air-gapped (manual)                                                                                          |
+| ----------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Installation and dependencies | Automatically downloads required components              | Download installers and assets on a connected machine, transfer on trusted media, install locally            |
+| Container image management    | Pull directly from registries such as Docker Hub or Quay | Fetch on a connected machine, save as `.tar`, transfer and load on the air-gapped host or a private registry |
+| Updates and security patches  | Automatic checks and in-app updates                      | Manually fetch, transfer, and install updates                                                                |
+
+## Installing in an air-gapped environment
+
+<Tabs groupId="operating-systems">
+<TabItem value="windows" label="Windows">
+
+1. On a connected machine, download the **Air-gapped x64** or **Air-gapped arm64** installer from the Downloads page.
+
+2. Transfer the installer to the air-gapped Windows host on trusted media.
+
+3. Run the installer and follow the prompts. See [Installing Podman Desktop on Windows](/docs/installation/windows-install) for the standard steps, which also apply to the air-gapped installer.
+
+4. Verify the installation by creating a Podman machine from the dashboard. The machine should be created without network access.
+
+</TabItem>
+<TabItem value="mac" label="macOS">
+
+1. On a connected machine, download the **Air-gapped Intel** or **Air-gapped Apple silicon** installer from the Downloads page. There is no universal build because the air-gapped artifact exceeds 2 GB, so choose the installer that matches your Mac.
+
+2. Transfer the installer to the air-gapped macOS host on trusted media.
+
+3. Open the `.dmg` file and drag Podman Desktop to Applications. See [Installing Podman Desktop on macOS](/docs/installation/macos-install) for the standard steps.
+
+4. Verify the installation by creating a Podman machine from the dashboard. The machine should be created without network access.
+
+</TabItem>
+<TabItem value="linux" label="Linux">
+
+There is no air-gapped installer for Linux. For Linux hosts, use the standard installation methods described in [Installing Podman Desktop on Linux](/docs/installation/linux-install). To prepare a Linux host for offline use, fetch required images on a connected machine, save them as `.tar` files, and load them on the air-gapped host.
+
+</TabItem>
+</Tabs>
+
+## Additional resources
+
+- [Windows installation](/docs/installation/windows-install) · [macOS installation](/docs/installation/macos-install) · [Linux installation](/docs/installation/linux-install)
+- [Upgrade Podman Desktop](/docs/upgrade) · [Upgrades in air-gapped environments](/docs/upgrade/airgapped)
