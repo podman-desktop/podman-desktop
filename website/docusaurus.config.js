@@ -1,6 +1,6 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { createNotesFiles } from './release-notes-parser';
 import Storybook from './storybook';
 import { generateJsonOverviewFile } from './sidebar-content-parser';
@@ -9,6 +9,9 @@ const lightCodeTheme = require('prism-react-renderer').themes.github;
 const darkCodeTheme = require('prism-react-renderer').themes.dracula;
 
 const title = 'podman desktop';
+
+// folder of the package providing the static build of Storybook
+const storybookFolder = dirname(require.resolve('@podman-desktop/storybook-static/package.json'));
 
 const inDevMode = process.env.NODE_ENV === 'development';
 
@@ -392,7 +395,7 @@ const config = {
       {
         id: 'storybook-docusaurus-integration',
         output: 'src/pages/storybook',
-        storybookStatic: '../storybook/storybook-static',
+        storybookStatic: resolve(storybookFolder, 'storybook-static'),
       },
     ],
   ],
