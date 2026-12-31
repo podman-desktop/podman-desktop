@@ -60,10 +60,6 @@ class TestHyperVPrep extends HyperVPrep {
   parseStatusOutput(stdout: string): HyperVPrepStatus {
     return super.parseStatus(stdout);
   }
-
-  runPrep(): Promise<void> {
-    return super.run();
-  }
 }
 
 const APPLIED_STATUS_OUTPUT = `Hyper-V vsock registry entries:
@@ -365,17 +361,33 @@ describe('HyperVPrep version updates', () => {
 });
 
 describe('HyperVPrep.run', () => {
-  test('executes podman system hyperv-prep with admin privileges', async () => {
-    const hyperVPrep = new TestHyperVPrep();
-    vi.mocked(execPodman).mockResolvedValueOnce({
-      stdout: '',
-      stderr: '',
-      command: 'podman system hyperv-prep --mounts 3',
-    });
+  async function runPrepare(version: string): Promise<void> {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman)
+      .mockResolvedValueOnce({ stdout: NEEDED_STATUS_OUTPUT, stderr: '', command: 'status' })
+      .mockResolvedValueOnce({ stdout: '', stderr: '', command: 'podman system hyperv-prep' })
+      .mockResolvedValueOnce({ stdout: APPLIED_STATUS_OUTPUT, stderr: '', command: 'status' });
 
-    await hyperVPrep.runPrep();
+    await hyperVPrep.prepare({ showCompletionMessage: false });
+  }
+
+  test('passes --mounts 3 for podman versions defaulting to 2 mounts', async () => {
+    await runPrepare('6.0.0');
 
     expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--mounts', '3'], undefined, { isAdmin: true });
+  });
+
+  test('keeps --mounts 3 just before the version defaulting to the machine volumes', async () => {
+    await runPrepare('6.2.1');
+
+    expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--mounts', '3'], undefined, { isAdmin: true });
+  });
+
+  test('omits --mounts when podman defaults to the number of machine volumes', async () => {
+    await runPrepare('6.2.2');
+
+    expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep'], undefined, { isAdmin: true });
   });
 });
 

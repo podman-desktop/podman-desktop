@@ -45,6 +45,8 @@ export interface HyperVPrepOptions {
 @injectable()
 export class HyperVPrep {
   private static readonly PODMAN_MINIMUM_VERSION = '6.0.0';
+  // first podman release defaulting --mounts to the number of default machine volumes
+  private static readonly PODMAN_DEFAULT_MOUNTS_VERSION = '6.2.2';
   private static readonly MEMBERSHIP_HEADER = 'hyper-v administrators group membership:';
 
   @inject(PodmanBinary)
@@ -150,7 +152,14 @@ export class HyperVPrep {
   }
 
   protected async run(): Promise<void> {
-    await execPodman(['system', 'hyperv-prep', '--mounts', '3'], undefined, { isAdmin: true });
+    const args = ['system', 'hyperv-prep'];
+    const binaryInfo = await this.podmanBinary.getBinaryInfo();
+    const version = valid(binaryInfo?.version ?? '');
+    // podman < 6.2.2 defaults --mounts to 2, but Hyper-V machines need 3 Fileserver vsock entries
+    if (!version || !gte(version, HyperVPrep.PODMAN_DEFAULT_MOUNTS_VERSION)) {
+      args.push('--mounts', '3');
+    }
+    await execPodman(args, undefined, { isAdmin: true });
   }
 
   /**
