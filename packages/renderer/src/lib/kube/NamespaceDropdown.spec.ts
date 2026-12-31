@@ -65,9 +65,9 @@ test('Expect basic styling', async () => {
 
   await waitFor(() => expect(screen.queryByText('Namespace:')).toBeInTheDocument());
 
-  const dropdown = screen.getByLabelText('Kubernetes Namespace');
+  const dropdown = screen.getByRole('button', { name: 'Kubernetes Namespace' });
   expect(dropdown).toBeInTheDocument();
-  expect(dropdown).toHaveClass('w-56 max-w-56');
+  expect(dropdown.parentElement).toHaveClass('w-56 max-w-56');
 });
 
 test('Expect namespaces are in the dropdown', async () => {
@@ -82,10 +82,9 @@ test('Expect namespaces are in the dropdown', async () => {
   // open the dropdown
   await fireEvent.click(dropdown);
 
-  // first namespace is in the original button and in the dropdown
-  const item1 = screen.getAllByRole('button', { name: new RegExp(`${firstNS}$`) });
-
-  expect(item1.length).toEqual(2);
+  // first namespace is clickable
+  const item1 = screen.getByRole('button', { name: firstNS });
+  expect(item1).toBeInTheDocument();
 
   // second namespace is also clickable
   const item2 = screen.getByRole('button', { name: secondNS });

@@ -70,10 +70,7 @@ export class PreferencesPage extends SettingsPage {
     await preferenceRow.scrollIntoViewIfNeeded();
     await playExpect(preferenceRow).toBeVisible();
 
-    const triggerButton = preferenceRow
-      .locator('div[aria-label]:has(input[aria-label="hidden input"])')
-      .getByRole('button')
-      .first();
+    const triggerButton = preferenceRow.locator('button[aria-haspopup="listbox"]');
     await playExpect(triggerButton).toBeVisible();
     await triggerButton.click();
 

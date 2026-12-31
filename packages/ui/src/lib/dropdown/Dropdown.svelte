@@ -52,6 +52,8 @@ let {
   selectOnMouseUp = false,
 }: Props = $props();
 
+const valueId = $props.id();
+
 let selectLabel: string = $derived(options.find(o => o.value === value)?.label ?? value ?? '');
 let highlightIndex: number = $state(-1);
 let comp: HTMLElement;
@@ -232,8 +234,6 @@ function onWindowClick(e: Event): void {
     class:border-b-[var(--pd-input-field-stroke)]={!disabled}
     class:hover:border-b-[var(--pd-input-field-hover-stroke)]={!disabled}
     class:border-b-[var(--pd-input-field-stroke-readonly)]={disabled}
-    aria-label={ariaLabel}
-    aria-invalid={ariaInvalid}
     bind:this={comp}>
     <button
       class="flex flex-row w-full outline-0 bg-[var(--pd-input-field-bg)] placeholder:text-[color:var(--pd-input-field-placeholder-text)] items-center text-start"
@@ -246,10 +246,15 @@ function onWindowClick(e: Event): void {
       disabled={disabled}
       id={id}
       name={name}
+      aria-label={ariaLabel || undefined}
+      aria-describedby={ariaLabel ? valueId : undefined}
+      aria-invalid={ariaInvalid}
+      aria-haspopup="listbox"
+      aria-expanded={opened}
       onclick={toggleOpen}
       onkeydown={onKeyDown}>
       {@render left?.()}
-      <span class="grow" class:truncate={truncate} title={truncate ? selectLabel : undefined}>{selectLabel}</span>
+      <span id={valueId} class="grow" class:truncate={truncate} title={truncate ? selectLabel : undefined}>{selectLabel}</span>
       <div
         class:shrink-0={truncate}
         class:text-[var(--pd-input-field-stroke)]={!disabled}

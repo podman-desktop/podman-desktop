@@ -19,7 +19,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import type { NetworkInspectInfo, ProviderContainerConnectionInfo, ProviderInfo } from '@desktop-framework/api';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { NetworkContainer } from 'dockerode';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
@@ -400,8 +400,7 @@ test('Expect environment dropdown to filter networks by selected environment', a
   expect(screen.getByText('docker-network')).toBeInTheDocument();
 
   // Select Podman environment from dropdown
-  const dropdownContainer = screen.getByLabelText('Environment');
-  const dropdownButton = within(dropdownContainer).getByRole('button');
+  const dropdownButton = screen.getByRole('button', { name: 'Environment' });
   await fireEvent.click(dropdownButton);
 
   const podmanOption = await waitFor(async () => {

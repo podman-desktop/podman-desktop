@@ -283,7 +283,7 @@ test('Expect a select when record is type string and has enum values', async () 
   await awaitRender(record, {});
   const input = screen.getByLabelText('record-description');
   expect(input).toBeInTheDocument();
-  expect(input.children[0]).toHaveAttribute('name', 'record');
+  expect(input).toHaveAttribute('name', 'record');
 });
 
 test('Expect enum to have the givenValue selected', async () => {
@@ -298,7 +298,7 @@ test('Expect enum to have the givenValue selected', async () => {
   await awaitRender(record, { givenValue: 'second' });
   const input = screen.getByLabelText('record-description');
   expect(input).toBeInTheDocument();
-  expect(input.children[0]).toHaveAttribute('name', 'record');
+  expect(input).toHaveAttribute('name', 'record');
   expect(input).toHaveTextContent('second');
 });
 

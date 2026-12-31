@@ -1178,8 +1178,7 @@ test('Expect environment dropdown to filter images by selected environment', asy
   expect(screen.getByText('docker-image')).toBeInTheDocument();
 
   // Select Podman environment from dropdown
-  const dropdownContainer = screen.getByLabelText('Environment');
-  const dropdownButton = within(dropdownContainer).getByRole('button');
+  const dropdownButton = screen.getByRole('button', { name: 'Environment' });
   await fireEvent.click(dropdownButton);
 
   const podmanOption = await waitFor(async () => {

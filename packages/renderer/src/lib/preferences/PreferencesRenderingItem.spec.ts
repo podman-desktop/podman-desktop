@@ -185,8 +185,8 @@ test('Expect reset enum value to update dropdown value', async () => {
     default: 'first',
   };
   const { getByRole, getByLabelText } = render(PreferencesRenderingItem, { record: record });
-  const dropdown = getByRole('button', { name: 'first' });
-  expect(dropdown).toBeInTheDocument();
+  const dropdown = getByRole('button', { name: 'record-description' });
+  expect(dropdown).toHaveTextContent('first');
   await userEvent.click(dropdown);
 
   const nonDefaultValue = getByRole('button', { name: 'second' });
