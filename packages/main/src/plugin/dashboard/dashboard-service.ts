@@ -23,6 +23,7 @@ import {
   ProviderConnectionInfo,
   ProviderInfo,
   SYSTEM_OVERVIEW_EXPANDED,
+  SYSTEM_OVERVIEW_POPOVER,
   SystemOverviewStatus,
   SystemOverviewStatusInfo,
 } from '@desktop-framework/api';
@@ -32,6 +33,7 @@ import { inject, injectable, postConstruct, preDestroy } from 'inversify';
 
 import { IpcMainEvents } from '/@/app/ipc-main-events.js';
 import dashboardImage from '/@/assets/dashboard.enhancedDashboard.webp';
+import { CommandRegistry } from '/@/plugin/command-registry.js';
 import { ExperimentalConfigurationManager } from '/@/plugin/experimental-configuration-manager.js';
 import { ProviderRegistry } from '/@/plugin/provider-registry.js';
 import { StatusBarRegistry } from '/@/plugin/statusbar/statusbar-registry.js';
@@ -56,6 +58,8 @@ export class DashboardService implements IDisposable {
     private apiSender: ApiSenderType,
     @inject(IpcMainEvents)
     private readonly ipcMainEvents: IpcMainEvents,
+    @inject(CommandRegistry)
+    private readonly commandRegistry: CommandRegistry,
   ) {}
 
   @preDestroy()
@@ -73,6 +77,12 @@ export class DashboardService implements IDisposable {
     this.ipcMainEvents.handle('dashboard:getSystemOverviewStatus', async (): Promise<SystemOverviewStatusInfo> => {
       return this.getStatus();
     });
+
+    this.disposables.push(
+      this.commandRegistry.registerCommand(SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND, () => {
+        this.apiSender.send(SYSTEM_OVERVIEW_POPOVER.TOGGLE_EVENT);
+      }),
+    );
 
     const dashboardConfiguration: IConfigurationNode = {
       id: 'preferences.experimental.enhancedDashboard',
@@ -238,25 +248,23 @@ export class DashboardService implements IDisposable {
     const statusInfo = this.getStatus();
     this.apiSender.send('dashboard:system-overview-status', statusInfo);
 
-    // Update statusbar (only for critical/progressing states)
+    // Update statusbar
     this.updateSystemOverviewStatusBar(statusInfo);
   }
 
   private updateSystemOverviewStatusBar(statusInfo: SystemOverviewStatusInfo): void {
-    if (statusInfo.status === HEALTH_MONITOR_STATUS.CRITICAL && this.isEnhancedDashboardEnabled) {
-      const errorText = 'System issues detected';
+    if (this.isEnhancedDashboardEnabled) {
       this.statusBarRegistry.setEntry(
         'system-overview-status',
-        true, // alignLeft
+        false, // alignLeft
         0, // priority
-        statusInfo.text ?? errorText, // text
-        errorText, // tooltip
-        'fas fa-triangle-exclamation', // icon
+        statusInfo.text, // text
+        'System overview', // tooltip
+        undefined, // icon
         true, // enabled
-        'navigateToResources', // command to navigate to resources page
+        SYSTEM_OVERVIEW_POPOVER.TOGGLE_COMMAND, // command toggling the system overview popover
       );
     } else {
-      // Remove statusbar entry for healthy/stable states
       this.statusBarRegistry.removeEntry('system-overview-status');
     }
   }
