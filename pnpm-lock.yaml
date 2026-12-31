@@ -1389,6 +1389,9 @@ importers:
       '@octokit/rest':
         specifier: ^22.0.1
         version: 22.0.1
+      '@podman-desktop/storybook-static':
+        specifier: workspace:*
+        version: link:../storybook
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5

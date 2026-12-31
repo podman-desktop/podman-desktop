@@ -173,19 +173,16 @@ export default async function storybookIntegration(_context: LoadContext, opts: 
         recursive: true,
         force: true,
       });
-      // copy sb folders
-      fs.cpSync(join(options.storybookStatic, 'sb-addons'), join(buildFolder, 'sb-addons'), {
-        recursive: true,
-        force: true,
-      });
       fs.cpSync(join(options.storybookStatic, 'sb-common-assets'), join(buildFolder, 'sb-common-assets'), {
         recursive: true,
         force: true,
       });
-      fs.cpSync(join(options.storybookStatic, 'sb-manager'), join(buildFolder, 'sb-manager'), {
-        recursive: true,
-        force: true,
-      });
+      // script loaded by the iframe
+      fs.cpSync(
+        join(options.storybookStatic, 'vite-inject-mocker-entry.js'),
+        join(buildFolder, 'vite-inject-mocker-entry.js'),
+        { force: true },
+      );
       fs.cpSync(join(options.storybookStatic, 'iframe.html'), join(buildFolder, 'storybook-iframe.html'), {
         force: true,
       });
