@@ -29,7 +29,7 @@ import type { StatusBar } from '/@/model/workbench/status-bar';
 import { RunnerOptions } from '/@/runner/runner-options';
 import { expect as playExpect, test } from '/@/utility/fixtures';
 import { handleConfirmationDialog } from '/@/utility/operations';
-import { isLinux, isMac, isWindows } from '/@/utility/platform';
+import { isLinux, isMac, isProduct, isWindows } from '/@/utility/platform';
 
 const installExtensions = process.env.INSTALLATION_TYPE === 'custom-extensions' ? true : false;
 const installedExtensionStatus = 'Installed';
@@ -191,8 +191,9 @@ test.describe('Podman Desktop Update installation', { tag: '@update-install' }, 
       fs.existsSync(installerPath),
       `Directory with installer files (${installerPath}) does not exist`,
     ).toBeTruthy();
+    const artifactName = isProduct ? 'rh-podman-desktop' : 'podman-desktop';
     const files = await fs.promises.readdir(installerPath);
-    const findFiles = files.filter(file => new RegExp(`^podman-desktop.*\\.(${fileFormatRegexp})$`).exec(file));
+    const findFiles = files.filter(file => new RegExp(`^${artifactName}.*\\.(${fileFormatRegexp})$`).exec(file));
     playExpect(
       findFiles.length,
       `No files with ${fileFormatRegexp} were found during update on ${installerPath}`,
@@ -201,11 +202,11 @@ test.describe('Podman Desktop Update installation', { tag: '@update-install' }, 
     // on windows it is valid to get general setup.exe or setup-$arch.exe file
     if (process.arch === 'x64') {
       playExpect(findFiles[0]).toMatch(
-        new RegExp(`podman-desktop.*-(x64|${generalInstallerPattern}).${fileFormatRegexp}`),
+        new RegExp(`^${artifactName}.*-(x64|${generalInstallerPattern}).${fileFormatRegexp}`),
       );
     } else if (process.arch === 'arm64') {
       playExpect(findFiles[0]).toMatch(
-        new RegExp(`podman-desktop.*-(arm64|${generalInstallerPattern}).${fileFormatRegexp}`),
+        new RegExp(`^${artifactName}.*-(arm64|${generalInstallerPattern}).${fileFormatRegexp}`),
       );
     } else {
       throw new Error(`Unsupported architecture: ${process.arch}`);
