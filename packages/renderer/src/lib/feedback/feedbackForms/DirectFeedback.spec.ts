@@ -322,3 +322,20 @@ test('Expect Cancel button to call onCloseForm when clicked', async () => {
 
   expect(onCloseFormMock).toHaveBeenCalledWith(true);
 });
+
+test('Send feedback is the default button', async () => {
+  render(DirectFeedback, { category: 'developers', contentChange: vi.fn(), onCloseForm: vi.fn() });
+  expect(await screen.findByRole('button', { name: 'Send feedback' })).toHaveAttribute('data-default');
+});
+
+test('Send feedback cannot be submitted twice while the first submission is pending', async () => {
+  vi.mocked(window.sendFeedback).mockReturnValue(new Promise(() => {}));
+  render(DirectFeedback, { category: 'developers', contentChange: vi.fn(), onCloseForm: vi.fn() });
+  await fireEvent.click(await screen.findByRole('button', { name: 'very-happy-smiley' }));
+
+  const button = screen.getByRole('button', { name: 'Send feedback' });
+  await userEvent.click(button);
+  await userEvent.click(button);
+
+  expect(window.sendFeedback).toHaveBeenCalledOnce();
+});

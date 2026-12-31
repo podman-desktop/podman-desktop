@@ -249,3 +249,23 @@ describe('RenameImageModel', () => {
     expect(await screen.findByText('Please enter a value')).toBeInTheDocument();
   });
 });
+
+test('Enter in the name field runs the default Save action', async () => {
+  render(RenameImageModal, { imageInfoToRename: imageInfo, closeCallback });
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('data-default');
+
+  const imageNameEntry = screen.getByLabelText('Image Name');
+  await userEvent.clear(imageNameEntry);
+  await userEvent.type(imageNameEntry, 'new-name{Enter}');
+
+  expect(window.tagImage).toHaveBeenCalled();
+});
+
+test('Enter does nothing while Save is disabled', async () => {
+  render(RenameImageModal, { imageInfoToRename: imageInfo, closeCallback });
+  const imageNameEntry = screen.getByLabelText('Image Name');
+  await userEvent.clear(imageNameEntry);
+  await userEvent.keyboard('{Enter}');
+
+  expect(window.tagImage).not.toHaveBeenCalled();
+});

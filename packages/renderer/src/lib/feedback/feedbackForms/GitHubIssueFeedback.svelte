@@ -18,6 +18,7 @@ let issueTitle = $state('');
 let issueDescription = $state('');
 let includeSystemInfo: boolean = $state(true); // default to true
 let includeExtensionInfo: boolean = $state(true); // default to true
+let previewing = $state(false);
 
 let issueValidationError = $derived.by(() => {
   if (!issueTitle) {
@@ -60,6 +61,7 @@ async function previewOnGitHub(): Promise<void> {
   };
   let telemetryEventProperties: { [property: string]: unknown } = { feedbackCategory: category };
 
+  previewing = true;
   window
     .previewOnGitHub(issueProperties)
     .then(() => {
@@ -70,6 +72,7 @@ async function previewOnGitHub(): Promise<void> {
       console.error('There was a problem with preview on GitHub', error);
     })
     .finally(() => {
+      previewing = false;
       window
         .telemetryTrack(`feedback.FormSubmitted`, telemetryEventProperties)
         .catch((err: unknown) => console.error('Error sending feedback.formSubmitted telemetry', err));
@@ -127,6 +130,6 @@ async function previewOnGitHub(): Promise<void> {
   {/snippet}
   {#snippet buttons()}
     <Button class="underline" type="link" aria-label="Cancel" on:click={(): void => onCloseForm(true)}>Cancel</Button>
-    <Button aria-label="Preview on GitHub" on:click={previewOnGitHub} disabled={!issueTitle || !issueDescription}>Preview on GitHub</Button>
+    <Button data-default inProgress={previewing} aria-label="Preview on GitHub" on:click={previewOnGitHub} disabled={!issueTitle || !issueDescription}>Preview on GitHub</Button>
   {/snippet}
 </FeedbackForm>

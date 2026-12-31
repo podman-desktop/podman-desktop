@@ -167,6 +167,7 @@ function onUserStateChange(key: unknown): void {
       <Button
           class="col-start-4"
           type="primary"
+        data-default
           disabled={disableSave(contextName, contextNamespace)}
           on:click={async (): Promise<void> => {
           await editContext(contextName, contextNamespace, contextUser, contextCluster);

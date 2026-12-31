@@ -104,6 +104,7 @@ async function renameImage(imageName: string, imageTag: string): Promise<void> {
       <Button
         class="col-start-4"
         type="primary"
+        data-default
         disabled={disableSave(imageName, imageTag)}
         on:click={async (): Promise<void> => {
           await renameImage(imageName, imageTag);

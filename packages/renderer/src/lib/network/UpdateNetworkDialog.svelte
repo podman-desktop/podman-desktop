@@ -47,6 +47,7 @@ async function updateNetwork(): Promise<void> {
     <Button type="link" onclick={onClose}>Cancel</Button>
     <Button
       type="primary"
+      data-default
       disabled={!addDNSServers.trim() &&
         !removeDNSServers.trim()}
       onclick={updateNetwork}>Update</Button>

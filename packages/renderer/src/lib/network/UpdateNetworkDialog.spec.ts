@@ -67,3 +67,23 @@ test('Expect podman used network to have update option but not delete', async ()
   expect(window.updateNetwork).toBeCalledWith('podman1', '123456789123456', ['0.0.0.1', '2.1.1.2'], ['1.1.1.1']);
   expect(closeDialog).toHaveBeenCalled();
 });
+
+test('Enter in a text field runs the default Update action', async () => {
+  vi.mocked(window.updateNetwork).mockClear();
+  render(UpdateNetworkDialog, { network: network, onClose: closeDialog });
+  expect(screen.getByRole('button', { name: 'Update' })).toHaveAttribute('data-default');
+
+  await userEvent.type(screen.getAllByPlaceholderText('8.8.8.8 1.1.1.1')[0], '0.0.0.1{Enter}');
+
+  expect(window.updateNetwork).toHaveBeenCalledOnce();
+});
+
+test('Enter does nothing while Update is disabled', async () => {
+  vi.mocked(window.updateNetwork).mockClear();
+  render(UpdateNetworkDialog, { network: network, onClose: closeDialog });
+
+  await userEvent.click(screen.getAllByPlaceholderText('8.8.8.8 1.1.1.1')[0]);
+  await userEvent.keyboard('{Enter}');
+
+  expect(window.updateNetwork).not.toHaveBeenCalled();
+});

@@ -66,6 +66,31 @@ describe('QuickPickInput', () => {
     expect(window.sendShowInputBoxValue).not.toBeCalled();
   });
 
+  test('Expect that Enter in input box mode submits the typed value', async () => {
+    const idRequest = 123;
+    const inputBoxOptions: InputBoxOptions = {
+      multiline: false,
+      validate: false,
+      placeHolder: 'Some placeholder',
+      prompt: 'Enter a value',
+      id: idRequest,
+    };
+
+    vi.mocked(window.events.receive).mockImplementation(
+      (message: string, callback: (options: InputBoxOptions) => void) => {
+        if (message === 'showInputBox:add') {
+          callback(inputBoxOptions);
+        }
+        return { dispose: vi.fn() };
+      },
+    );
+
+    render(QuickPickInput, {});
+    await userEvent.type(screen.getByPlaceholderText('Some placeholder'), 'my value{Enter}');
+
+    expect(window.sendShowInputBoxValue).toHaveBeenCalledExactlyOnceWith(idRequest, 'my value', undefined);
+  });
+
   test('Expect that title is displayed', async () => {
     const idRequest = 123;
 

@@ -97,6 +97,7 @@ async function handleKeydown(e: KeyboardEvent): Promise<void> {
       <Button
         type="primary"
         icon={faCloudDownload}
+        data-default
         disabled={inputfieldError !== undefined}
         on:click={installExtension}>Install</Button>
 

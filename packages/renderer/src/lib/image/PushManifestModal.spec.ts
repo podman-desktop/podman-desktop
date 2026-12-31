@@ -20,6 +20,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { fireEvent } from '@testing-library/dom';
 import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { beforeAll, expect, test, vi } from 'vitest';
 
@@ -81,4 +82,15 @@ test('Expect to render PushManifestModal correctly with Push manifest button', a
     return calls[0][0];
   });
   expect(event.type).toBe('resize');
+});
+
+test('Enter runs the default Push manifest action once, even when pressed twice', async () => {
+  vi.mocked(window.pushManifest).mockReturnValue(new Promise(() => {}));
+  await waitRender({ manifestInfoToPush: fakedManifest, closeCallback: vi.fn() });
+  expect(screen.getByRole('button', { name: 'Push manifest' })).toHaveAttribute('data-default');
+
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{Enter}');
+
+  expect(window.pushManifest).toHaveBeenCalledOnce();
 });

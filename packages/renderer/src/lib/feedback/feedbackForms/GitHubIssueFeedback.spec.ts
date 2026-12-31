@@ -19,7 +19,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import type { GitHubFeedbackCategory } from '@desktop-framework/api';
-import { render, type RenderResult } from '@testing-library/svelte';
+import { render, type RenderResult, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { type Component, type ComponentProps } from 'svelte';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -447,4 +447,32 @@ test('Expect opening existing GitHub issues to not close the feedback window', a
 
   expect(window.openExternal).toHaveBeenCalled();
   expect(onCloseFormMock).not.toHaveBeenCalled();
+});
+
+test('Preview on GitHub is the default button', async () => {
+  renderGitHubIssueFeedback({
+    category: 'bug',
+    onCloseForm: vi.fn(),
+    contentChange: vi.fn(),
+    categoryLinks: { bug: '/bug/link', feature: '/feature/link' },
+  });
+  expect(await screen.findByRole('button', { name: 'Preview on GitHub' })).toHaveAttribute('data-default');
+});
+
+test('Preview on GitHub cannot be requested twice while the first request is pending', async () => {
+  vi.mocked(window.previewOnGitHub).mockReturnValue(new Promise(() => {}));
+  renderGitHubIssueFeedback({
+    category: 'bug',
+    onCloseForm: vi.fn(),
+    contentChange: vi.fn(),
+    categoryLinks: { bug: '/bug/link', feature: '/feature/link' },
+  });
+  await userEvent.type(await screen.findByLabelText('Issue Title'), 'title');
+  await userEvent.type(screen.getByLabelText('Issue Description'), 'description');
+
+  const button = screen.getByRole('button', { name: 'Preview on GitHub' });
+  await userEvent.click(button);
+  await userEvent.click(button);
+
+  expect(window.previewOnGitHub).toHaveBeenCalledOnce();
 });

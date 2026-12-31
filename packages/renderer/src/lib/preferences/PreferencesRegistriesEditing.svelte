@@ -514,6 +514,7 @@ async function removeExistingRegistry(registry: containerDesktopAPI.Registry): P
         <Button type="link" onclick={(): boolean => (showNewRegistryForm = false)}>Cancel</Button>
         <Button
           type="primary"
+          data-default
           disabled={!newRegistryRequest.serverUrl.trim() ||
             !newRegistryRequest.username.trim() ||
             !newRegistryRequest.secret.trim()}

@@ -136,6 +136,7 @@ $effect(() => {
           type="primary"
           class="w-auto"
           icon={faCircleArrowUp}
+          data-default
           disabled={!isAuthenticatedForThisImage}
           on:click={async (): Promise<void> => {
             await pushImage(selectedImageTag);

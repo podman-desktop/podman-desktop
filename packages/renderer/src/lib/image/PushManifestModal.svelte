@@ -81,6 +81,7 @@ async function pushManifestFinished(): Promise<void> {
           type="primary"
           class="w-auto"
           icon={faCircleArrowUp}
+          data-default
           on:click={pushManifest}
           inProgress={pushInProgress}>
           Push manifest
