@@ -59,6 +59,58 @@ export class ExtensionsPage {
 
   public async installExtensionFromOCIImage(extension: string, timeout = 100_000): Promise<ExtensionsPage> {
     return test.step(`Install extension from OCI image: ${extension}`, async () => {
+      await this.startInstallationFromOCIImage(extension);
+
+      const tasksPage = await new StatusBar(this.page).openTasksPage();
+      await tasksPage.awaitTaskCompletion(`Installing extension ${extension}`, TaskState.Success, timeout);
+      await tasksPage.closeButton.click();
+      await playExpect(tasksPage.tasksManagerWindow).not.toBeVisible();
+
+      return this;
+    });
+  }
+
+  /**
+   * Install from an OCI image an extension having the id of a bundled one, answering the confirmation to replace it.
+   * When the replacement is cancelled, the installation task fails and the bundled extension is kept.
+   */
+  public async installExtensionReplacingBundledOne(
+    extension: string,
+    bundledExtensionName: string,
+    replace: boolean,
+    timeout = 100_000,
+  ): Promise<ExtensionsPage> {
+    return test.step(`Install extension from OCI image ${extension} replacing the bundled ${bundledExtensionName}`, async () => {
+      await this.startInstallationFromOCIImage(extension);
+
+      // the confirmation is asked once the image is downloaded and analyzed
+      const dialog = this.page.getByRole('dialog', { name: 'Replace Extension?', exact: true });
+      await playExpect(dialog).toBeVisible({ timeout });
+      await playExpect(dialog.getByLabel('Dialog Message')).toContainText(
+        `Are you sure you want to replace extension ${bundledExtensionName}?`,
+      );
+      const button = dialog.getByRole('button', { name: replace ? 'Replace' : 'Cancel', exact: true });
+      await playExpect(button).toBeEnabled();
+      await button.click();
+      await playExpect(dialog).not.toBeVisible();
+
+      const taskName = `Installing extension ${extension}`;
+      const tasksPage = await new StatusBar(this.page).openTasksPage();
+      if (replace) {
+        await tasksPage.awaitTaskCompletion(taskName, TaskState.Success, timeout);
+      } else {
+        await tasksPage.awaitTaskCompletion(taskName, TaskState.Failure, timeout);
+        await tasksPage.awaitTaskCompletion(taskName, `Installation of ${extension} cancelled.`, timeout);
+      }
+      await tasksPage.closeButton.click();
+      await playExpect(tasksPage.tasksManagerWindow).not.toBeVisible();
+
+      return this;
+    });
+  }
+
+  private async startInstallationFromOCIImage(extension: string): Promise<void> {
+    return test.step(`Start the installation of the extension from OCI image: ${extension}`, async () => {
       // open button to install extension from OCI image
       await playExpect(this.installExtensionFromOCIImageButton).toBeEnabled();
       await this.installExtensionFromOCIImageButton.click();
@@ -86,13 +138,6 @@ export class ExtensionsPage {
 
       // the dialog closes once the installation starts, the installation being reported by its task
       await playExpect(dialog).not.toBeVisible();
-
-      const tasksPage = await new StatusBar(this.page).openTasksPage();
-      await tasksPage.awaitTaskCompletion(`Installing extension ${extension}`, TaskState.Success, timeout);
-      await tasksPage.closeButton.click();
-      await playExpect(tasksPage.tasksManagerWindow).not.toBeVisible();
-
-      return this;
     });
   }
 
