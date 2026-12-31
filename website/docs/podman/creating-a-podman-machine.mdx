@@ -29,10 +29,12 @@ Consider creating a custom Podman machine to:
 
   :::
 
+- On Windows, to use Hyper-V without running Podman Desktop as an administrator, enable Hyper-V and [prepare your Windows account](/docs/installation/windows-install#prepare-hyper-v-for-non-administrator-use). Preparation requires Podman 6.0.0 or later.
+
 #### Procedure
 
 1. Go to **Settings > Resources**.
-1. In the **Podman** tile, click **Create new**.
+1. In the **Podman** tile, click **Create new...**.
 1. In the **Create a Podman machine** screen:
    1. **Name**:
       Enter a name, such as `podman-machine-default`.
@@ -51,7 +53,7 @@ Consider creating a custom Podman machine to:
    1. Additional settings based on your operating system:
       - (On Windows)
         - **User mode networking (traffic relayed by a user process)**: Enable to route the traffic through the network connection from your Windows session. This setting is required to access resources behind your VPN connection.
-        - **Provider Type**: The setting is visible only to administrators, and its default value is `wsl`.
+        - **Provider Type**: When both WSL 2 and Hyper-V are available to Podman Desktop, select `hyperv` to use Hyper-V. The default is `wsl`. On a Hyper-V-only host, use the [command-line procedure](#creating-a-hyper-v-machine-without-the-provider-selector).
       - (On macOS) **Provider Type**:
         - For the macOS ARM64 platform, the default value is `GPU enabled (LibKrun)`. However, you can switch to `Apple HyperVisor` when needed.
         - For the macOS AMD64 platform, the default value is `Apple HyperVisor`, and you cannot use the `GPU enabled (LibKrun)` provider.
@@ -59,3 +61,13 @@ Consider creating a custom Podman machine to:
    1. Click **Create**.
 
       ![Create a Podman machine](img/create-a-podman-machine.png)
+
+#### Creating a Hyper-V machine without the provider selector
+
+After preparing Hyper-V and signing back in, run the following command in a regular Windows terminal to create and start a machine named `podman-hyperv`.
+
+```powershell
+podman machine init --provider hyperv --now podman-hyperv
+```
+
+Go to **Settings > Resources** and check that `podman-hyperv` is running on the **Podman** tile.
