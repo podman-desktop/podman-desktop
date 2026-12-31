@@ -47,6 +47,7 @@
     "@docusaurus/tsconfig": "^3.10.2",
     "@docusaurus/types": "^3.10.2",
     "@octokit/rest": "^22.0.1",
+    "@podman-desktop/api": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "markdownlint": "^0.42.2",
     "markdownlint-cli2": "^0.25.0",

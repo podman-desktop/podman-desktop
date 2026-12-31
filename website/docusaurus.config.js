@@ -1,6 +1,6 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { createNotesFiles } from './release-notes-parser';
 import Storybook from './storybook';
 import { generateJsonOverviewFile } from './sidebar-content-parser';
@@ -9,6 +9,9 @@ const lightCodeTheme = require('prism-react-renderer').themes.github;
 const darkCodeTheme = require('prism-react-renderer').themes.dracula;
 
 const title = 'podman desktop';
+
+// folder of the extension API package, used to generate the API documentation
+const extensionApiFolder = dirname(require.resolve('@podman-desktop/api/package.json'));
 
 const inDevMode = process.env.NODE_ENV === 'development';
 
@@ -378,11 +381,11 @@ const config = {
         id: 'api',
         docsPath: 'api',
         plugin: ['typedoc-plugin-markdown'],
-        entryPoints: [resolve('../packages/extension-api/src/extension-api.d.ts')],
+        entryPoints: [resolve(extensionApiFolder, 'src/extension-api.d.ts')],
         out: 'api',
         hideBreadcrumbs: true,
         readme: 'none',
-        tsconfig: resolve('../packages/extension-api/tsconfig.json'),
+        tsconfig: resolve(extensionApiFolder, 'tsconfig.json'),
         hideGenerator: true,
       },
     ],
