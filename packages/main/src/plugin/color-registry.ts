@@ -20,11 +20,10 @@ import type { ColorDefinition, ColorInfo, RawThemeContribution, ThemeInfo } from
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { AppearanceSettings } from '@desktop-framework/api/appearance';
 import type * as extensionApi from '@desktop-framework/extension-api';
+import tailwindColorPalette from '@podman-desktop/tailwind-color-palette' with { type: 'json' };
 
 import type { AnalyzedExtension } from '/@/plugin/extension/extension-analyzer.js';
 
-// eslint-disable-next-line no-restricted-imports
-import tailwindColorPalette from '../../../../tailwind-color-palette.json' with { type: 'json' };
 // use relative path as this file is embedded in the website build to generate css
 // and then type alias won't resolve it
 // eslint-disable-next-line no-restricted-imports

@@ -64,7 +64,7 @@ function colorRegistryWatcher() {
 
       const filesToWatch = [
         path.join(ROOT_DIR, 'packages/main/src/plugin/color-registry.ts'),
-        path.join(ROOT_DIR, 'tailwind-color-palette.json'),
+        path.join(ROOT_DIR, 'packages/tailwind-color-palette/tailwind-color-palette.json'),
       ];
 
       const watcher = chokidar.watch(filesToWatch, {
