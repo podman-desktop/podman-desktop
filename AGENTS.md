@@ -68,6 +68,7 @@ packages/renderer/      - Svelte UI (frontend)
 packages/ui/            - Shared UI components (@podman-desktop/ui-svelte)
 packages/api/           - Shared types between renderer, main, and preloads
 packages/extension-api/ - Extension API (published as @podman-desktop/api)
+packages/tailwind-color-palette/ - Tailwind color palette (published as @podman-desktop/tailwind-color-palette)
 extensions/             - Built-in extensions (podman, docker, compose, kind, etc.)
 tests/playwright/       - E2E tests
 storybook/              - UI component showcase

@@ -1,0 +1,17 @@
+{
+  "name": "@podman-desktop/tailwind-color-palette",
+  "version": "1.32.0-next",
+  "description": "Tailwind CSS color palette of Podman Desktop",
+  "repository": "https://github.com/podman-desktop/podman-desktop",
+  "publishConfig": {
+    "provenance": true,
+    "access": "public"
+  },
+  "license": "Apache-2.0",
+  "files": [
+    "tailwind-color-palette.json"
+  ],
+  "exports": {
+    ".": "./tailwind-color-palette.json"
+  }
+}

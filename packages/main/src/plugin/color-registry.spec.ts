@@ -20,6 +20,7 @@ import type { ColorDefinition, RawThemeContribution } from '@desktop-framework/a
 import type { ApiSenderType } from '@desktop-framework/api/api-sender';
 import { AppearanceSettings } from '@desktop-framework/api/appearance';
 import type { IConfigurationChangeEvent } from '@desktop-framework/api/configuration';
+import tailwindColorPalette from '@podman-desktop/tailwind-color-palette' with { type: 'json' };
 import type { MockInstance } from 'vitest';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -28,8 +29,6 @@ import type { AnalyzedExtension } from '/@/plugin/extension/extension-analyzer.j
 import { Disposable } from '/@/plugin/types/disposable.js';
 import * as util from '/@/util.js';
 
-// eslint-disable-next-line no-restricted-imports
-import tailwindColorPalette from '../../../../tailwind-color-palette.json' with { type: 'json' };
 import { ColorBuilder } from './color-builder.js';
 import { colorPaletteHelper } from './color-palette-helper.js';
 import { type ColorDefinitionWithId, ColorRegistry } from './color-registry.js';

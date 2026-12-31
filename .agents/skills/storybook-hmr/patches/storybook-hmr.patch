@@ -73,7 +73,7 @@ index 063d588763f0..2842679f162b 100644
  
 -      const filesToWatch = [
 -        path.join(ROOT_DIR, 'packages/main/src/plugin/color-registry.ts'),
--        path.join(ROOT_DIR, 'tailwind-color-palette.json'),
+-        path.join(ROOT_DIR, 'packages/tailwind-color-palette/tailwind-color-palette.json'),
 -      ];
 +      const watcher = chokidar.watch(paths, { persistent: true, ignoreInitial: true, ignored });
  
@@ -138,7 +138,7 @@ index 063d588763f0..2842679f162b 100644
 +      name: 'color-registry-watcher',
 +      paths: [
 +        path.join(ROOT_DIR, 'packages/main/src/plugin/color-registry.ts'),
-+        path.join(ROOT_DIR, 'tailwind-color-palette.json'),
++        path.join(ROOT_DIR, 'packages/tailwind-color-palette/tailwind-color-palette.json'),
 +      ],
 +      command: 'pnpm run storybook:css',
 +    }),

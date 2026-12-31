@@ -153,6 +153,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.1",
     "@podman-desktop/eslint-config": "^0.1.2",
+    "@podman-desktop/tailwind-color-palette": "workspace:*",
     "@tsconfig/strictest": "^2.0.9",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",

@@ -17,7 +17,7 @@
  ***********************************************************************/
 
 const tailwindColors = require('tailwindcss/colors');
-const colorPalette = require('./tailwind-color-palette.json');
+const colorPalette = require('@podman-desktop/tailwind-color-palette');
 const typographyPlugin = require('@tailwindcss/typography');
 
 /** @type {import('tailwindcss').Config} */
