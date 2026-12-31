@@ -58,6 +58,10 @@ In an air-gapped environment every network-dependent step becomes manual:
 
 4. Verify the installation by creating a Podman machine from the dashboard. The machine should be created without network access.
 
+:::note
+The standard macOS onboarding may prompt you to install `kubectl` and `compose`. These steps download the binaries from GitHub and dl.k8s.io and require network access. On an air-gapped host, you can skip those steps. To use those tools offline, obtain the binaries separately on a connected machine.
+:::
+
 </TabItem>
 <TabItem value="linux" label="Linux">
 
