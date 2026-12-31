@@ -190,3 +190,40 @@ test('Expect CPU donut', async () => {
   const cpuArc = cpuArcs[0];
   expect(cpuArc).toHaveClass('stroke-[var(--pd-state-error)]');
 });
+
+test('Expect the last CPU usage to be kept when the system CPU usage did not increase', async () => {
+  const { component } = render(ContainerStatistics, { container: myContainer });
+
+  // needs two samples
+  await component.updateStatistics(stats);
+  await component.updateStatistics(stats);
+  await screen.findByText('88.9%');
+
+  await component.updateStatistics({
+    ...stats,
+    memory_stats: { ...stats.memory_stats, usage: 512 },
+    precpu_stats: stats.cpu_stats,
+  });
+
+  // the memory usage is still updated
+  await screen.findByText('512 B');
+  expect(screen.getByText('88.9%')).toBeInTheDocument();
+});
+
+test('Expect no CPU tooltip until the CPU usage is known', async () => {
+  const { component, container } = render(ContainerStatistics, { container: myContainer });
+  const cpuTooltipSlot = container.querySelectorAll('.tooltip-slot')[0]; // First donut is CPU
+  await fireEvent.mouseEnter(cpuTooltipSlot);
+  expect(screen.queryByText(/vCPUs usage/)).not.toBeInTheDocument();
+
+  // needs two samples, the second one can't be used to compute the CPU usage
+  await component.updateStatistics(stats);
+  await component.updateStatistics({ ...stats, precpu_stats: stats.cpu_stats });
+  await screen.findByText('256 B');
+  expect(screen.queryByText(/vCPUs usage/)).not.toBeInTheDocument();
+
+  await component.updateStatistics(stats);
+  await screen.findByText('88.9%');
+  await fireEvent.mouseEnter(cpuTooltipSlot);
+  expect(await screen.findByText('89% vCPUs usage')).toBeInTheDocument();
+});

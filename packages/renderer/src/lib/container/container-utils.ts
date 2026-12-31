@@ -269,12 +269,19 @@ export class ContainerUtils {
     return `${filesize(usedMemory)}`;
   }
 
-  // percentage of one CPU (can go over 100% with several CPUs) used between two readings
-  getCpuUsagePercentage(current: ContainerStatsInfo['cpu_stats'], previous: ContainerStatsInfo['cpu_stats']): number {
+  // percentage of one CPU (can go over 100% with several CPUs) used between two readings,
+  // undefined when they can't be compared, for example when the container was restarted in between
+  getCpuUsagePercentage(
+    current: ContainerStatsInfo['cpu_stats'],
+    previous: ContainerStatsInfo['cpu_stats'],
+  ): number | undefined {
     const cpuDelta = current.cpu_usage.total_usage - previous.cpu_usage.total_usage;
-    const systemCpuDelta = current.system_cpu_usage - (previous.system_cpu_usage ?? 0);
-    const numberCpus = current.online_cpus || current.cpu_usage.percpu_usage?.length || 1;
-    return (cpuDelta / systemCpuDelta) * numberCpus * 100;
+    const systemCpuDelta = current.system_cpu_usage - previous.system_cpu_usage;
+    if (systemCpuDelta > 0 && cpuDelta >= 0) {
+      const numberCpus = current.online_cpus || current.cpu_usage.percpu_usage?.length || 1;
+      return (cpuDelta / systemCpuDelta) * numberCpus * 100;
+    }
+    return undefined;
   }
 
   getCpuUsageTitle(cpuPercentage: number): string {
