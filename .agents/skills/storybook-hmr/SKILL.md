@@ -33,7 +33,7 @@ If the upstream file has changed and the patch no longer applies cleanly, use 3-
 /usr/bin/git apply --3way .agents/skills/storybook-hmr/patches/storybook-hmr.patch
 ```
 
-After applying, restart Storybook (`pnpm --filter @podman-desktop/storybook dev`).
+After applying, restart Storybook (`pnpm --filter @podman-desktop/storybook-static dev`).
 
 ## Revert the patch
 

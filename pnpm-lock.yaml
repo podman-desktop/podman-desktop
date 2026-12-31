@@ -1191,7 +1191,7 @@ importers:
         version: 8.4.6(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
 
   storybook:
-    dependencies:
+    devDependencies:
       '@fortawesome/fontawesome-free':
         specifier: ^7.3.1
         version: 7.3.1
@@ -1207,13 +1207,6 @@ importers:
       '@podman-desktop/ui-svelte':
         specifier: workspace:*
         version: link:../packages/ui
-      eslint:
-        specifier: ^10.17.0
-        version: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
-      svelte-fa:
-        specifier: ^4.0.4
-        version: 4.0.4(svelte@5.63.0(@typescript-eslint/types@8.77.0))
-    devDependencies:
       '@storybook/addon-a11y':
         specifier: ^10.6.9
         version: 10.6.9(storybook@10.6.3(@types/react@18.3.12)(prettier@3.10.3)(react@18.2.0))
@@ -1253,6 +1246,9 @@ importers:
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
+      eslint:
+        specifier: ^10.17.0
+        version: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
       eslint-plugin-storybook:
         specifier: 11.1.0
         version: 11.1.0(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
@@ -1280,6 +1276,9 @@ importers:
       svelte-check:
         specifier: ^4.8.2
         version: 4.8.2(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+      svelte-fa:
+        specifier: ^4.0.4
+        version: 4.0.4(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
