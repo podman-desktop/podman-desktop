@@ -54,6 +54,7 @@ import { LinuxSocketWaiter } from '/@/helpers/linux-socket-waiter';
 import { PodmanBinaryLocationHelper } from '/@/helpers/podman-binary-location-helper';
 import { PodmanInfoHelper } from '/@/helpers/podman-info-helper';
 import { QemuHelper } from '/@/helpers/qemu-helper';
+import { WslHelper } from '/@/helpers/wsl-helper';
 import type { Installer } from '/@/installer/installer';
 import { WinPlatform } from '/@/platforms/win-platform';
 import { PodmanProvider } from '/@/providers/podman-provider';
@@ -310,6 +311,8 @@ beforeEach(async () => {
           return ROSETTA_PROVISIONER_MOCK;
         case LinuxSocketWaiter:
           return LINUX_SOCKET_WAITER_MOCK;
+        case WslHelper:
+          return new WslHelper();
         case PodmanMachineLifecycle:
           return new PodmanMachineLifecycle();
         case SocketCompatibility:
@@ -385,6 +388,7 @@ vi.mock(import('./helpers/qemu-helper'));
 vi.mock(import('./helpers/krunkit-helper'));
 vi.mock(import('./helpers/podman-binary-location-helper'));
 vi.mock(import('./helpers/podman-info-helper'));
+vi.mock(import('./helpers/wsl-helper'));
 vi.mock(import('./utils/rosetta'));
 vi.mock(import('./utils/podman-machine-lifecycle'));
 
@@ -3871,6 +3875,43 @@ describe('sendTelemetryRecords', () => {
           provider: 'qemu',
           errorQemuVersion: 'command not found',
         }),
+      );
+    });
+  });
+
+  test.each([
+    {
+      name: 'found',
+      mockWslVersionData: (): void => {
+        vi.mocked(WslHelper.prototype.getWSLVersionData).mockResolvedValue({
+          wslVersion: '2.4.13.0',
+          windowsVersion: '10.0.26100.1',
+          kernelVersion: '5.15.167.4-1',
+        });
+      },
+      expectedRecords: {
+        wslVersion: '2.4.13.0',
+        wslWindowsVersion: '10.0.26100.1',
+        wslKernelVersion: '5.15.167.4-1',
+      },
+    },
+    {
+      name: 'not found',
+      mockWslVersionData: (): void => {
+        vi.mocked(WslHelper.prototype.getWSLVersionData).mockRejectedValue('wsl not found');
+      },
+      expectedRecords: { errorWslVersion: 'wsl not found' },
+    },
+  ])('wsl version $name', async ({ mockWslVersionData, expectedRecords }) => {
+    vi.mocked(extensionApi.env).isWindows = true;
+    mockWslVersionData();
+
+    extension.sendTelemetryRecords('evt', { provider: 'wsl' } as Record<string, unknown>, false);
+
+    await vi.waitFor(() => {
+      expect(telemetryLogger.logUsage).toHaveBeenCalledWith(
+        'evt',
+        expect.objectContaining({ provider: 'wsl', ...expectedRecords }),
       );
     });
   });
