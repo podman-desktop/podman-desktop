@@ -21,6 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { Terminal } from '@xterm/xterm';
 import { get } from 'svelte/store';
+import type { MockInstance } from 'vitest';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { containerTerminals } from '/@/stores/container-terminal-store';
@@ -38,6 +39,8 @@ beforeEach(() => {
     }
     return undefined;
   });
+  // the component chains .catch on the returned promise
+  vi.mocked(window.clipboardWriteText).mockResolvedValue(undefined);
   shellInContainerMock = vi.mocked(window.shellInContainer);
 
   // reset terminals
@@ -724,4 +727,76 @@ test('prompt is not duplicated after restoring terminal from containerTerminals 
     const terminalLinesLiveRegion = renderObject.container.querySelector('div[aria-live="assertive"]');
     expect(terminalLinesLiveRegion).toHaveTextContent('prompt$ hello world prompt$');
   });
+});
+
+// Spies on the terminal prototype to capture the custom key event handler once the component
+// attaches it, and returns the handler along with the selection spies
+async function getTerminalKeyHandler(): Promise<{
+  handler: (event: KeyboardEvent) => boolean;
+  hasSelection: MockInstance<() => boolean>;
+  getSelection: MockInstance<() => string>;
+}> {
+  const attachSpy = vi.spyOn(Terminal.prototype, 'attachCustomKeyEventHandler');
+  const hasSelectionSpy = vi.spyOn(Terminal.prototype, 'hasSelection');
+  const getSelectionSpy = vi.spyOn(Terminal.prototype, 'getSelection');
+
+  const container: ContainerInfoUI = {
+    id: 'myContainer',
+    state: 'RUNNING',
+    engineId: 'podman',
+  } as unknown as ContainerInfoUI;
+
+  render(ContainerDetailsTerminal, { container, screenReaderMode: true });
+
+  await vi.waitFor(() => expect(attachSpy).toHaveBeenCalledOnce());
+  const handler = attachSpy.mock.calls[0][0];
+  attachSpy.mockRestore();
+
+  return { handler, hasSelection: hasSelectionSpy, getSelection: getSelectionSpy };
+}
+
+test('Ctrl+Shift+C with a selection copies it to the clipboard and is not sent to the shell', async () => {
+  const { handler, hasSelection, getSelection } = await getTerminalKeyHandler();
+  try {
+    hasSelection.mockReturnValue(true);
+    getSelection.mockReturnValue('some selected text');
+
+    const event = { type: 'keydown', repeat: false, ctrlKey: true, shiftKey: true, code: 'KeyC' } as KeyboardEvent;
+    expect(handler(event)).toBe(false);
+    expect(window.clipboardWriteText).toHaveBeenCalledWith('some selected text');
+  } finally {
+    hasSelection.mockRestore();
+    getSelection.mockRestore();
+  }
+});
+
+test('Ctrl+Shift+C without a selection is sent to the shell and does not touch the clipboard', async () => {
+  const { handler, hasSelection, getSelection } = await getTerminalKeyHandler();
+  try {
+    hasSelection.mockReturnValue(false);
+    getSelection.mockReturnValue('');
+
+    const event = { type: 'keydown', repeat: false, ctrlKey: true, shiftKey: true, code: 'KeyC' } as KeyboardEvent;
+    expect(handler(event)).toBe(true);
+    expect(window.clipboardWriteText).not.toHaveBeenCalled();
+  } finally {
+    hasSelection.mockRestore();
+    getSelection.mockRestore();
+  }
+});
+
+test('Ctrl+C is always sent to the shell so it can be used as SIGINT', async () => {
+  const { handler, hasSelection, getSelection } = await getTerminalKeyHandler();
+  try {
+    // even with a selection, plain Ctrl+C (without Shift) must reach the shell
+    hasSelection.mockReturnValue(true);
+    getSelection.mockReturnValue('some selected text');
+
+    const event = { type: 'keydown', repeat: false, ctrlKey: true, shiftKey: false, code: 'KeyC' } as KeyboardEvent;
+    expect(handler(event)).toBe(true);
+    expect(window.clipboardWriteText).not.toHaveBeenCalled();
+  } finally {
+    hasSelection.mockRestore();
+    getSelection.mockRestore();
+  }
 });

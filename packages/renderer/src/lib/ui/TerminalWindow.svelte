@@ -76,6 +76,16 @@ async function refreshTerminal(): Promise<void> {
   window.addEventListener('resize', resizeHandler);
 
   fitAddon.fit();
+
+  terminal.attachCustomKeyEventHandler(ev => {
+    if (terminal?.hasSelection() && !ev.repeat && ev.type === 'keydown' && ev.ctrlKey && ev.code === 'KeyC') {
+      window
+        .clipboardWriteText(terminal?.getSelection())
+        .catch((err: unknown) => console.error('Error copying terminal selection to clipboard', err));
+      return false;
+    }
+    return true;
+  });
 }
 
 onMount(async () => {
