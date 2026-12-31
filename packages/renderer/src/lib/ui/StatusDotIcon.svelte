@@ -3,12 +3,13 @@ import { capitalize } from './Util';
 
 interface Props {
   status: string;
+  label?: string;
   size?: string;
   class?: string;
   decorative?: boolean;
 }
 
-let { status, size = '12', class: className = '', decorative = false }: Props = $props();
+let { status, label = '', size = '12', class: className = '', decorative = false }: Props = $props();
 
 const statusCssVars: Record<string, string> = {
   running: 'var(--pd-status-running)',
@@ -33,9 +34,8 @@ const statusCssVars: Record<string, string> = {
 };
 
 let fillColor = $derived(statusCssVars[status] ?? 'var(--pd-status-unknown)');
-let label = $derived(capitalize(status));
 let role = $derived(decorative ? undefined : 'img');
-let ariaLabel = $derived(decorative ? undefined : label);
+let ariaLabel = $derived(decorative ? undefined : label !== '' ? label : capitalize(status));
 let ariaHidden = $derived(decorative ? true : undefined);
 </script>
 

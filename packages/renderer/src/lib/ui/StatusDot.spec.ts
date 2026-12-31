@@ -109,3 +109,21 @@ test('Expect StatusDotIcon to receive the status prop', () => {
   const propsArg = calls[0]?.[1];
   expect(propsArg).toEqual(expect.objectContaining({ status: 'stopped' }));
 });
+
+test.each([
+  { description: 'name and status', props: { name: 'pdtest-b', status: 'created' }, label: 'pdtest-b: Created' },
+  {
+    description: 'custom tooltip',
+    props: { name: 'pdtest-b', status: 'created', tooltip: 'Custom tip' },
+    label: 'Custom tip',
+  },
+  { description: 'status without name', props: { status: 'created' }, label: '' },
+  {
+    description: 'number already rendered as text',
+    props: { status: 'running', tooltip: 'Running: 11', number: 11 },
+    label: '',
+  },
+])('Expect StatusDotIcon to receive the correct label: $description', ({ props, label }) => {
+  render(StatusDot, props);
+  expect(StatusDotIcon).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ label }));
+});

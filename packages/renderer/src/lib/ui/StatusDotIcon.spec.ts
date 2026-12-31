@@ -110,8 +110,21 @@ test('Expect custom class to be applied', () => {
   expect(svg).toHaveClass('my-custom-class');
 });
 
+test.each([...allStatuses, 'healthy', 'somethingelse'])(
+  'Expect custom label to override the aria-label for %s status',
+  (status: string) => {
+    render(StatusDotIcon, { status, label: 'my-container: Custom' });
+    expect(screen.getByRole('img', { name: 'my-container: Custom' })).toBeInTheDocument();
+  },
+);
+
+test('Expect empty label to fall back to the capitalized status', () => {
+  render(StatusDotIcon, { status: 'running', label: '' });
+  expect(screen.getByRole('img', { name: 'Running' })).toBeInTheDocument();
+});
+
 test('Expect decorative icon to be hidden from assistive technology', () => {
-  render(StatusDotIcon, { status: 'running', decorative: true });
+  render(StatusDotIcon, { status: 'running', label: 'my-container: Running', decorative: true });
   const svg = screen.getByTestId('status-dot-icon');
   expect(svg).toHaveAttribute('aria-hidden', 'true');
   expect(svg).not.toHaveAttribute('role');
