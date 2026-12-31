@@ -59,7 +59,7 @@ If you accept an in-app update while running an air-gapped installation, the ins
 
 - **No air-gapped to air-gapped in-app update.** In-app updates always move an air-gapped installation to the standard build. Use the manual installer path above.
 - **Bundled base image is lost after an in-app update.** The standard build does not include it. This is the only air-gapped behavior with a silent failure mode. The application does not warn that the next machine creation may require network access.
-- **Compose and kubectl are downloaded, not bundled.** These extensions download their CLIs from GitHub and dl.k8s.io at first use and are not included in the air-gapped artifact. Obtain them separately for offline use if needed.
+- **Compose and kubectl are downloaded, not bundled.** These extensions download their CLI binaries from GitHub and dl.k8s.io at first use. Their CLI binaries are not bundled in the air-gapped artifact. Obtain them separately for offline use if needed.
 - **No Linux air-gapped build.** There is no in-app update on Linux regardless of variant.
 - **macOS is per-architecture only.** There is no universal air-gapped build because the artifact exceeds 2 GB. Choose the installer that matches your Mac (Intel or Apple silicon).
 - **Windows Hyper-V vs WSL.** The bundled image path differs by machine provider. Verify on a Windows host before documenting provider-specific steps.

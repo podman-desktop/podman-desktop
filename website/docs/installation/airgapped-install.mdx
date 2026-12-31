@@ -35,7 +35,7 @@ In an air-gapped environment every network-dependent step becomes manual:
 #### Prerequisites
 
 - Administrator privileges on the Windows host
-- Windows Subsystem for Linux (WSL) enabled with WSL 1.2.5 or later. WSL is not included in the Podman Desktop installer. On an air-gapped host without WSL, obtain the WSL update package on a connected machine and install it before creating a Podman machine.
+- Windows Subsystem for Linux (WSL) enabled with WSL 2.7.5 or later. WSL is not included in the Podman Desktop installer. On an air-gapped host without WSL, obtain the WSL update package on a connected machine and install it before creating a Podman machine.
 
 #### Procedure
 
@@ -67,7 +67,7 @@ There is no air-gapped installer for Linux. For Linux hosts, use the standard in
 </Tabs>
 
 :::note
-The bundled Podman machine image applies only to WSL machines. Hyper-V machines do not use it and can require network access.
+On Windows, the bundled Podman machine image applies only to WSL machines. Hyper-V machines do not use it and can require network access.
 :::
 
 ## Additional resources
