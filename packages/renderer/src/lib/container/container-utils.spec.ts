@@ -155,6 +155,75 @@ test('should expect getContainerInfoUI to have no opening URL without public por
   expect(containerUI.openingUrls).toStrictEqual([]);
 });
 
+test('should keep exposed-only ports in ContainerInfoUI ports without making them openable', async () => {
+  const containerInfo = {
+    Id: 'id123',
+    Names: ['/web'],
+    Image: 'docker.io/library/nginx:latest',
+    State: 'running',
+    Ports: [
+      { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 0, Type: 'tcp' },
+      { IP: '0.0.0.0', PrivatePort: 53, PublicPort: 5353, Type: 'udp' },
+      { PrivatePort: 443, Type: 'tcp' },
+    ],
+    engineId: 'engine',
+    engineName: 'podman',
+  } as unknown as ContainerInfo;
+
+  const containerUI = containerUtils.getContainerInfoUI(containerInfo);
+
+  expect(containerUI.ports).toStrictEqual([
+    { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 0, Type: 'tcp' },
+    { IP: '0.0.0.0', PrivatePort: 53, PublicPort: 5353, Type: 'udp' },
+    { PrivatePort: 443, Type: 'tcp' },
+  ]);
+  expect(containerUI.hasPublicPort).toBe(true);
+  expect(containerUI.openingUrls).toStrictEqual(['http://localhost:5353']);
+  expect(containerUI.displayPort).toBe('PORTS 80/tcp, 5353 -> 53/udp, 443/tcp');
+  expect(containerUI.portsAsString).toBe('5353');
+});
+
+test('should deduplicate IPv4 and IPv6 bindings and include exposed ports in the display port', async () => {
+  const containerInfo = {
+    Image: 'docker.io/library/nginx:latest',
+    Ports: [
+      { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+      { IP: '::', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+      { IP: '0.0.0.0', PrivatePort: 443, PublicPort: 0, Type: 'tcp' },
+    ],
+  } as unknown as ContainerInfo;
+
+  expect(containerUtils.getDisplayPort(containerInfo)).toBe('PORTS 8080 -> 80/tcp, 443/tcp');
+});
+
+test('should use singular port label for a single published mapping', async () => {
+  const containerInfo = {
+    Image: 'docker.io/library/nginx:latest',
+    Ports: [{ IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' }],
+  } as unknown as ContainerInfo;
+
+  expect(containerUtils.getDisplayPort(containerInfo)).toBe('PORT 8080 -> 80/tcp');
+});
+
+test('should deduplicate exposed-only ports that are also published', async () => {
+  const containerInfo = {
+    Image: 'docker.io/library/nginx:latest',
+    Ports: [
+      { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+      { PrivatePort: 80, Type: 'tcp' },
+      { PrivatePort: 443, Type: 'tcp' },
+      { PrivatePort: 443, Type: 'tcp' },
+    ],
+  } as unknown as ContainerInfo;
+
+  const ports = containerUtils.getPorts(containerInfo);
+
+  expect(ports).toStrictEqual([
+    { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+    { PrivatePort: 443, Type: 'tcp' },
+  ]);
+});
+
 test('container group status should be running when all compose containers are running', async () => {
   const groupName = 'compose-group';
   const containerInfo = {

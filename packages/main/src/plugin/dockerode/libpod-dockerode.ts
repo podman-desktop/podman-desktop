@@ -58,6 +58,9 @@ export interface PodmanContainerInfo {
   Command: string[];
   Labels: { [label: string]: string };
   Ports: { host_ip: string; container_port: number; host_port: number; range?: string; protocol: string }[];
+  // Ports the container exposes without publishing them to the host.
+  // Returned separately from Ports by newer Podman versions.
+  ExposedPorts?: Record<string, string[]>;
 }
 
 export interface Info {

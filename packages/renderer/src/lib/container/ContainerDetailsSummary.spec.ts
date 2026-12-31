@@ -162,6 +162,74 @@ test('port link shows tooltip with full URL and external link icon', async () =>
   expect(tooltipTrigger).toBeInTheDocument();
 });
 
+test('renders the container port mapping next to a published port', async () => {
+  const containerWithPorts: ContainerInfoUI = {
+    ...fakeStandaloneContainer,
+    ports: [{ IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' }],
+    portsAsString: '8080',
+    hasPublicPort: true,
+  };
+
+  render(ContainerDetailsSummary, { container: containerWithPorts });
+
+  expect(screen.getByText('8080')).toBeInTheDocument();
+  expect(screen.getByText('-> 80/tcp')).toBeInTheDocument();
+});
+
+test('does not make the port clickable when the container is not running', async () => {
+  const containerWithPorts: ContainerInfoUI = {
+    ...fakeStandaloneContainer,
+    state: 'EXITED',
+    ports: [{ IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' }],
+    portsAsString: '8080',
+    hasPublicPort: true,
+  };
+
+  render(ContainerDetailsSummary, { container: containerWithPorts });
+
+  const port = screen.getByText('8080');
+  expect(port).toBeInTheDocument();
+  expect(port.closest('[data-testid="tooltip-trigger"]')).not.toBeInTheDocument();
+
+  await userEvent.click(port);
+  expect(window.openExternal).not.toHaveBeenCalled();
+});
+
+test('renders exposed-only ports even when not published to the host', async () => {
+  const containerWithExposedPorts: ContainerInfoUI = {
+    ...fakeStandaloneContainer,
+    ports: [
+      { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 0, Type: 'tcp' },
+      { IP: '', PrivatePort: 443, PublicPort: 0, Type: 'tcp' },
+    ],
+    hasPublicPort: false,
+  };
+
+  render(ContainerDetailsSummary, { container: containerWithExposedPorts });
+
+  expect(screen.getByText('80/tcp')).toBeInTheDocument();
+  expect(screen.getByText('443/tcp')).toBeInTheDocument();
+  expect(screen.queryByText('N/A')).not.toBeInTheDocument();
+});
+
+test('renders both published and exposed-only ports', async () => {
+  const containerWithMixedPorts: ContainerInfoUI = {
+    ...fakeStandaloneContainer,
+    ports: [
+      { IP: '0.0.0.0', PrivatePort: 80, PublicPort: 8080, Type: 'tcp' },
+      { IP: '0.0.0.0', PrivatePort: 9090, PublicPort: 0, Type: 'tcp' },
+    ],
+    portsAsString: '8080',
+    hasPublicPort: true,
+  };
+
+  render(ContainerDetailsSummary, { container: containerWithMixedPorts });
+
+  expect(screen.getByText('8080')).toBeInTheDocument();
+  expect(screen.getByText('-> 80/tcp')).toBeInTheDocument();
+  expect(screen.getByText('9090/tcp')).toBeInTheDocument();
+});
+
 test('should display infra container banner when isInfra is true', async () => {
   const infraContainer: ContainerInfoUI = {
     ...fakePodContainer,

@@ -41,6 +41,7 @@ import { ContainerUtils } from './container-utils';
 import ContainerColumnActions from './ContainerColumnActions.svelte';
 import ContainerColumnImage from './ContainerColumnImage.svelte';
 import ContainerColumnName from './ContainerColumnName.svelte';
+import ContainerColumnPorts from './ContainerColumnPorts.svelte';
 import ContainerColumnStatus from './ContainerColumnStatus.svelte';
 import ContainerEmptyScreen from './ContainerEmptyScreen.svelte';
 import { ContainerGroupInfoTypeUI, type ContainerGroupInfoUI, type ContainerInfoUI } from './ContainerInfoUI';
@@ -389,6 +390,16 @@ let nameColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Name',
   comparator: (a, b): number => a.name.localeCompare(b.name),
 });
 
+let portsColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Ports', {
+  width: '1.5fr',
+  renderer: ContainerColumnPorts,
+  comparator: (a, b): number => {
+    const aPorts = 'displayPort' in a ? a.displayPort : '';
+    const bPorts = 'displayPort' in b ? b.displayPort : '';
+    return aPorts.localeCompare(bPorts);
+  },
+});
+
 let envColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI>('Environment', {
   renderer: ContainerEngineEnvironmentColumn,
   comparator: (a, b): number => (a.engineId ?? '').localeCompare(b.engineId ?? ''),
@@ -422,6 +433,7 @@ let uptimeColumn = new TableColumn<ContainerInfoUI | ContainerGroupInfoUI, Date 
 const columns = [
   statusColumn,
   nameColumn,
+  portsColumn,
   envColumn,
   imageColumn,
   uptimeColumn,

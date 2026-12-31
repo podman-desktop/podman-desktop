@@ -9,6 +9,7 @@ import DetailsCell from '/@/lib/details/DetailsCell.svelte';
 import DetailsTable from '/@/lib/details/DetailsTable.svelte';
 import DetailsTitle from '/@/lib/details/DetailsTitle.svelte';
 
+import { formatContainerPort, getPortKey, isPortPublished } from './container-ports';
 import type { ContainerInfoUI } from './ContainerInfoUI';
 
 interface Props {
@@ -17,6 +18,14 @@ interface Props {
 
 let { container }: Props = $props();
 let labelsDropdownOpen: boolean = $state(false);
+let isRunning = $derived(container.state === 'RUNNING');
+let ports = $derived(
+  container.ports.map((port, index) => ({
+    port,
+    key: getPortKey(port, index),
+    containerPort: formatContainerPort(port),
+  })),
+);
 let startedTime: Date = new Date(container.startedAt);
 let createdTime: Date | undefined;
 if (container.groupInfo.created) {
@@ -83,16 +92,32 @@ function openPort(port: number): void {
     {/if}
     <tr>
       <DetailsCell>Ports</DetailsCell>
-      {#if container.hasPublicPort}
+      {#if ports.length > 0}
         <DetailsCell>
-          {#each container.ports as port, i (`${port.IP ?? ''}-${port.PublicPort}-${port.Type}`)}
-            {#if i > 0},&nbsp;{/if}
-            <Tooltip tip={portUrl(port.PublicPort)} bottom>
-              <Link on:click={(): void => openPort(port.PublicPort)}>
-                <span class="inline-flex items-center">{port.PublicPort}<Fa icon={faExternalLink} class="ml-1" size="0.7x" /></span>
-              </Link>
-            </Tooltip>
-          {/each}
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {#each ports as { port, key, containerPort } (key)}
+              {#if isPortPublished(port)}
+                <span class="inline-flex items-center gap-1">
+                  {#if isRunning}
+                    <Tooltip tip={portUrl(port.PublicPort)} bottom>
+                      <Link onclick={openPort.bind(undefined, port.PublicPort)}>
+                        <span class="inline-flex items-center">{port.PublicPort}<Fa icon={faExternalLink} class="ml-1" size="0.7x" /></span>
+                      </Link>
+                    </Tooltip>
+                  {:else}
+                    <span>{port.PublicPort}</span>
+                  {/if}
+                  {#if containerPort}
+                    <span class="text-[var(--pd-content-text-sub)]">-&gt; {containerPort}</span>
+                  {/if}
+                </span>
+              {:else if containerPort}
+                <Tooltip tip="Exposed, not published to the host" bottom>
+                  <span class="text-[var(--pd-content-text-sub)]">{containerPort}</span>
+                </Tooltip>
+              {/if}
+            {/each}
+          </div>
         </DetailsCell>
       {:else}
         <DetailsCell>N/A</DetailsCell>

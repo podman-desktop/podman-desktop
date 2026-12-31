@@ -33,7 +33,6 @@ function openContainerDetails(container: ContainerInfoUI): void {
       </div>
       <div class="flex flex-nowrap text-xs font-extra-light text-[var(--pd-table-body-text)] items-center max-w-full">
         <div>{object.state}</div>
-        <div class="pl-2 max-w-fit overflow-hidden text-ellipsis">{object.displayPort}</div>
       </div>
     </div>
   </div>
