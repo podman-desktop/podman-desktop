@@ -108,7 +108,7 @@ test('expect filtered empty screen when the search matches no folder', async () 
     searchTerm: 'no-match',
   });
 
-  await screen.findByText(`No extensions matching 'no-match' found`);
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
   expect(screen.queryByText('No extension for now')).not.toBeInTheDocument();
   screen.getByRole('button', { name: 'Add a local folder extension...' });
 });

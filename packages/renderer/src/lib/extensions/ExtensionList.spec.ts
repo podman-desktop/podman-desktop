@@ -140,57 +140,51 @@ test('Expect to see empty screen on extension page only', async () => {
 
   render(ExtensionList, { searchTerm: 'A' });
 
-  await vi.waitFor(() => {
-    expect(screen.getByText(`No extensions matching 'A' found`)).toBeInTheDocument();
-  });
+  const emptyTitle = 'No extensions match your filters';
+  await screen.findByRole('heading', { name: emptyTitle });
 
   // click on the catalog
   const catalogTab = screen.getByRole('button', { name: 'Catalog' });
   await fireEvent.click(catalogTab);
 
-  const title = screen.queryByText(`No extensions matching 'A' found`);
-  expect(title).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: emptyTitle })).not.toBeInTheDocument();
 });
 
-test('Expect to see empty screen on catalog page only', async () => {
-  vi.mocked(window.getConfigurationValue).mockResolvedValue(true);
-  catalogExtensionInfos.set([]);
-  extensionInfos.set(combined);
+test('Catalog shows the filtered empty state for a search with no matches', async () => {
+  catalogExtensionInfos.set([bFakeExtension]);
+  extensionInfos.set([]);
 
-  render(ExtensionList, { searchTerm: 'A' });
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'missing-extension' });
 
-  await vi.waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Catalog' })).toBeInTheDocument();
-  });
-
-  let title = screen.queryByText(`No extensions matching 'A' found`);
-  expect(title).not.toBeInTheDocument();
-
-  // click on the catalog
-  const catalogTab = screen.getByRole('button', { name: 'Catalog' });
-  await fireEvent.click(catalogTab);
-
-  title = screen.queryByText(`No extensions matching 'A' found`);
-  expect(title).toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
+  expect(screen.queryByRole('heading', { name: 'No extensions in the catalog' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/missing-extension|double-check your spelling/i)).not.toBeInTheDocument();
 });
 
-test('Expect to see empty screens on both pages', async () => {
-  vi.mocked(window.getConfigurationValue).mockResolvedValue(true);
+test('Catalog keeps the refresh action when the unfiltered catalog is empty', async () => {
   catalogExtensionInfos.set([]);
   extensionInfos.set([]);
 
-  render(ExtensionList, { searchTerm: 'foo' });
+  render(ExtensionList, { screen: 'catalog' });
 
-  await vi.waitFor(() => {
-    expect(screen.getByText(`No extensions matching 'foo' found`)).toBeInTheDocument();
-  });
+  await screen.findByRole('heading', { name: 'No extensions in the catalog' });
+  screen.getByRole('button', { name: 'Refresh the catalog' });
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+});
 
-  // click on the catalog
-  const catalogTab = screen.getByRole('button', { name: 'Catalog' });
-  await fireEvent.click(catalogTab);
+test('Catalog can clear a whitespace-only search when the catalog is empty', async () => {
+  catalogExtensionInfos.set([]);
+  extensionInfos.set([]);
+  render(ExtensionList, { screen: 'catalog', searchTerm: '  ' });
 
-  const title = screen.getByText(`No extensions matching 'foo' found`);
-  expect(title).toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
+  expect(screen.queryByRole('button', { name: 'Refresh the catalog' })).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+  expect(screen.getByRole('textbox', { name: 'search extensions' })).toHaveValue('');
+  screen.getByRole('button', { name: 'Refresh the catalog' });
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
 });
 
 test('Search extension page searches also description', async () => {
@@ -405,6 +399,35 @@ test('Catalog install status choices filter results through the search input', a
   expect(screen.queryByText('Filtered out 1 items of 2')).not.toBeInTheDocument();
 });
 
+test('Catalog clears search and install status together when no extensions match', async () => {
+  catalogExtensionInfos.set([aFakeExtension, { ...bFakeExtension, shortDescription: 'Supports Kubernetes' }]);
+  extensionInfos.set(combined);
+  render(ExtensionList, { screen: 'catalog', searchTerm: 'Kubernetes' });
+
+  const dropdown = await screen.findByRole('button', { name: 'Install status All statuses' });
+  const searchInput = screen.getByRole('textbox', { name: 'search extensions' });
+  const emptyTitle = 'No extensions match your filters';
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+  expect(catalogLinks().queryByRole('link', { name: /^A Extension\b/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: emptyTitle })).not.toBeInTheDocument();
+
+  const searchRow = within(screen.getByRole('region', { name: 'search' }));
+  await fireEvent.click(dropdown);
+  await fireEvent.click(searchRow.getByRole('button', { name: 'Installed' }));
+  screen.getByRole('button', { name: 'Install status Installed' });
+  await screen.findByRole('heading', { name: emptyTitle });
+  expect(screen.queryByRole('region', { name: 'Catalog Extensions' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/is:installed|double-check your spelling/i)).not.toBeInTheDocument();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(searchInput).toHaveValue('');
+  expect(searchInput).toHaveFocus();
+  screen.getByRole('button', { name: 'Install status All statuses' });
+  catalogLinks().getByRole('link', { name: /^A Extension\b/ });
+  catalogLinks().getByRole('link', { name: /^B Extension\b/ });
+  expect(screen.queryByRole('heading', { name: emptyTitle })).not.toBeInTheDocument();
+});
+
 test('Catalog install status preserves text and unrelated filters', async () => {
   catalogExtensionInfos.set([aFakeExtension, bFakeExtension]);
   extensionInfos.set(combined);
@@ -511,7 +534,7 @@ test('Local search reacts to loaded extension names and tracked folder changes',
   extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
   render(ExtensionList, { screen: 'development', searchTerm: 'DELTA' });
 
-  await screen.findByText(`No extensions matching 'DELTA' found`);
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
   screen.getByText('Filtered out 1 items of 1');
 
   const loadedExtension: ExtensionInfo = {
@@ -541,7 +564,7 @@ test('Local search reacts to loaded extension names and tracked folder changes',
 
   extensionInfos.set([]);
 
-  await screen.findByText(`No extensions matching 'DELTA' found`);
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
   screen.getByText('Filtered out 2 items of 2');
 });
 
@@ -551,10 +574,10 @@ test('Clearing the Local no-match state restores results and keyboard focus to s
   render(ExtensionList, { screen: 'development', searchTerm: 'no-match' });
 
   const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
-  await screen.findByText(`No extensions matching 'no-match' found`);
+  await screen.findByRole('heading', { name: 'No extensions match your filters' });
   screen.getByText('Filtered out 1 items of 1');
 
-  const clearFilter = screen.getByRole('button', { name: 'Clear filter' });
+  const clearFilter = screen.getByRole('button', { name: 'Clear filters' });
   clearFilter.focus();
   expect(clearFilter).toHaveFocus();
 
@@ -563,7 +586,7 @@ test('Clearing the Local no-match state restores results and keyboard focus to s
   expect(searchInput).toHaveValue('');
   expect(searchInput).toHaveFocus();
   screen.getByText('/dev/foo');
-  expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'No extensions match your filters' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
 });
 
@@ -591,11 +614,11 @@ test('Local sorting survives a no-match search and clearing', async () => {
 
   await fireEvent.input(searchInput, { target: { value: 'no-match' } });
 
-  screen.getByText(`No extensions matching 'no-match' found`);
+  screen.getByRole('heading', { name: 'No extensions match your filters' });
   expect(table).not.toBeVisible();
   expect(screen.queryByRole('table', { name: 'extensions' })).not.toBeInTheDocument();
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
   expect(screen.getByRole('table', { name: 'extensions' })).toBe(table);
   expect(
@@ -702,7 +725,7 @@ test.each([false, undefined])(
     const filterStatus = within(screen.getByRole('region', { name: 'search' })).getByRole('status');
     expect(filterStatus).toBeEmptyDOMElement();
     expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No extensions match your filters' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'extensions' })).not.toBeInTheDocument();
   },
 );
@@ -761,15 +784,37 @@ test('Clearing the installed no-match state restores the search input and result
   render(ExtensionList, { searchTerm: 'no-match' });
 
   const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
-  screen.getByText(`No extensions matching 'no-match' found`);
+  screen.getByRole('heading', { name: 'No extensions match your filters' });
   screen.getByText('Filtered out 1 items of 1');
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
   expect(searchInput).toHaveValue('');
+  expect(searchInput).toHaveFocus();
   screen.getByRole('region', { name: 'idAInstalled' });
-  expect(screen.queryByText(/No extensions matching/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'No extensions match your filters' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Filtered out/)).not.toBeInTheDocument();
+});
+
+test.each([
+  { currentScreen: 'installed' as const, result: { role: 'region', name: 'idAInstalled' } },
+  { currentScreen: 'development' as const, result: { role: 'row', name: '/dev/foo' } },
+])('Clearing a whitespace-only search restores $currentScreen results', async ({ currentScreen, result }) => {
+  extensionInfos.set(combined);
+  extensionDevelopmentFolders.set([{ path: '/dev/foo' }]);
+  render(ExtensionList, { screen: currentScreen });
+
+  const searchInput = await screen.findByRole('textbox', { name: 'search extensions' });
+  await screen.findByRole(result.role, { name: result.name });
+  await fireEvent.input(searchInput, { target: { value: '  ' } });
+
+  expect(screen.queryByRole(result.role, { name: result.name })).not.toBeInTheDocument();
+  screen.getByRole('heading', { name: 'No extensions match your filters' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+  expect(searchInput).toHaveValue('');
+  expect(searchInput).toHaveFocus();
+  screen.getByRole(result.role, { name: result.name });
 });
 
 test('Typing and clearing catalog search updates results and the filtered count', async () => {
