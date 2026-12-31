@@ -13,6 +13,7 @@ import { extensionDevelopmentFolders } from '/@/stores/extensionDevelopmentFolde
 import { extensionInfos } from '/@/stores/extensions';
 import { featuredExtensionInfos } from '/@/stores/featuredExtensions';
 
+import { CatalogCategoryFilter } from './catalog-category-filter';
 import type { CatalogExtensionInfoUI } from './catalog-extension-info-ui';
 import { CatalogInstallStatusFilter } from './catalog-install-status-filter';
 import CatalogExtensionList from './CatalogExtensionList.svelte';
@@ -113,6 +114,16 @@ function focusLocalSearch(): void {
   searchContainer?.querySelector('input')?.focus();
 }
 
+const categoryFilter = $derived(new CatalogCategoryFilter(searchTerm, enhancedCatalogExtensions));
+
+function getCategory(): string {
+  return categoryFilter.value;
+}
+
+function changeCategory(category: string): void {
+  searchTerm = categoryFilter.withCategory(category);
+}
+
 function closeModal(): void {
   installManualImageModal = false;
 }
@@ -177,23 +188,42 @@ function changeScreen(newScreen: 'installed' | 'catalog' | 'development'): void 
       class:gap-y-2={screen === 'catalog'}
       role="region"
       aria-label="search">
-      <div class="pl-7 w-72" bind:this={searchContainer}>
+      <div
+        class="pl-7 w-72"
+        class:grow={screen === 'catalog'}
+        class:basis-40={screen === 'catalog'}
+        class:min-w-40={screen === 'catalog'}
+        class:max-w-72={screen === 'catalog'}
+        bind:this={searchContainer}>
         <SearchInput bind:searchTerm={searchTerm} title="extensions" />
       </div>
       {#if screen === 'catalog'}
-        <div class="flex items-center gap-2 pl-5">
+        <div
+          class="flex min-w-0 max-w-full items-center gap-2 px-5"
+          role="group"
+          aria-label="Catalog filters">
           <Dropdown
-            class="w-40"
+            class="w-40 grow-0"
             bind:value={getInstallStatus, changeInstallStatus}
             options={CatalogInstallStatusFilter.OPTIONS}>
             {#snippet left()}
               <span class="sr-only">Install status </span>
             {/snippet}
           </Dropdown>
+          <Dropdown
+            truncate
+            class="w-48 grow-0"
+            bind:value={getCategory, changeCategory}
+            options={categoryFilter.options}>
+            {#snippet left()}
+              <span class="sr-only">Category </span>
+            {/snippet}
+          </Dropdown>
         </div>
       {/if}
       <div
-        class="flex items-center px-5 text-sm text-(--pd-content-text)"
+        class="flex items-center text-sm text-(--pd-content-text)"
+        class:px-5={screen !== 'catalog' || filteredCatalogItems > 0}
         class:flex-1={screen !== 'catalog'}
         class:whitespace-nowrap={screen === 'catalog'}
         role="status">
