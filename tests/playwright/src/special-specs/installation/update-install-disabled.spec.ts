@@ -21,7 +21,7 @@ import { expect as playExpect, test } from '/@/utility/fixtures';
 import { isLinux } from '/@/utility/platform';
 
 interface ExtensionSystemWindow extends Window {
-  extensionSystemIsExtensionsStarted: () => Promise<boolean>;
+  whenExtensionsStarted: () => Promise<void>;
 }
 
 const applicationDisabledRegexp = new RegExp(
@@ -51,15 +51,7 @@ test.use({
 
 test.beforeAll(async ({ runner, page }) => {
   runner.setVideoAndTraceName('disabled-update-e2e');
-  await playExpect
-    .poll(
-      () => page.evaluate(() => (window as unknown as ExtensionSystemWindow).extensionSystemIsExtensionsStarted()),
-      {
-        timeout: 30_000,
-        intervals: [500],
-      },
-    )
-    .toBeTruthy();
+  await page.evaluate(() => (window as unknown as ExtensionSystemWindow).whenExtensionsStarted());
 });
 
 test.afterAll(async ({ runner }) => {

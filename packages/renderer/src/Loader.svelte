@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onDestroy, onMount, tick } from 'svelte';
+import { onMount, tick } from 'svelte';
 import { router } from 'tinro';
 
 import App from './App.svelte';
@@ -9,49 +9,21 @@ import { lastPage } from './stores/breadcrumb';
 
 let systemReady = false;
 
-let toggle = false;
-
-let loadingSequence: NodeJS.Timeout;
-
-let extensionsStarterChecker: NodeJS.Timeout;
-
 onMount(async () => {
-  loadingSequence = setInterval(() => {
-    toggle = !toggle;
-  }, 100);
-  // check if the server side is ready
   try {
-    const isReady = await window.extensionSystemIsReady();
-    systemReady = isReady;
-    if (systemReady) {
-      window.dispatchEvent(new CustomEvent('system-ready', {}));
-    }
-  } catch (error) {
-    console.error('Unable to check if system is ready', error);
+    await window.whenExtensionSystemReady();
+    systemReady = true;
+    window.dispatchEvent(new CustomEvent('system-ready', {}));
+  } catch (error: unknown) {
+    console.error('Unable to wait for the extension system to be ready', error);
+    return;
   }
 
-  const checkRemoteStarted = async (): Promise<void> => {
-    const extensionsStarted = await window.extensionSystemIsExtensionsStarted();
-    if (extensionsStarted) {
-      window.dispatchEvent(new CustomEvent('extensions-already-started', {}));
-      clearInterval(extensionsStarterChecker);
-    }
-  };
-
-  extensionsStarterChecker = setInterval(() => {
-    checkRemoteStarted().catch((error: unknown) => {
-      console.error('Unable to check if extensions are started', error);
-    });
-  }, 100);
-});
-
-onDestroy(() => {
-  if (loadingSequence) {
-    clearInterval(loadingSequence);
-  }
-
-  if (extensionsStarterChecker) {
-    clearInterval(extensionsStarterChecker);
+  try {
+    await window.whenExtensionsStarted();
+    window.dispatchEvent(new CustomEvent('extensions-already-started', {}));
+  } catch (error: unknown) {
+    console.error('Unable to wait for the extensions to be started', error);
   }
 });
 
@@ -74,15 +46,6 @@ window.events?.receive('install-extension:from-id', (extensionId: unknown) => {
   } else {
     action().catch((err: unknown) => console.log('Error while redirecting to extensions', err));
   }
-});
-
-// Wait that the server-side is ready
-window.events.receive('starting-extensions', (value: unknown) => {
-  systemReady = value === 'true';
-  if (systemReady) {
-    window.dispatchEvent(new CustomEvent('system-ready', {}));
-  }
-  clearInterval(loadingSequence);
 });
 </script>
 

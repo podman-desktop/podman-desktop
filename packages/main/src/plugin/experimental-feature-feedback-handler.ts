@@ -127,7 +127,7 @@ export class ExperimentalFeatureFeedbackHandler {
       }
     }
     // The dialog is drawn by the renderer, and the renderer only mounts
-    // <MessageBox /> once it has received 'starting-extensions'. Showing it from
+    // <MessageBox /> once the extension system is ready. Showing it from
     // here fires the event while nothing is listening, which is why the dialog
     // was never seen. Waiting for 'extensions-started' means the renderer has
     // been up long enough to have mounted it.
