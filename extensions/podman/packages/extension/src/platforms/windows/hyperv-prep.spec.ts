@@ -61,6 +61,10 @@ class TestHyperVPrep extends HyperVPrep {
     return super.parseStatus(stdout);
   }
 
+  parseJsonStatusOutput(stdout: string): { status: HyperVPrepStatus; isGroupMembershipActive: boolean } {
+    return super.parseJsonStatus(stdout);
+  }
+
   runPrep(): Promise<void> {
     return super.run();
   }
@@ -75,6 +79,38 @@ const NEEDED_STATUS_OUTPUT = `Hyper-V vsock registry entries:
   No vsock registry entries found.
 Hyper-V Administrators group membership:
   Current user is NOT a member`;
+
+const APPLIED_STATUS_JSON = JSON.stringify({
+  status: 'applied',
+  registryEntries: [],
+  hasRequiredRegistryEntries: true,
+  isGroupMember: true,
+  isGroupMembershipActive: true,
+});
+
+const PENDING_RELOGIN_STATUS_JSON = JSON.stringify({
+  status: 'applied',
+  registryEntries: [],
+  hasRequiredRegistryEntries: true,
+  isGroupMember: true,
+  isGroupMembershipActive: false,
+});
+
+const PARTIALLY_APPLIED_STATUS_JSON = JSON.stringify({
+  status: 'partiallyApplied',
+  registryEntries: [],
+  hasRequiredRegistryEntries: false,
+  isGroupMember: true,
+  isGroupMembershipActive: true,
+});
+
+const NOT_APPLIED_STATUS_JSON = JSON.stringify({
+  status: 'notApplied',
+  registryEntries: [],
+  hasRequiredRegistryEntries: false,
+  isGroupMember: false,
+  isGroupMembershipActive: false,
+});
 
 function createRunError(message: string, overrides: Partial<RunError> = {}): RunError {
   return Object.assign(new Error(message), {
@@ -152,6 +188,50 @@ Hyper-V Administrators group membership:
   });
 });
 
+describe('HyperVPrep.parseJsonStatus', () => {
+  test.each([
+    { name: 'applied', stdout: APPLIED_STATUS_JSON, status: 'applied', isGroupMembershipActive: true },
+    {
+      name: 'partiallyApplied',
+      stdout: PARTIALLY_APPLIED_STATUS_JSON,
+      status: 'partiallyApplied',
+      isGroupMembershipActive: true,
+    },
+    { name: 'notApplied', stdout: NOT_APPLIED_STATUS_JSON, status: 'notApplied', isGroupMembershipActive: false },
+  ])('returns the $name status', ({ stdout, status, isGroupMembershipActive }) => {
+    const hyperVPrep = new TestHyperVPrep();
+    expect(hyperVPrep.parseJsonStatusOutput(stdout)).toEqual({ status, isGroupMembershipActive });
+  });
+
+  test('throws when the status value is unrecognized', () => {
+    const hyperVPrep = new TestHyperVPrep();
+    const stdout = JSON.stringify({ status: 'weirdState', isGroupMembershipActive: true });
+
+    expect(() => hyperVPrep.parseJsonStatusOutput(stdout)).toThrow('Unrecognized Hyper-V preparation status');
+  });
+
+  test.each(['null', '42', '"applied"'])('throws when the JSON output is %s', stdout => {
+    const hyperVPrep = new TestHyperVPrep();
+
+    expect(() => hyperVPrep.parseJsonStatusOutput(stdout)).toThrow('Unrecognized Hyper-V preparation status');
+  });
+
+  test('throws when isGroupMembershipActive is missing', () => {
+    const hyperVPrep = new TestHyperVPrep();
+    const stdout = JSON.stringify({ status: 'applied' });
+
+    expect(() => hyperVPrep.parseJsonStatusOutput(stdout)).toThrow('Unrecognized Hyper-V preparation status');
+  });
+
+  test('throws and includes the raw output when it is not JSON', () => {
+    const hyperVPrep = new TestHyperVPrep();
+
+    expect(() => hyperVPrep.parseJsonStatusOutput(NEEDED_STATUS_OUTPUT)).toThrow(
+      'Unexpected output from podman system hyperv-prep --status --format=json',
+    );
+  });
+});
+
 describe('HyperVPrep.isSupported', () => {
   test.each([
     { name: 'returns false for Podman 5', version: '5.4.0', expected: false },
@@ -200,6 +280,49 @@ describe('HyperVPrep.getStatus', () => {
       await expect(hyperVPrep.getStatus()).rejects.toBe(error);
     },
   );
+
+  test('parses the JSON output of podman system hyperv-prep --status --format=json', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman).mockResolvedValueOnce({
+      stdout: PARTIALLY_APPLIED_STATUS_JSON,
+      stderr: '',
+      command: 'podman system hyperv-prep --status --format=json',
+    });
+
+    await expect(hyperVPrep.getStatus()).resolves.toBe('partiallyApplied');
+    expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--status', '--format=json']);
+  });
+
+  test('throws without falling back to text when the JSON status command fails', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    const error = createRunError('Failed to execute command: unknown flag: --format', {
+      command: 'podman system hyperv-prep --status --format=json',
+      stderr: 'unknown flag: --format',
+    });
+    vi.mocked(execPodman).mockRejectedValueOnce(error);
+
+    await expect(hyperVPrep.getStatus()).rejects.toBe(error);
+    expect(execPodman).not.toHaveBeenCalledWith(['system', 'hyperv-prep', '--status']);
+  });
+
+  test.each([
+    { name: 'release candidate', version: '6.3.0-rc1' },
+    { name: 'older release', version: '6.2.1' },
+  ])('uses the text output on podman $name ($version)', async ({ version }) => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman).mockResolvedValueOnce({
+      stdout: APPLIED_STATUS_OUTPUT,
+      stderr: '',
+      command: 'podman system hyperv-prep --status',
+    });
+
+    await expect(hyperVPrep.getStatus()).resolves.toBe('applied');
+    expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--status']);
+    expect(execPodman).not.toHaveBeenCalledWith(['system', 'hyperv-prep', '--status', '--format=json']);
+  });
 });
 
 describe('HyperVPrep.isCurrentUserHyperVAdminGroupMember', () => {
@@ -221,6 +344,30 @@ describe('HyperVPrep.isCurrentUserHyperVAdminGroupMember', () => {
       stdout: NEEDED_STATUS_OUTPUT,
       stderr: '',
       command: 'podman system hyperv-prep --status',
+    });
+
+    await expect(hyperVPrep.isCurrentUserHyperVAdminGroupMember()).resolves.toBe(false);
+  });
+
+  test('returns true when the supported user is an active group member reported as JSON', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman).mockResolvedValueOnce({
+      stdout: APPLIED_STATUS_JSON,
+      stderr: '',
+      command: 'podman system hyperv-prep --status --format=json',
+    });
+
+    await expect(hyperVPrep.isCurrentUserHyperVAdminGroupMember()).resolves.toBe(true);
+  });
+
+  test('returns false when the group membership needs a re-login to become active', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman).mockResolvedValueOnce({
+      stdout: PENDING_RELOGIN_STATUS_JSON,
+      stderr: '',
+      command: 'podman system hyperv-prep --status --format=json',
     });
 
     await expect(hyperVPrep.isCurrentUserHyperVAdminGroupMember()).resolves.toBe(false);
@@ -313,6 +460,20 @@ Hyper-V Administrators group membership:
     await createHyperVPrep();
 
     expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--status']);
+    expectLastHyperVContextValues(true, true);
+  });
+
+  test('keeps the action available when prep is only partially applied', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman).mockResolvedValueOnce({
+      stdout: PARTIALLY_APPLIED_STATUS_JSON,
+      stderr: '',
+      command: 'podman system hyperv-prep --status --format=json',
+    });
+
+    await hyperVPrep.refreshContext();
+
     expectLastHyperVContextValues(true, true);
   });
 });
@@ -475,6 +636,25 @@ describe('HyperVPrep command handler', () => {
     await expect(hyperVPrep.prepare({ showCompletionMessage: false })).resolves.toBe(true);
 
     expect(extensionApi.window.showInformationMessage).not.toHaveBeenCalled();
+  });
+
+  test('runs prep when the JSON status is only partially applied', async () => {
+    vi.mocked(PodmanBinary.prototype.getBinaryInfo).mockResolvedValue({ version: '6.3.0' });
+    const hyperVPrep = await createHyperVPrep();
+    vi.mocked(execPodman)
+      .mockResolvedValueOnce({ stdout: PARTIALLY_APPLIED_STATUS_JSON, stderr: '', command: 'status' })
+      .mockResolvedValueOnce({ stdout: '', stderr: '', command: 'run' })
+      .mockResolvedValueOnce({ stdout: APPLIED_STATUS_JSON, stderr: '', command: 'status' });
+
+    await expect(hyperVPrep.prepare({ showCompletionMessage: false })).resolves.toBe(true);
+
+    expect(extensionApi.window.showInformationMessage).toHaveBeenCalledWith(
+      'Prepare Hyper-V now? Administrator approval (UAC) is required.',
+      'Yes',
+      'No',
+    );
+    expect(execPodman).toHaveBeenCalledWith(['system', 'hyperv-prep', '--mounts', '3'], undefined, { isAdmin: true });
+    expect(telemetryLoggerMock.logUsage).toHaveBeenCalledWith('podman.hypervPrep', { status: 'applied' });
   });
 
   test('reports that Hyper-V is not prepared when the user declines confirmation', async () => {
