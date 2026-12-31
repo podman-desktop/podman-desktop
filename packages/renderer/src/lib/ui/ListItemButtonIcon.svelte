@@ -22,6 +22,11 @@ interface Props {
   inProgress?: boolean;
   tooltip?: string;
   contextUI?: ContextUI;
+  /**
+   * Styles the action as destructive (delete, remove, clear), see "Destructive actions" in DESIGN-GUIDELINES.md.
+   * The compact button keeps the neutral icon color at rest and shows the danger color on hover and keyboard focus.
+   */
+  danger?: boolean;
 }
 
 let {
@@ -36,6 +41,7 @@ let {
   inProgress = false,
   tooltip = '',
   contextUI,
+  danger = false,
 }: Props = $props();
 
 let globalContext: ContextUI;
@@ -75,10 +81,14 @@ onDestroy(() => {
 
 const buttonDetailedClass =
   'text-[var(--pd-action-button-details-text)] bg-[var(--pd-action-button-details-bg)] hover:text-[var(--pd-action-button-details-hover-text)] font-medium rounded-lg text-sm items-center px-3 py-2 text-center';
+const buttonDetailedDangerClass =
+  'text-[var(--pd-button-icon-danger-text)] bg-[var(--pd-action-button-details-bg)] font-medium rounded-lg text-sm items-center px-3 py-2 text-center';
 const buttonDetailedDisabledClass =
   'text-[var(--pd-action-button-details-disabled-text)] bg-[var(--pd-action-button-details-disabled-bg)] font-medium rounded-lg text-sm  items-center px-3 py-2 text-center';
 const buttonClass =
   'text-[var(--pd-action-button-text)] hover:bg-[var(--pd-action-button-hover-bg)] hover:text-[var(--pd-action-button-hover-text)] font-medium rounded-full items-center px-2 py-2 text-center';
+const buttonDangerClass =
+  'text-[var(--pd-action-button-text)] hover:bg-[var(--pd-action-button-hover-bg)] hover:text-[var(--pd-button-icon-danger-text)] focus-visible:text-[var(--pd-button-icon-danger-text)] font-medium rounded-full items-center px-2 py-2 text-center';
 const buttonDisabledClass =
   'text-[var(--pd-action-button-disabled-text)] font-medium rounded-full items-center px-2 py-2 text-center';
 
@@ -99,10 +109,14 @@ function handleClick(): void {
 const styleClass = $derived(
   detailed
     ? enabled && !inProgress
-      ? buttonDetailedClass
+      ? danger
+        ? buttonDetailedDangerClass
+        : buttonDetailedClass
       : buttonDetailedDisabledClass
     : enabled && !inProgress
-      ? buttonClass
+      ? danger
+        ? buttonDangerClass
+        : buttonClass
       : buttonDisabledClass,
 );
 </script>
@@ -116,6 +130,7 @@ const styleClass = $derived(
     icon={icon}
     enabled={enabled}
     hidden={hidden}
+    danger={danger}
     onClick={handleClick} />
 {:else}
   <!-- enabled button -->

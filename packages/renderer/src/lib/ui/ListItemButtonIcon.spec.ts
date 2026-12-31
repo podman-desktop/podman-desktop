@@ -286,3 +286,58 @@ test('expect the tooltip to be placed below the button', () => {
 
   expect(tooltipAttachment).toHaveBeenCalledWith(expect.any(Function), { placement: 'bottom' });
 });
+
+test('expect a danger button to keep the neutral color at rest and use the danger color on hover and focus', () => {
+  render(ListItemButtonIcon, {
+    title: 'Delete Container',
+    icon: faRocket,
+    danger: true,
+  });
+
+  const listItemButton = screen.getByRole('button', { name: 'Delete Container' });
+  expect(listItemButton).toHaveClass('text-[var(--pd-action-button-text)]');
+  expect(listItemButton).toHaveClass('hover:text-[var(--pd-button-icon-danger-text)]');
+  expect(listItemButton).toHaveClass('focus-visible:text-[var(--pd-button-icon-danger-text)]');
+  expect(listItemButton).not.toHaveClass('hover:text-[var(--pd-action-button-hover-text)]');
+});
+
+test('expect a detailed danger button to use the danger color at rest', () => {
+  render(ListItemButtonIcon, {
+    title: 'Delete Container',
+    icon: faRocket,
+    detailed: true,
+    danger: true,
+  });
+
+  const listItemButton = screen.getByRole('button', { name: 'Delete Container' });
+  expect(listItemButton).toHaveClass('text-[var(--pd-button-icon-danger-text)]');
+  expect(listItemButton).not.toHaveClass('text-[var(--pd-action-button-details-text)]');
+});
+
+test.each([
+  { name: 'disabled', props: { enabled: false } },
+  { name: 'in progress', props: { inProgress: true } },
+])('expect a $name danger button to keep the disabled style', ({ props }) => {
+  render(ListItemButtonIcon, {
+    title: 'Delete Container',
+    icon: faRocket,
+    danger: true,
+    ...props,
+  });
+
+  const listItemButton = screen.getByRole('button', { name: 'Delete Container' });
+  expect(listItemButton).toHaveClass('text-[var(--pd-action-button-disabled-text)]');
+  expect(listItemButton).not.toHaveClass('hover:text-[var(--pd-button-icon-danger-text)]');
+});
+
+test('expect a danger menu item to use the danger style', () => {
+  render(ListItemButtonIcon, {
+    title: 'Delete Container',
+    icon: faRocket,
+    menu: true,
+    danger: true,
+  });
+
+  const menuItem = screen.getByRole('button', { name: 'Delete Container' });
+  expect(menuItem).toHaveClass('text-[var(--pd-dropdown-item-danger-text)]');
+});
