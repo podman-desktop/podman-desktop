@@ -436,6 +436,7 @@ and registry-push suites clear images through `ensureNoImagesPresentCLI`.
 | ---------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [image-smoke.spec.ts](src/specs/image-smoke.spec.ts)                               | `@smoke`                                        | Pull/search/cancel/details/rename/delete, build/staged build, prune, save/load tar; clears images at setup.                                                                                                                |
 | [image-search.spec.ts](src/specs/image-search.spec.ts)                             | `@smoke`, `@windows_sanity`                     | Search, tag selection, relevance and pull results; clears images at setup.                                                                                                                                                 |
+| [image-pull-validation.spec.ts](src/specs/image-pull-validation.spec.ts)           | `@smoke`                                        | Pull form input: blank names keep Pull disabled; malformed, URL-significant and over-long names must report the engine error without uncaught renderer or main-process errors. Pulls no images.                            |
 | [container-smoke.spec.ts](src/specs/container-smoke.spec.ts)                       | `@smoke`                                        | Create/details/terminal/navigation/start/stop/delete, export/import, filter/prune and bulk start.                                                                                                                          |
 | [terminal-scrollback.spec.ts](src/specs/terminal-scrollback.spec.ts)               | None                                            | Sets `terminal.integrated.scrollback` to 150, prints 500 lines in an alpine container's Terminal tab and checks that lines beyond the buffer are discarded; best-effort cleanup (see Notes).                               |
 | [pod-smoke.spec.ts](src/specs/pod-smoke.spec.ts)                                   | `@smoke`                                        | Pull frontend/backend, run containers, podify, inspect, application connectivity, lifecycle and pruning. Needs reachable published application ports.                                                                      |
@@ -461,8 +462,9 @@ pnpm exec playwright test tests/playwright/src/specs/pod-smoke.spec.ts tests/pla
 
 With both `DEBUGGING_PORT` and `PODMAN_DESKTOP_BINARY` set, the entire YAML and
 kube-play specs skip. Image save/load and container export/import cases skip
-within their otherwise runnable suites. Use the Electron runner for this
-coverage.
+within their otherwise runnable suites. The image pull validation spec still
+runs, but without checking for uncaught main-process exceptions. Use the
+Electron runner for this coverage.
 
 Compose runtime checks may install Compose on non-macOS hosts and skip
 affected steps after API rate limits. Ensure Compose is already usable where
