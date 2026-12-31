@@ -20,7 +20,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { Table, TableColumn, tablePersistence } from '/@/lib';
 import type { ListOrganizerItem } from '/@/lib/layouts/ListOrganizer';
@@ -1571,5 +1571,62 @@ describe('Table#rowClick', () => {
     const cells = row.querySelectorAll('[role="cell"]');
     const actionsCell = cells[cells.length - 1];
     expect(actionsCell).toHaveClass('cursor-default');
+  });
+});
+
+describe('Table#child rows', () => {
+  interface Item {
+    id: string;
+    name: string;
+    children?: Item[];
+  }
+
+  const DATA: Item[] = [
+    { id: 'group', name: 'group', children: [{ id: 'child', name: 'child' }] },
+    { id: 'single', name: 'single' },
+  ];
+
+  function renderTable(): void {
+    render(Table<Item>, {
+      kind: 'indent-children-test',
+      data: DATA,
+      columns: [
+        new Column<Item, string>('Id', {
+          renderMapping: (item): string => `id-${item.id}`,
+          renderer: SimpleColumn,
+        }),
+        new Column<Item, string>('Name', {
+          renderMapping: (item): string => item.name,
+          renderer: SimpleColumn,
+        }),
+        new Column<Item, string>('Status', {
+          align: 'center',
+          renderMapping: (item): string => `status-${item.id}`,
+          renderer: SimpleColumn,
+        }),
+      ],
+      row: new Row<Item, Item>({
+        selectable: (): boolean => true,
+        children: (item): Item[] => item.children ?? [],
+      }),
+      key: (item): string => item.id,
+    });
+  }
+
+  function getCell(rowName: string, text: string): Element {
+    const row = screen.getByRole('row', { name: rowName });
+    const cell = within(row).getByText(text).closest('[role="cell"]');
+    assert(cell);
+    return cell;
+  }
+
+  test('indents the Name column of child rows', () => {
+    renderTable();
+
+    expect(getCell('child', 'child')).toHaveClass('pl-4');
+    expect(getCell('child', 'id-child')).not.toHaveClass('pl-4');
+    expect(getCell('child', 'status-child')).not.toHaveClass('pl-4');
+    expect(getCell('group', 'group')).not.toHaveClass('pl-4');
+    expect(getCell('single', 'single')).not.toHaveClass('pl-4');
   });
 });
