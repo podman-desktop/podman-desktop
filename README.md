@@ -23,13 +23,16 @@
 
 - [**Overview**](#overview)
 - [**Download**](#download)
-- [**Features**](#download)
+- [**Usage**](#usage)
+- [**Development**](#development)
+- [**Features**](#features)
 - [**Join Our Early Adopter Program (Optional)**](#join-our-early-adopter-program-optional)
 - [**Roadmap**](#roadmap)
 - [**Contributing**](#contributing)
 - [**Communication**](#communication)
-- [**Code of Conduct**](#code-of-conduct)
 - [**Share your Feedback**](#share-your-feedback)
+- [**Code of Conduct**](#code-of-conduct)
+- [**Testing**](#testing)
 - [**License**](#license)
 
 ## Overview
@@ -40,7 +43,7 @@ Podman Desktop installs, configures, and keeps Podman up to date on your local e
 
 Podman Desktop supports [multiple container engines](#multiple-container-engine-support), and extends its capabilities through [extensions](https://podman-desktop.io/extensions)!
 
-## Installation
+## Download
 
 Download from [podman-desktop.io/downloads](https://podman-desktop.io/downloads).
 
