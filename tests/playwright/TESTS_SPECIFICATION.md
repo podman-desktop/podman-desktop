@@ -60,6 +60,11 @@ This does not isolate Podman resources, host CLI installations, registry auth,
 or system managed-configuration files. The real-home installation spec opts
 out of this redirection.
 
+On Linux, the seeded settings also set `podman.linux.socketWaitTimeout` to 30
+seconds, because CI runners can be slow to start `podman system service`.
+`customSettings` in `RunnerOptions` can override it; other platforms keep the
+extension default (5 seconds).
+
 ### Execution and selection
 
 Install dependencies and build once with `pnpm test:e2e:build`; `:run` and

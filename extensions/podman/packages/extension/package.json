@@ -80,6 +80,14 @@
           "default": "",
           "description": "Custom path to Podman binary (Default is blank)"
         },
+        "podman.linux.socketWaitTimeout": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 300,
+          "description": "Time in seconds to wait for the Podman socket to be created when starting the Podman service",
+          "when": "isLinux"
+        },
         "podman.system.connections.remote": {
           "type": "boolean",
           "default": false,
