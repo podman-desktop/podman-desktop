@@ -21,8 +21,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 // to use vi.spyOn(os, methodName)
 import * as os from 'node:os';
 
+import type { RunError, RunResult } from '@podman-desktop/api';
 import { commands, env, window } from '@podman-desktop/api';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { getJSONMachineList } from '/@/extension';
+import type { MachineJSONListOutput } from '/@/types';
+import { execPodman } from '/@/utils/util';
 
 import type { DefaultRegistryLoader } from './default-registry-loader';
 import type { RegistryConfigurationFile } from './registry-configuration';
@@ -40,6 +45,7 @@ vi.mock(import('node:os'), async () => {
   };
 });
 vi.mock(import('/@/extension'));
+vi.mock(import('/@/utils/util'), async importOriginal => ({ ...(await importOriginal()), execPodman: vi.fn() }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -191,6 +197,105 @@ describe('saveRegistriesConfContent', async () => {
       ),
       'utf-8',
     );
+  });
+});
+
+describe('checkRegistryConfFileExistsInVm', () => {
+  const MACHINE_LIST: MachineJSONListOutput = {
+    list: [
+      {
+        Name: 'podman-machine-default',
+        CPUs: 2,
+        Memory: '2147483648',
+        DiskSize: '107374182400',
+        Running: true,
+        Starting: false,
+        Default: true,
+        VMType: 'applehv',
+        Port: 52617,
+        RemoteUsername: 'core',
+        IdentityPath: '/fake/identity',
+      },
+    ],
+    error: '',
+  };
+
+  const NOT_MOUNTED_MESSAGE =
+    'The registries configuration file is not mounted in the Podman VM podman-machine-default';
+
+  function createRunResult(stdout: string): RunResult {
+    return { command: 'podman', stdout, stderr: '' };
+  }
+
+  function createRunError(exitCode: number, stderr: string): RunError {
+    return Object.assign(new Error(`Command execution failed with exit code ${exitCode}`), {
+      exitCode,
+      command: 'podman',
+      stdout: '',
+      stderr,
+      cancelled: false,
+      killed: false,
+    });
+  }
+
+  const MISSING_FOLDER_ERROR = createRunError(
+    1,
+    'find: ‘/etc/containers/registries.conf.d/’: No such file or directory',
+  );
+
+  beforeEach(() => {
+    vi.mocked(env).isMac = true;
+    vi.spyOn(console, 'warn').mockReturnValue(undefined);
+    vi.spyOn(console, 'debug').mockReturnValue(undefined);
+    vi.mocked(getJSONMachineList).mockResolvedValue(MACHINE_LIST);
+  });
+
+  test('returns true when the symlink is found in the VM', async () => {
+    vi.mocked(execPodman).mockResolvedValue(
+      createRunResult('/etc/containers/registries.conf.d/999-podman-machine.conf'),
+    );
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).resolves.toBe(true);
+    expect(window.showErrorMessage).not.toBeCalled();
+  });
+
+  test('shows the not mounted error when the symlink is not found in the VM', async () => {
+    vi.mocked(execPodman).mockResolvedValue(createRunResult(''));
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).resolves.toBe(false);
+    expect(window.showErrorMessage).toBeCalledWith(expect.stringContaining(NOT_MOUNTED_MESSAGE));
+  });
+
+  test('shows the not mounted error when the registries.conf.d folder does not exist in the VM', async () => {
+    vi.mocked(execPodman).mockRejectedValue(MISSING_FOLDER_ERROR);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).resolves.toBe(false);
+    expect(window.showErrorMessage).toBeCalledWith(expect.stringContaining(NOT_MOUNTED_MESSAGE));
+    // the original error is kept in the logs
+    expect(console.debug).toBeCalledWith(expect.stringContaining('podman-machine-default'), MISSING_FOLDER_ERROR);
+  });
+
+  test('only logs to the console when the folder does not exist and the popup is disabled', async () => {
+    vi.mocked(execPodman).mockRejectedValue(MISSING_FOLDER_ERROR);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(false)).resolves.toBe(false);
+    expect(console.warn).toBeCalledWith(expect.stringContaining(NOT_MOUNTED_MESSAGE));
+    expect(window.showErrorMessage).not.toBeCalled();
+  });
+
+  test.each([
+    { name: 'the connection is refused', stderr: 'ssh: connect to host localhost port 52617: Connection refused' },
+    {
+      name: 'the identity file is missing',
+      stderr:
+        'Warning: Identity file /fake/identity not accessible: No such file or directory.\nssh: connect to host localhost port 52617: Connection refused',
+    },
+  ])('rethrows the ssh error when $name', async ({ stderr }) => {
+    const error = createRunError(255, stderr);
+    vi.mocked(execPodman).mockRejectedValue(error);
+
+    await expect(registryConfiguration.checkRegistryConfFileExistsInVm(true)).rejects.toBe(error);
+    expect(window.showErrorMessage).not.toBeCalled();
   });
 });
 
