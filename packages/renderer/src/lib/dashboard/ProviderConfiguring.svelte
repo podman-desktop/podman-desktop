@@ -27,7 +27,7 @@ let initializeError: string | undefined = $state();
 let preflightChecks: CheckStatus[] = $state([]);
 
 let logsXtermDiv: HTMLDivElement;
-let logsTerminal;
+let logsTerminal: Terminal;
 
 // Terminal resize
 let resizeObserver: ResizeObserver;
@@ -102,6 +102,7 @@ onDestroy(() => {
   window.removeEventListener('resize', resizeHandler);
   // Cleanup the observer on destroy
   resizeObserver?.disconnect();
+  logsTerminal?.dispose();
 });
 </script>
 

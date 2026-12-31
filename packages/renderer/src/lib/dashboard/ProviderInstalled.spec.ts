@@ -36,6 +36,7 @@ import { providerInfos } from '/@/stores/providers';
 import { verifyStatus } from './ProviderStatusTestHelper.spec';
 
 vi.mock(import('@xterm/xterm'));
+vi.mock(import('@xterm/addon-fit'));
 
 class InitializationContextImpl {
   #promise: unknown;
@@ -415,23 +416,22 @@ test.each([
 );
 
 test('resize listener is removed when the component is destroyed', async () => {
-  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
   const initializationContext: InitializationContext = { mode: InitializeAndStartMode };
   const { unmount } = render(ProviderInstalled, { provider, initializationContext });
   await vi.waitFor(() => expect(Terminal.prototype.open).toHaveBeenCalled());
 
-  fitSpy.mockClear();
+  vi.mocked(FitAddon.prototype.fit).mockClear();
   window.dispatchEvent(new Event('resize'));
-  expect(fitSpy).toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).toHaveBeenCalled();
 
   unmount();
-  fitSpy.mockClear();
+  expect(Terminal.prototype.dispose).toHaveBeenCalled();
+  vi.mocked(FitAddon.prototype.fit).mockClear();
   window.dispatchEvent(new Event('resize'));
-  expect(fitSpy).not.toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).not.toHaveBeenCalled();
 });
 
 test('terminal is not set up when destroyed before the configuration is loaded', async () => {
-  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
   const { promise, resolve } = Promise.withResolvers<number | undefined>();
   vi.mocked(window.getConfigurationValue).mockReturnValue(promise);
   const initializationContext: InitializationContext = { mode: InitializeAndStartMode };
@@ -444,5 +444,5 @@ test('terminal is not set up when destroyed before the configuration is loaded',
 
   window.dispatchEvent(new Event('resize'));
   expect(Terminal).not.toHaveBeenCalled();
-  expect(fitSpy).not.toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).not.toHaveBeenCalled();
 });

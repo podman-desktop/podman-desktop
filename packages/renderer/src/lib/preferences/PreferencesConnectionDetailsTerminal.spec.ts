@@ -38,6 +38,51 @@ const shellInProviderConnectionResizeMock = vi.fn();
 const shellInProviderConnectionCloseMock = vi.fn();
 const receiveEndCallbackMock = vi.fn();
 
+vi.mock(import('@xterm/addon-fit'));
+
+const providerFixture: ProviderInfo = {
+  internalId: 'myInternalProvider',
+  id: 'myProvider',
+  extensionId: '',
+  name: 'myProvider',
+  containerConnections: [],
+  kubernetesConnections: [],
+  vmConnections: [],
+  status: 'started',
+  canStart: false,
+  canStop: false,
+  containerProviderConnectionCreation: false,
+  containerProviderConnectionInitialization: false,
+  kubernetesProviderConnectionCreation: false,
+  kubernetesProviderConnectionInitialization: false,
+  vmProviderConnectionCreation: false,
+  vmProviderConnectionInitialization: false,
+  links: [],
+  detectionChecks: [],
+  warnings: [],
+  images: {},
+  installationSupport: false,
+  cleanupSupport: false,
+};
+
+function createConnectionInfoFixture(): ProviderContainerConnectionInfo {
+  return {
+    connectionType: 'container',
+    name: 'myConnection',
+    displayName: 'myConnection',
+    status: 'started',
+    endpoint: {
+      socketPath: '/socket/path',
+    },
+    canStart: false,
+    canStop: false,
+    canRestart: false,
+    canEdit: false,
+    canDelete: false,
+    type: 'podman',
+  };
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   getConfigurationValueMock.mockImplementation((key: string) => {
@@ -257,34 +302,34 @@ test('terminal active/ restarts connection after stopping and starting a provide
 });
 
 test('resize listener is removed when the terminal is destroyed', async () => {
-  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
-  const provider = { id: 'myProvider', internalId: 'myInternalProvider', status: 'started' } as unknown as ProviderInfo;
-  const connectionInfo = { name: 'myConnection', status: 'started' } as unknown as ProviderContainerConnectionInfo;
   shellInProviderConnectionMock.mockResolvedValue(12345);
   shellInProviderConnectionResizeMock.mockResolvedValue(undefined);
   shellInProviderConnectionCloseMock.mockResolvedValue(undefined);
 
-  const renderObject = render(PreferencesConnectionDetailsTerminal, { provider, connectionInfo });
+  const renderObject = render(PreferencesConnectionDetailsTerminal, {
+    provider: providerFixture,
+    connectionInfo: createConnectionInfoFixture(),
+  });
   await waitFor(() => expect(shellInProviderConnectionResizeMock).toHaveBeenCalled());
 
-  fitSpy.mockClear();
+  vi.mocked(FitAddon.prototype.fit).mockClear();
   window.dispatchEvent(new Event('resize'));
-  expect(fitSpy).toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).toHaveBeenCalled();
 
   renderObject.unmount();
-  fitSpy.mockClear();
+  vi.mocked(FitAddon.prototype.fit).mockClear();
   window.dispatchEvent(new Event('resize'));
-  expect(fitSpy).not.toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).not.toHaveBeenCalled();
 });
 
 test('terminal is not set up when destroyed before the configuration is loaded', async () => {
-  const fitSpy = vi.spyOn(FitAddon.prototype, 'fit').mockReturnValue(undefined);
-  const provider = { id: 'myProvider', internalId: 'otherProvider', status: 'started' } as unknown as ProviderInfo;
-  const connectionInfo = { name: 'myConnection', status: 'started' } as unknown as ProviderContainerConnectionInfo;
   const { promise, resolve } = Promise.withResolvers<number | undefined>();
   getConfigurationValueMock.mockReturnValue(promise);
 
-  const renderObject = render(PreferencesConnectionDetailsTerminal, { provider, connectionInfo });
+  const renderObject = render(PreferencesConnectionDetailsTerminal, {
+    provider: { ...providerFixture, internalId: 'otherProvider' },
+    connectionInfo: createConnectionInfoFixture(),
+  });
   await waitFor(() => expect(getConfigurationValueMock).toHaveBeenCalled());
 
   renderObject.unmount();
@@ -292,7 +337,92 @@ test('terminal is not set up when destroyed before the configuration is loaded',
   await waitFor(() => expect(getConfigurationValueMock).toHaveBeenCalledTimes(3));
 
   window.dispatchEvent(new Event('resize'));
-  expect(fitSpy).not.toHaveBeenCalled();
+  expect(FitAddon.prototype.fit).not.toHaveBeenCalled();
   expect(shellInProviderConnectionMock).not.toHaveBeenCalled();
   expect(get(providerTerminals).some(terminal => terminal.providerInternalId === 'otherProvider')).toBeFalsy();
+});
+
+test('shell session is closed when the terminal is destroyed while it is opening', async () => {
+  const { promise, resolve } = Promise.withResolvers<number>();
+  shellInProviderConnectionMock.mockReturnValue(promise);
+  shellInProviderConnectionResizeMock.mockResolvedValue(undefined);
+  shellInProviderConnectionCloseMock.mockResolvedValue(undefined);
+
+  const renderObject = render(PreferencesConnectionDetailsTerminal, {
+    provider: providerFixture,
+    connectionInfo: createConnectionInfoFixture(),
+  });
+  await waitFor(() => expect(shellInProviderConnectionMock).toHaveBeenCalled());
+
+  renderObject.unmount();
+  resolve(12345);
+
+  await waitFor(() => expect(shellInProviderConnectionCloseMock).toHaveBeenCalledWith(12345));
+});
+
+test('shell session is not reopened when it ends after the terminal is destroyed', async () => {
+  let onEndCallback: () => void = () => {};
+  shellInProviderConnectionMock.mockImplementation(
+    (
+      _providerId: string,
+      _providerConnectionInfo: ProviderContainerConnectionInfo,
+      _onData: (data: string) => void,
+      _onError: (error: string) => void,
+      onEnd: () => void,
+    ) => {
+      onEndCallback = onEnd;
+      return Promise.resolve(12345);
+    },
+  );
+  shellInProviderConnectionResizeMock.mockResolvedValue(undefined);
+  shellInProviderConnectionCloseMock.mockResolvedValue(undefined);
+
+  const renderObject = render(PreferencesConnectionDetailsTerminal, {
+    provider: providerFixture,
+    connectionInfo: createConnectionInfoFixture(),
+  });
+  await waitFor(() => expect(shellInProviderConnectionResizeMock).toHaveBeenCalled());
+
+  renderObject.unmount();
+  // closing the session on destroy ends it
+  onEndCallback();
+  await new Promise(resolveTimeout => setTimeout(resolveTimeout, 0));
+
+  expect(shellInProviderConnectionMock).toHaveBeenCalledOnce();
+});
+
+test('reopened shell session is closed when the terminal is destroyed while it is reopening', async () => {
+  let onEndCallback: () => void = () => {};
+  const { promise: reopenPromise, resolve: resolveReopen } = Promise.withResolvers<number>();
+  shellInProviderConnectionMock
+    .mockImplementationOnce(
+      (
+        _providerId: string,
+        _providerConnectionInfo: ProviderContainerConnectionInfo,
+        _onData: (data: string) => void,
+        _onError: (error: string) => void,
+        onEnd: () => void,
+      ) => {
+        onEndCallback = onEnd;
+        return Promise.resolve(12345);
+      },
+    )
+    .mockReturnValueOnce(reopenPromise);
+  shellInProviderConnectionResizeMock.mockResolvedValue(undefined);
+  shellInProviderConnectionCloseMock.mockResolvedValue(undefined);
+
+  const renderObject = render(PreferencesConnectionDetailsTerminal, {
+    provider: providerFixture,
+    connectionInfo: createConnectionInfoFixture(),
+  });
+  await waitFor(() => expect(shellInProviderConnectionResizeMock).toHaveBeenCalled());
+
+  // the shell ends while the terminal is shown, so it is reopened
+  onEndCallback();
+  await waitFor(() => expect(shellInProviderConnectionMock).toHaveBeenCalledTimes(2));
+
+  renderObject.unmount();
+  resolveReopen(67890);
+
+  await waitFor(() => expect(shellInProviderConnectionCloseMock).toHaveBeenCalledWith(67890));
 });

@@ -53,7 +53,7 @@ function receiveDataCallback(data: string): void {
 
 function receiveEndCallback(): void {
   // need to reopen a new terminal
-  if (sendCallbackId) {
+  if (sendCallbackId && !destroyed) {
     window
       .shellInProviderConnectionClose(sendCallbackId)
       .then(() => {
@@ -66,6 +66,15 @@ function receiveEndCallback(): void {
             receiveEndCallback,
           )
           .then(id => {
+            // component destroyed while the shell session was reopening
+            if (destroyed) {
+              window
+                .shellInProviderConnectionClose(id)
+                .catch((err: unknown) =>
+                  console.log(`Error closing shell connection for provider ${connectionInfo.name}`, err),
+                );
+              return;
+            }
             sendCallbackId = id;
             terminalOnDataListener?.dispose();
             terminalOnDataListener = shellTerminal?.onData((data: string) => {
@@ -107,6 +116,13 @@ async function executeShellIntoProviderConnection(): Promise<void> {
   };
 
   await window.shellInProviderConnectionResize(callbackId, dimensions);
+
+  // component destroyed while the shell session was opening
+  if (destroyed) {
+    await window.shellInProviderConnectionClose(callbackId);
+    return;
+  }
+
   // disposes of the old callbackId onData listener
   terminalOnDataListener?.dispose();
   // pass data from xterm to provider

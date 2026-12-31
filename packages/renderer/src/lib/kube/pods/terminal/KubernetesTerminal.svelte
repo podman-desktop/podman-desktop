@@ -72,6 +72,9 @@ onDestroy(() => {
 });
 
 function reconnect(): void {
+  if (destroyed) {
+    return;
+  }
   window
     .kubernetesExec(
       podName,

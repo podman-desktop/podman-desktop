@@ -169,6 +169,7 @@ onDestroy(() => {
   window.removeEventListener('resize', resizeHandler);
   // Cleanup the observer on destroy
   resizeObserver?.disconnect();
+  logsTerminal?.dispose();
 });
 
 function updateOptionsMenu(visible: boolean): void {
