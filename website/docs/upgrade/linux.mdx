@@ -1,0 +1,23 @@
+---
+sidebar_position: 4
+title: Upgrade on Linux
+description: Upgrade Podman Desktop on Linux via Flatpak or your package manager.
+tags: [podman-desktop, upgrade, linux]
+keywords: [podman desktop, upgrade, linux, flatpak]
+---
+
+# Upgrade on Linux
+
+On Linux the in-app updater does not run.
+
+## Upgrading a standard installation
+
+Update Podman Desktop with your package manager. For the Flathub package:
+
+```shell-session
+$ flatpak update --user io.podman_desktop.PodmanDesktop
+```
+
+See [Installing Podman Desktop on Linux](/docs/installation/linux-install) for the installation methods.
+
+There is no air-gapped installer for Linux. To work offline, fetch required images on a connected machine, save them as `.tar` files, and load them on the air-gapped host.

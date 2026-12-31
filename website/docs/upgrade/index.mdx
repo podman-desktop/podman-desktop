@@ -1,0 +1,32 @@
+---
+sidebar_position: 3
+title: Upgrade Podman Desktop
+description: How Podman Desktop upgrades work, what controls that behavior, and how to upgrade on each platform.
+tags: [podman-desktop, upgrade, upgrading]
+keywords: [podman desktop, upgrade, upgrading, appUpdate, managed configuration]
+---
+
+# Upgrade Podman Desktop
+
+Podman Desktop can update the application in place on macOS and Windows. On Linux, the in-app updater does not run.
+
+## How automatic upgrades work in a connected environment
+
+On macOS and Windows, Podman Desktop checks for application updates at startup and then every 12 hours. The check compares the installed version with the latest release on GitHub Releases, or with `product.update.url` if set in `product.json`. The application never downloads an update without your confirmation.
+
+When a newer version is available, Podman Desktop displays the **Update Podman Desktop?** dialog with options to update now, view what's new, or postpone the update.
+
+If you select **Don't show again**, Podman Desktop sets `preferences.update.reminder` to `never` and no longer shows the dialog at startup. The **Version** entry in the status bar shows a warning-triangle icon when an update is available.
+
+You can control whether checks run at all with `preferences.update.appUpdate` (boolean, default `true`). When set to `false`, Podman Desktop does not check for application updates and hides the update entry. Restart Podman Desktop after changing this setting so the change takes effect. See [Settings reference](/docs/configuration/settings-reference) for the full list of settings.
+
+:::note
+This check requires internet access. On a host with no network connection, Podman Desktop cannot reach GitHub Releases and no update dialog is shown. This is expected for fully offline hosts. The updater runs identically for standard and air-gapped variants. It is the host network, not the installer variant, that determines whether a check succeeds.
+:::
+
+## Upgrades per platform
+
+- [Upgrade on Windows](/docs/upgrade/windows): in-app updater, manual installer path
+- [Upgrade on macOS](/docs/upgrade/macos): in-app updater, manual installer path, per-architecture note
+- [Upgrade on Linux](/docs/upgrade/linux): Flatpak and package manager, no in-app updater
+- [Upgrades in air-gapped environments](/docs/upgrade/airgapped): standard-variant replacement, no air-gap to air-gap path, disabling via managed configuration

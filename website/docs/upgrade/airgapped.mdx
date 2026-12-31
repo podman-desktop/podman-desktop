@@ -1,0 +1,120 @@
+---
+sidebar_position: 5
+title: Upgrades in air-gapped environments
+description: What happens when you update Podman Desktop from an air-gapped installation, its limitations, and how to disable in-app updates.
+tags: [podman-desktop, upgrade, airgap, air-gapped]
+keywords: [podman desktop, upgrade, airgap, air-gapped, appUpdate, managed configuration]
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Upgrade in air-gapped environments
+
+## Upgrading from an air-gapped installation
+
+An in-app update from an air-gapped installation applies the **standard, non-air-gapped variant**. The standard variant does not bundle the Podman machine base image, so that image is no longer available after the update.
+
+There is no in-app path from one air-gapped variant to a newer air-gapped variant.
+
+### Manually upgrading an air-gapped installation
+
+To stay on the air-gapped variant, download the newer **Air-gapped** installer on a connected machine, transfer it, and install it on the air-gapped host.
+
+<Tabs groupId="operating-systems">
+<TabItem value="windows" label="Windows">
+
+1. On a connected machine, download the **Air-gapped x64** or **Air-gapped arm64** installer from the Downloads page.
+
+2. Transfer the installer to the air-gapped Windows host on trusted media.
+
+3. Run the installer and follow the prompts. See [Installing Podman Desktop on Windows](/docs/installation/windows-install) for the standard steps, which also apply to the air-gapped installer.
+
+4. Verify the upgrade by creating a Podman machine from the dashboard. The machine should be created without network access.
+
+</TabItem>
+<TabItem value="mac" label="macOS">
+
+1. On a connected machine, download the **Air-gapped Intel** or **Air-gapped Apple silicon** installer from the Downloads page. There is no universal build because the air-gapped artifact exceeds 2 GB, so choose the installer that matches your Mac.
+
+2. Transfer the installer to the air-gapped macOS host on trusted media.
+
+3. Open the `.dmg` file and drag Podman Desktop to Applications. See [Installing Podman Desktop on macOS](/docs/installation/macos-install) for the standard steps.
+
+4. Verify the upgrade by creating a Podman machine from the dashboard. The machine should be created without network access.
+
+</TabItem>
+<TabItem value="linux" label="Linux">
+
+There is no air-gapped installer for Linux. For Linux hosts, use the standard installation methods described in [Installing Podman Desktop on Linux](/docs/installation/linux-install). To prepare a Linux host for offline use, fetch required images on a connected machine, save them as `.tar` files, and load them on the air-gapped host.
+
+</TabItem>
+</Tabs>
+
+:::warning
+If you accept an in-app update while running an air-gapped installation, the installation will become the standard variant and the previously bundled base image will no longer be available. On a host with no internet access, a subsequent `podman machine init` would then need to fetch that image from the network and fail. To prevent this, disable in-app updates for air-gapped deployments.
+:::
+
+## Limitations and known issues
+
+- **No air-gapped to air-gapped in-app update.** In-app updates always move an air-gapped installation to the standard build. Use the manual installer path above.
+- **Bundled base image is lost after an in-app update.** The standard build does not include it. This is the only air-gapped behavior with a silent failure mode. The application does not warn that the next machine creation may require network access.
+- **Compose and kubectl are downloaded, not bundled.** These extensions download their CLI binaries from GitHub and dl.k8s.io at first use. Their CLI binaries are not bundled in the air-gapped artifact. Obtain them separately for offline use if needed.
+- **No Linux air-gapped build.** There is no in-app update on Linux regardless of variant.
+- **macOS is per-architecture only.** There is no universal air-gapped build because the artifact exceeds 2 GB. Choose the installer that matches your Mac (Intel or Apple silicon).
+- **On Windows, the bundled image applies only to WSL.** Hyper-V machines do not use the bundled Podman machine image and can require network access.
+
+## Disabling automatic updates for air-gapped deployments
+
+As an administrator you can enforce `preferences.update.appUpdate` for all users with managed configuration. The application reads `default-settings.json` for initial values and `locked.json` for keys that users cannot change.
+
+1. Create the two managed files:
+
+   ```json title="default-settings.json"
+   {
+     "preferences.update.appUpdate": false
+   }
+   ```
+
+   ```json title="locked.json"
+   {
+     "locked": ["preferences.update.appUpdate"]
+   }
+   ```
+
+   Restart Podman Desktop after changing this setting so the change takes effect.
+
+2. Place them in the managed locations for your operating system. See [File locations](/docs/configuration/managed-configuration#file-locations) for details.
+
+<Tabs groupId="operating-systems">
+<TabItem value="linux" label="Linux">
+
+- `default-settings.json` location: `/usr/share/podman-desktop/default-settings.json`
+- `locked.json` location: `/usr/share/podman-desktop/locked.json`
+
+</TabItem>
+<TabItem value="mac" label="macOS">
+
+- `default-settings.json` location: `/Library/Application Support/io.podman_desktop.PodmanDesktop/default-settings.json`
+- `locked.json` location: `/Library/Application Support/io.podman_desktop.PodmanDesktop/locked.json`
+
+You can also set the same keys via MDM preference plists. See [macOS preference locations](/docs/configuration/managed-configuration-macos#preference-domain-and-locations).
+
+</TabItem>
+<TabItem value="win" label="Windows">
+
+- `default-settings.json` location: `%PROGRAMDATA%\Podman Desktop\default-settings.json`
+- `locked.json` location: `%PROGRAMDATA%\Podman Desktop\locked.json`
+
+</TabItem>
+</Tabs>
+
+3. Deploy the files with your endpoint management solution.
+
+Verification: restart Podman Desktop, open **Help > Troubleshooting > Logs** and look for `[Managed-by]: Loaded managed …`, confirm the setting appears as locked in **Settings > Preferences**, and confirm no update prompt appears at startup.
+
+## Additional resources
+
+- [Air-gapped installation](/docs/installation/airgapped-install) · [Installation overview](/docs/installation)
+- [Configuring a managed user environment](/docs/configuration/managed-configuration) · [Settings reference](/docs/configuration/settings-reference)
+- For the discussion that led to this page, see [#18189](https://github.com/podman-desktop/podman-desktop/issues/18189). The proposal to default air-gapped builds to `appUpdate=false` was declined. Documentation is the agreed resolution.

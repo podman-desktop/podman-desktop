@@ -1,0 +1,23 @@
+---
+sidebar_position: 2
+title: Upgrade on Windows
+description: Upgrade Podman Desktop on Windows, including in-app updates and manual installation.
+tags: [podman-desktop, upgrade, windows]
+keywords: [podman desktop, upgrade, windows, air-gapped]
+---
+
+# Upgrade on Windows
+
+On Windows, Podman Desktop checks for updates at startup and then every 12 hours. See [Upgrade Podman Desktop](/docs/upgrade) for the general behavior and dialog options.
+
+## Upgrading a standard installation
+
+When the **Update Podman Desktop?** dialog appears, select **Update now** to download and install the update. The application will prompt you to restart to apply it.
+
+If an update has already been detected, you can access it from the **Version** entry in the status bar. To suppress the startup prompt, select **Don't show again** in the **Later** menu, which sets `preferences.update.reminder` to `never`.
+
+Alternatively, download the latest Windows installer from the Downloads page and run it. The installer updates the existing installation.
+
+## Upgrading an air-gapped installation
+
+An in-app update from an air-gapped installation applies the standard variant. See [Upgrades in air-gapped environments](/docs/upgrade/airgapped) for the consequence and the manual air-gapped installer path. To prevent the in-app update, disable it via managed configuration as described there.
