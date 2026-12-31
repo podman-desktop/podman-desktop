@@ -60,3 +60,15 @@ suite('Guide card', () => {
     });
   });
 });
+
+test.each([
+  { enhanced: false, bg: 'bg-(--pd-content-card-carousel-card-bg)' },
+  { enhanced: true, bg: 'bg-(--pd-content-card-inner-bg)' },
+])('enhanced=$enhanced uses $bg', ({ enhanced, bg }) => {
+  render(GuideCard, {
+    guide: { id: 'id', url: 'url', title: 'title', description: 'description', categories: [], icon: 'icon' },
+    enhanced,
+  });
+
+  expect(screen.getByText('title').closest('.rounded-lg')).toHaveClass(bg);
+});

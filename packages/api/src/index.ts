@@ -80,6 +80,7 @@ export * from './prefered-registries-info.js';
 export * from './provider-info.js';
 export * from './proxy.js';
 export * from './pull-event.js';
+export * from './release-notes-banner-settings.js';
 export * from './release-notes-info.js';
 export * from './search-option.js';
 export * from './secret-info.js';
