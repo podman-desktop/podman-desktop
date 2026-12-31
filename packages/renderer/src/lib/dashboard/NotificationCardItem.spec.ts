@@ -164,3 +164,32 @@ test('Test notification with custom icon, custom color', () => {
   // check top border
   expect(screen.getByRole('region', { name: 'id: 1' })).toHaveClass('border-[var(--pd-state-error)]');
 });
+
+test('Expect a plain text body to not be rendered as markdown or HTML', () => {
+  const body = '**bold** <button data-command="my.command">Run</button> :button[Execute]{command=my.command}';
+  render(NotificationCardItem, {
+    notification: { id: 1, extensionId: 'extension', title: 'title', body, type: 'info', plainTextBody: true },
+  });
+
+  expect(screen.getByLabelText('Notification description').textContent?.trim()).toEqual(body);
+  expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Execute' })).not.toBeInTheDocument();
+});
+
+test('Expect the notification link to be opened externally', async () => {
+  const openExternalMock = vi.fn();
+  Object.defineProperty(window, 'openExternal', { value: openExternalMock });
+  render(NotificationCardItem, {
+    notification: {
+      id: 1,
+      extensionId: 'extension',
+      title: 'title',
+      type: 'info',
+      link: { title: 'Read more', url: 'https://example.com/advisory' },
+    },
+  });
+
+  await fireEvent.click(screen.getByRole('link', { name: 'Read more' }));
+
+  expect(openExternalMock).toHaveBeenCalledWith('https://example.com/advisory');
+});

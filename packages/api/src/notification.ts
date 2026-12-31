@@ -41,6 +41,10 @@ export interface NotificationCardOptions extends NotificationInfo {
   icon?: IconDefinition | Component | string;
   // icon color for custom icon
   iconColor?: string;
+  // display the body as is instead of rendering it as markdown, to be used for untrusted content
+  plainTextBody?: boolean;
+  // link opened in the external browser, displayed below the body
+  link?: { title: string; url: string };
 }
 
 export interface NotificationCard extends NotificationCardOptions {

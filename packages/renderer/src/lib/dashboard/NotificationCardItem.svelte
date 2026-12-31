@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { NotificationCard } from '@desktop-framework/api';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { Link } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import Markdown from '/@/lib/markdown/Markdown.svelte';
@@ -29,6 +30,10 @@ const notificationStyleMap = {
 };
 
 const notificationStyle = $derived(notificationStyleMap[notification.type]);
+
+async function openLink(url: string): Promise<void> {
+  await window.openExternal(url);
+}
 </script>
 
 <div
@@ -51,8 +56,17 @@ const notificationStyle = $derived(notificationStyleMap[notification.type]);
       </div>
       {#if notification.body}
         <span aria-label="Notification description">
-          <Markdown markdown={notification.body} />
+          {#if notification.plainTextBody}
+            <p class="text-sm whitespace-pre-line">{notification.body}</p>
+          {:else}
+            <Markdown markdown={notification.body} />
+          {/if}
         </span>
+      {/if}
+      {#if notification.link}
+        <div class="text-sm">
+          <Link onclick={openLink.bind(undefined, notification.link.url)}>{notification.link.title}</Link>
+        </div>
       {/if}
     </div>
     {#if notification.markdownActions}

@@ -28,6 +28,9 @@
   "catalog": {
     "default": "https://registry.podman-desktop.io/api/extensions.json"
   },
+  "notifications": {
+    "url": ""
+  },
   "extensions": {
     "remote": [],
     "developmentDocumentation": "https://podman-desktop.io/docs/extensions/developing"

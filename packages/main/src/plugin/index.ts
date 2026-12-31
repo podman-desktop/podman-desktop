@@ -200,6 +200,7 @@ import { Context } from './context/context.js';
 import { ContributionManager } from './contribution-manager.js';
 import { CustomPickRegistry } from './custompick/custompick-registry.js';
 import { DashboardService } from './dashboard/dashboard-service.js';
+import { RemoteNotifications } from './dashboard/remote-notifications.js';
 import { DefaultConfiguration } from './default-configuration.js';
 import { DialogRegistry } from './dialog-registry.js';
 import { Directories } from './directories.js';
@@ -767,6 +768,10 @@ export class PluginSystem {
     container.bind<ExtensionsCatalog>(ExtensionsCatalog).toSelf().inSingletonScope();
     const extensionsCatalog = container.get<ExtensionsCatalog>(ExtensionsCatalog);
     extensionsCatalog.init();
+
+    container.bind<RemoteNotifications>(RemoteNotifications).toSelf().inSingletonScope();
+    const remoteNotifications = container.get<RemoteNotifications>(RemoteNotifications);
+    remoteNotifications.init();
 
     container.bind<DocumentationService>(DocumentationService).toSelf().inSingletonScope();
     const documentationService = container.get<DocumentationService>(DocumentationService);
@@ -3409,7 +3414,7 @@ export class PluginSystem {
     );
 
     ipcMainEvents.handle('notificationRegistry:removeNotification', async (_listener, id: number): Promise<void> => {
-      return notificationRegistry.removeNotificationById(id);
+      return notificationRegistry.dismissNotification(id);
     });
 
     ipcMainEvents.handle('notificationRegistry:clearNotificationsQueue', async (): Promise<void> => {
