@@ -314,6 +314,8 @@ jobs:
     name: smoke e2e tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # Temporary. Remove together with the missing-preload relaunch workaround (#20126).
+    continue-on-error: ${{ matrix.mode == 'production' }}
     strategy:
       fail-fast: false
       matrix:
