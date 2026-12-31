@@ -1,26 +1,31 @@
 {
-  "name": "@podman-desktop/storybook",
+  "name": "@podman-desktop/storybook-static",
   "version": "0.0.1",
+  "description": "Static build of the Podman Desktop UI components Storybook",
   "type": "module",
+  "repository": "https://github.com/podman-desktop/podman-desktop",
   "license": "Apache-2.0",
+  "publishConfig": {
+    "provenance": true,
+    "access": "public"
+  },
+  "files": [
+    "storybook-static/assets",
+    "storybook-static/sb-common-assets",
+    "storybook-static/iframe.html",
+    "storybook-static/index.json",
+    "storybook-static/vite-inject-mocker-entry.js"
+  ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "cross-env STORYBOOK_DISABLE_TELEMETRY=1 storybook build"
   },
-  "peerDependencies": {
-    "svelte": "^5.0.0",
-    "svelte-fa": "^4.0.0"
-  },
-  "dependencies": {
+  "devDependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
     "@fortawesome/free-regular-svg-icons": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@podman-desktop/ui-svelte": "workspace:*",
-    "eslint": "^10.17.0",
-    "svelte-fa": "^4.0.4"
-  },
-  "devDependencies": {
     "@storybook/addon-a11y": "^10.6.9",
     "@storybook/addon-docs": "^10.6.9",
     "@storybook/addon-links": "^10.6.9",
@@ -34,6 +39,7 @@
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "autoprefixer": "^10.7.1",
     "cross-env": "10.1.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-storybook": "11.1.0",
     "eslint-plugin-svelte": "^3.24.1",
     "postcss": "^8.5.35",
@@ -43,6 +49,7 @@
     "storybook": "^10.6.3",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
+    "svelte-fa": "^4.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "^8.4.6",
