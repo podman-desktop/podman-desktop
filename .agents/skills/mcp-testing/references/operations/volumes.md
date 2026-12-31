@@ -50,16 +50,15 @@
 | Name cell     | `[role="row"][aria-label="{volumeName}"] [role="cell"]:nth-child(4)`         |
 | Delete (row)  | `[role="row"][aria-label="{volumeName}"] button[aria-label="Delete Volume"]` |
 
-### CreateVolumePage
+### Create volume dialog
 
-| Element           | Selector                                       |
-| ----------------- | ---------------------------------------------- |
-| Heading           | `[role="heading"]:has-text("Create a volume")` |
-| Volume name input | `[aria-label="Volume Name"]`                   |
-| Create button     | `button:has-text("Create")`                    |
-| Done button       | `button:has-text("Done")`                      |
-| Close link        | `a:has-text("Close")`                          |
-| Close button      | `button:has-text("Close")`                     |
+| Element           | Selector                                                                 |
+| ----------------- | ------------------------------------------------------------------------ |
+| Dialog            | `[role="dialog"][aria-label="Create volume"]`                            |
+| Volume name input | `[role="dialog"][aria-label="Create volume"] [aria-label="Volume Name"]` |
+| Create button     | `[role="dialog"][aria-label="Create volume"] button:has-text("Create")`  |
+| Cancel button     | `[role="dialog"][aria-label="Create volume"] button:has-text("Cancel")`  |
+| Close button      | `[role="dialog"][aria-label="Create volume"] button[aria-label="Close"]` |
 
 ### VolumeDetailsPage
 
@@ -78,11 +77,10 @@
 1. Navigate: `click('nav[aria-label="AppNavigation"] a[aria-label="Volumes"]')`
 2. Wait for page: `wait('[role="region"][aria-label="volumes"] [role="heading"]')`
 3. Click Create: `click('[aria-label="additionalActions"] button:has-text("Create")')`
-4. Wait for create page: `wait('[role="heading"]:has-text("Create a volume")')`
-5. Fill name: `fill('[aria-label="Volume Name"]', '{volumeName}')`
-6. Click Create: `click('button:has-text("Create")')`
-7. Wait for Done: `wait('button:has-text("Done")')`
-8. Click Done: `click('button:has-text("Done")')`
+4. Wait for dialog: `wait('[role="dialog"][aria-label="Create volume"]')`
+5. Fill name: `fill('[role="dialog"][aria-label="Create volume"] [aria-label="Volume Name"]', '{volumeName}')`
+6. Click Create: `click('[role="dialog"][aria-label="Create volume"] button:has-text("Create")')`
+7. The dialog closes and the new volume appears in the list: `wait('[role="row"][aria-label="{volumeName}"]')`
 
 ### Open volume details
 

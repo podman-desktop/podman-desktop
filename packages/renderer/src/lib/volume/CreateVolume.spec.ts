@@ -21,6 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import type { ProviderInfo } from '@desktop-framework/api';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { providerInfos } from '/@/stores/providers';
@@ -35,22 +36,87 @@ beforeEach(() => {
 });
 
 const createButtonTitle = 'Create';
+const closeCallback = vi.fn<() => void>();
 
-test('Expect no create button with no providers', async () => {
+const podmanProvider = {
+  name: 'podman',
+  id: 'podman',
+  status: 'started',
+  internalId: 'podman-internal-id',
+  containerConnections: [
+    {
+      name: 'podman-machine-default',
+      status: 'started',
+    },
+  ],
+} as unknown as ProviderInfo;
+
+test('Expect disabled create button with no providers', async () => {
   providerInfos.set([]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
-  // no button
-  const createButton = screen.queryByRole('button', { name: createButtonTitle });
-  expect(createButton).not.toBeInTheDocument();
-
-  // expect empty screen
-  const emptyScreen = screen.getByText('No Container Engine');
-  expect(emptyScreen).toBeInTheDocument();
+  const createButton = screen.getByRole('button', { name: createButtonTitle });
+  expect(createButton).toBeDisabled();
 
   // expect that we never call
   expect(window.createVolume).not.toBeCalled();
+});
+
+test('Expect the dialog to be displayed with the name field focused', async () => {
+  providerInfos.set([podmanProvider]);
+
+  render(CreateVolume, { closeCallback });
+
+  screen.getByRole('dialog', { name: 'Create volume' });
+  expect(screen.getByRole('textbox', { name: 'Volume Name' })).toHaveFocus();
+});
+
+test.each([
+  {
+    closePath: 'the Cancel button',
+    close: (): Promise<unknown> => userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+  },
+  {
+    closePath: 'the X button',
+    close: (): Promise<unknown> => userEvent.click(screen.getByRole('button', { name: 'Close' })),
+  },
+  {
+    closePath: 'the Escape key',
+    close: (): Promise<unknown> => userEvent.keyboard('{Escape}'),
+  },
+])('Expect $closePath to close the dialog without creating a volume', async ({ close }) => {
+  providerInfos.set([podmanProvider]);
+
+  render(CreateVolume, { closeCallback });
+
+  await close();
+
+  expect(closeCallback).toHaveBeenCalledOnce();
+  expect(window.createVolume).not.toBeCalled();
+});
+
+test('Expect a backdrop click to keep the dialog open', async () => {
+  providerInfos.set([podmanProvider]);
+
+  render(CreateVolume, { closeCallback });
+
+  await userEvent.click(screen.getByLabelText('fade-bg'));
+
+  expect(closeCallback).not.toHaveBeenCalled();
+});
+
+test('Expect Enter in the name field to create the volume', async () => {
+  providerInfos.set([podmanProvider]);
+
+  render(CreateVolume, { closeCallback });
+
+  const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
+  await userEvent.type(nameInput, 'my-volume{Enter}');
+
+  expect(window.createVolume).toHaveBeenCalledWith(expect.objectContaining({ name: 'podman-machine-default' }), {
+    Name: 'my-volume',
+  });
 });
 
 test('Expect Create button is working', async () => {
@@ -69,7 +135,7 @@ test('Expect Create button is working', async () => {
     } as unknown as ProviderInfo,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const createButton = screen.getByRole('button', { name: createButtonTitle });
   expect(createButton).toBeInTheDocument();
@@ -98,7 +164,7 @@ test('Expect Create with a custom name', async () => {
     } as unknown as ProviderInfo,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const createButton = screen.getByRole('button', { name: createButtonTitle });
   expect(createButton).toBeInTheDocument();
@@ -146,7 +212,7 @@ test('Expect error message when volume creation fails', async () => {
     } as unknown as ProviderInfo,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'bad/name');
@@ -157,9 +223,104 @@ test('Expect error message when volume creation fails', async () => {
   const errorElement = screen.getByText(errorMessage);
   expect(errorElement).toBeInTheDocument();
 
-  // should not show the Done button on failure
-  const doneButton = screen.queryByRole('button', { name: 'Done' });
-  expect(doneButton).not.toBeInTheDocument();
+  // the error is linked to the name field and the dialog stays open
+  expect(nameInput).toHaveAccessibleDescription(errorMessage);
+  expect(closeCallback).not.toHaveBeenCalled();
+});
+
+test('Expect the creation error to clear when the name changes', async () => {
+  const errorMessage = 'volume name "bad/name" includes invalid characters';
+  vi.mocked(window.createVolume).mockRejectedValueOnce(new Error(errorMessage));
+  providerInfos.set([podmanProvider]);
+
+  render(CreateVolume, { closeCallback });
+
+  const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
+  await userEvent.type(nameInput, 'bad/name');
+  await userEvent.click(screen.getByRole('button', { name: createButtonTitle }));
+  screen.getByText(errorMessage);
+
+  await userEvent.clear(nameInput);
+  await userEvent.type(nameInput, 'good-name');
+
+  expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
+});
+
+test('Expect the creation error to clear when the engine changes', async () => {
+  const errorMessage = 'engine is not reachable';
+  vi.mocked(window.createVolume).mockRejectedValueOnce(new Error(errorMessage));
+  providerInfos.set([
+    podmanProvider,
+    {
+      name: 'docker',
+      id: 'docker',
+      status: 'started',
+      internalId: 'docker-internal-id',
+      containerConnections: [{ name: 'docker', status: 'started' }],
+    } as unknown as ProviderInfo,
+  ]);
+
+  render(CreateVolume, { closeCallback });
+
+  await userEvent.click(screen.getByRole('button', { name: createButtonTitle }));
+  screen.getByText(errorMessage);
+
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Provider Choice' }), 'docker');
+
+  expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
+});
+
+function mockPendingCreateVolume(): () => void {
+  let finishCreate: () => void = () => {};
+  vi.mocked(window.createVolume).mockReturnValue(
+    new Promise<void>(resolve => {
+      finishCreate = resolve;
+    }),
+  );
+  return (): void => finishCreate();
+}
+
+test('Expect a dismissed dialog not to close the next dialog when its creation finishes', async () => {
+  providerInfos.set([podmanProvider]);
+  const finishCreate = mockPendingCreateVolume();
+
+  const { unmount } = render(CreateVolume, { closeCallback });
+
+  await userEvent.click(screen.getByRole('button', { name: createButtonTitle }));
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(closeCallback).toHaveBeenCalledOnce();
+
+  // the parent removes the dismissed dialog, then the creation finishes
+  unmount();
+  finishCreate();
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  expect(closeCallback).toHaveBeenCalledOnce();
+});
+
+test('Expect no duplicate name error while the volume is being created', async () => {
+  providerInfos.set([podmanProvider]);
+  const finishCreate = mockPendingCreateVolume();
+
+  render(CreateVolume, { closeCallback });
+
+  await userEvent.type(screen.getByRole('textbox', { name: 'Volume Name' }), 'new-volume');
+  await userEvent.click(screen.getByRole('button', { name: createButtonTitle }));
+
+  // the store lists the new volume before window.createVolume resolves
+  volumeListInfos.set([
+    {
+      engineId: 'podman.podman-machine-default',
+      engineName: 'podman',
+      name: 'new-volume',
+    } as unknown as VolumeInfoUI,
+  ]);
+  await tick();
+
+  expect(screen.queryByText(/already exists/)).not.toBeInTheDocument();
+
+  finishCreate();
+  await waitFor(() => expect(closeCallback).toHaveBeenCalledOnce());
 });
 
 test('Expect Create with a custom name and multiple providers', async () => {
@@ -190,7 +351,7 @@ test('Expect Create with a custom name and multiple providers', async () => {
     } as unknown as ProviderInfo,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const createButton = screen.getByRole('button', { name: createButtonTitle });
   expect(createButton).toBeInTheDocument();
@@ -247,7 +408,7 @@ test('Expect error and disabled button when volume name already exists', async (
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'existing-volume');
@@ -284,7 +445,7 @@ test('Expect no error when volume name is unique', async () => {
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'new-volume');
@@ -319,7 +480,7 @@ test('Expect no error when volume name is empty', async () => {
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'existing-volume');
@@ -372,7 +533,7 @@ test('Expect revalidation when provider changes', async () => {
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'shared-name');
@@ -427,7 +588,7 @@ test('Expect no false positive when providers share connection name', async () =
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'my-vol');
@@ -449,27 +610,12 @@ test('Expect no false positive when providers share connection name', async () =
   });
 });
 
-test('Expect no duplicate error after successful creation when store updates', async () => {
-  providerInfos.set([
-    {
-      name: 'podman',
-      id: 'podman',
-      status: 'started',
-      internalId: 'podman-internal-id',
-      containerConnections: [
-        {
-          name: 'podman-machine-default',
-          status: 'started',
-        },
-      ],
-    } as unknown as ProviderInfo,
-  ]);
-
-  volumeListInfos.set([]);
+test('Expect the dialog to close after successful creation', async () => {
+  providerInfos.set([podmanProvider]);
 
   vi.mocked(window.createVolume).mockResolvedValue(undefined);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'new-volume');
@@ -477,20 +623,10 @@ test('Expect no duplicate error after successful creation when store updates', a
   const createButton = screen.getByRole('button', { name: createButtonTitle });
   await userEvent.click(createButton);
 
-  // Simulate the store updating with the newly created volume
-  volumeListInfos.set([
-    {
-      engineId: 'podman.podman-machine-default',
-      engineName: 'podman',
-      name: 'new-volume',
-    } as unknown as VolumeInfoUI,
-  ]);
-
-  // The "Done" button should appear and no error should be shown
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
-    expect(screen.queryByText(/already exists/)).not.toBeInTheDocument();
+  expect(window.createVolume).toHaveBeenCalledWith(expect.objectContaining({ name: 'podman-machine-default' }), {
+    Name: 'new-volume',
   });
+  expect(closeCallback).toHaveBeenCalledOnce();
 });
 
 test('Expect error clears when name is corrected', async () => {
@@ -517,7 +653,7 @@ test('Expect error clears when name is corrected', async () => {
     } as unknown as VolumeInfoUI,
   ]);
 
-  render(CreateVolume, {});
+  render(CreateVolume, { closeCallback });
 
   const nameInput = screen.getByRole('textbox', { name: 'Volume Name' });
   await userEvent.type(nameInput, 'my-volume');

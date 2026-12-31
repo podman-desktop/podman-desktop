@@ -406,7 +406,7 @@ document.querySelector('[role="heading"][aria-label="Containers"]');
 document.querySelector('[role="heading"][aria-label="Pull Image From a Registry"]');
 document.querySelector('[role="heading"][aria-label="Build Image from Containerfile"]');
 document.querySelector('[role="heading"][aria-label="Copy containers to a pod"]');
-document.querySelector('[role="heading"][aria-label="Create a volume"]');
+document.querySelector('[role="dialog"][aria-label="Create volume"]');
 
 // Empty state
 document.querySelector('[role="heading"][aria-label="No Container Engine"]');

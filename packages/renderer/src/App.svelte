@@ -82,7 +82,6 @@ import ToastHandler from './lib/toast/ToastHandler.svelte';
 import ToastTaskNotifications from './lib/toast/ToastTaskNotifications.svelte';
 import TroubleshootingPage from './lib/troubleshooting/TroubleshootingPage.svelte';
 import TitleBar from './lib/ui/TitleBar.svelte';
-import CreateVolume from './lib/volume/CreateVolume.svelte';
 import VolumeDetails from './lib/volume/VolumeDetails.svelte';
 import VolumesList from './lib/volume/VolumesList.svelte';
 import Webview from './lib/webview/Webview.svelte';
@@ -319,9 +318,6 @@ tablePersistence.storage = new PodmanDesktopStoragePersist();
         <Route path="/volumes/*" breadcrumb="Volumes" navigationHint="root" firstmatch>
           <Route path="/" breadcrumb="Volumes" navigationHint="root">
             <VolumesList />
-          </Route>
-          <Route path="/create" breadcrumb="Create a Volume">
-            <CreateVolume />
           </Route>
           <Route path="/:name/:engineId/*" breadcrumb="Volume Details" let:meta navigationHint="details">
             <VolumeDetails volumeName={decodeURI(meta.params.name)} engineId={decodeURI(meta.params.engineId)} />
