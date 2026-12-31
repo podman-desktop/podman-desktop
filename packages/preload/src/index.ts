@@ -2031,6 +2031,13 @@ export function initExposure(): void {
   );
 
   contextBridge.exposeInMainWorld(
+    'sendExternalLinkDialogOnSelect',
+    async (id: number, open: boolean): Promise<void> => {
+      return ipcInvoke('externalLinkDialog:onSelect', id, open);
+    },
+  );
+
+  contextBridge.exposeInMainWorld(
     'sendCustomPickItemsOnConfirmation',
     async (customPickId: number, selectedIndexes: number[]): Promise<void> => {
       return ipcInvoke('customPick:values', customPickId, selectedIndexes);

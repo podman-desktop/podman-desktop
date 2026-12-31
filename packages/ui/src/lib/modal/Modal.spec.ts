@@ -34,6 +34,18 @@ test('modal should be visible', async () => {
   expect(dialog).toBeDefined();
 });
 
+test('modal should reference its description', () => {
+  render(Modal, { describedBy: 'some-description' });
+
+  expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'some-description');
+});
+
+test('modal should have no description by default', () => {
+  render(Modal);
+
+  expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby');
+});
+
 test('bg click should trigger close event', async () => {
   const closeMock = vi.fn();
   render(Modal, { onclose: closeMock });
@@ -164,4 +176,62 @@ test('focusContainer=false should not apply tabindex', async () => {
 
   const dialog = screen.getByRole('dialog');
   expect(dialog).not.toHaveAttribute('tabindex');
+});
+
+describe('stacked modals', () => {
+  const closeBottom = vi.fn();
+  const closeTop = vi.fn();
+
+  function renderModal(name: string, onclose: () => void): () => void {
+    const children = createRawSnippet(() => ({
+      render: (): string =>
+        `<div><button type="button">${name} first</button><button type="button">${name} second</button></div>`,
+    }));
+    return render(Modal, { name, onclose, children }).unmount;
+  }
+
+  let unmountTop: () => void;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    renderModal('bottom', closeBottom);
+    unmountTop = renderModal('top', closeTop);
+  });
+
+  test('Escape only closes the topmost modal', async () => {
+    await userEvent.keyboard('{Escape}');
+
+    expect(closeTop).toHaveBeenCalledOnce();
+    expect(closeBottom).not.toHaveBeenCalled();
+  });
+
+  test('Tab stays within the topmost modal and reaches all its elements', async () => {
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'top first' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'top second' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'top first' })).toHaveFocus();
+  });
+
+  test('Shift+Tab stays within the topmost modal', async () => {
+    screen.getByRole('button', { name: 'top first' }).focus();
+    await userEvent.tab({ shift: true });
+
+    expect(screen.getByRole('button', { name: 'top second' })).toHaveFocus();
+  });
+
+  test('a click in the topmost modal does not close the one below', async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'top second' }));
+
+    expect(closeTop).not.toHaveBeenCalled();
+    expect(closeBottom).not.toHaveBeenCalled();
+  });
+
+  test('the modal below handles keys again once the topmost is gone', async () => {
+    unmountTop();
+    await userEvent.keyboard('{Escape}');
+
+    expect(closeBottom).toHaveBeenCalledOnce();
+  });
 });

@@ -134,6 +134,7 @@ export interface ApiSenderChannelMap {
   'search-bar-enabled': boolean;
   'show-release-notes': never;
   'showCustomPick:add': unknown;
+  'showExternalLinkDialog:open': { id: number; url: string };
   'showInputBox:add': unknown;
   'showInputBox:cancel': number;
   'showMessageBox:open': unknown;
