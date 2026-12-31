@@ -119,6 +119,25 @@ export class VolumesPage extends MainPage {
     });
   }
 
+  async gatherVolumeSizes(): Promise<VolumesPage> {
+    return test.step('Gather volume sizes', async () => {
+      await playExpect(this.collectUsageDataButton).toBeEnabled();
+      await this.collectUsageDataButton.click();
+      return this;
+    });
+  }
+
+  async getVolumeSize(volumeName: string): Promise<string> {
+    return test.step(`Get size of volume ${volumeName}`, async () => {
+      const volumeRow = await this.getVolumeRowByName(volumeName);
+      if (volumeRow === undefined) {
+        throw Error(`Volume: ${volumeName} does not exist`);
+      }
+      const sizeColumnIndex = await this.getColumnIndex('Size');
+      return ((await volumeRow.getByRole('cell').nth(sizeColumnIndex).textContent()) ?? '').trim();
+    });
+  }
+
   async pruneVolumes(): Promise<VolumesPage> {
     return test.step('Prune Volumes', async () => {
       await playExpect(this.pruneVolumesButton).toBeEnabled();

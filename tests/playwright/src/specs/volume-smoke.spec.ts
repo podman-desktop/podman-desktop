@@ -21,7 +21,13 @@ import type { ContainerInteractiveParams } from '/@/model/core/types';
 import { ContainerDetailsPage } from '/@/model/pages/container-details-page';
 import { VolumesPage } from '/@/model/pages/volumes-page';
 import { expect as playExpect, test } from '/@/utility/fixtures';
-import { deleteContainer, deleteImage, deleteVolume, readFileInVolumeFromCLI } from '/@/utility/operations';
+import {
+  deleteContainer,
+  deleteImage,
+  deleteVolume,
+  readFileInVolumeFromCLI,
+  writeDataToVolumeFromCLI,
+} from '/@/utility/operations';
 import { waitForPodmanMachineStartup } from '/@/utility/wait';
 
 const imageToPull = 'ghcr.io/osbuild/bootc-image-builder';
@@ -33,6 +39,8 @@ const volumeName = 'e2eVolume';
 const preCreatedVolumeName = 'e2e-pre-created-volume';
 const preBoundContainerName = 'alpine-pre-bound-volume';
 const volumeList = ['e2e-vol-first', 'e2e-vol-second', 'e2e-vol-third'];
+const sizeVolumeName = 'e2e-vol-size';
+const sizeVolumeDataInMB = 5;
 const containerVolumePath = '/tmp/mount';
 const fileName = 'test.txt';
 const textContent = 'This is a test file created in the volume.';
@@ -174,6 +182,7 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
     await deleteContainer(page, containerName);
     await deleteContainer(page, preBoundContainerName);
     await deleteVolume(page, preCreatedVolumeName);
+    await deleteVolume(page, sizeVolumeName);
     await deleteImage(page, noVolumeImageToPull);
   });
 
@@ -413,6 +422,45 @@ test.describe('Volume container integration', { tag: ['@smoke'] }, () => {
     await playExpect(volumesPage.heading).toBeVisible({ timeout: 10_000 });
     await playExpect
       .poll(async () => await volumesPage.waitForVolumeDelete(preCreatedVolumeName), { timeout: 35_000 })
+      .toBeTruthy();
+  });
+
+  test('Gather volume sizes', async ({ navigationBar }) => {
+    test.setTimeout(180_000);
+
+    //create a new volume and fill it with data
+    let volumesPage = await navigationBar.openVolumes();
+    await playExpect(volumesPage.heading).toBeVisible();
+    const createVolumePage = await volumesPage.openCreateVolumePage(sizeVolumeName);
+    volumesPage = await createVolumePage.createVolume(sizeVolumeName);
+    await playExpect
+      .poll(async () => await volumesPage.waitForVolumeExists(sizeVolumeName), { timeout: 25_000 })
+      .toBeTruthy();
+    await writeDataToVolumeFromCLI(sizeVolumeName, sizeVolumeDataInMB, noVolumeImageToPull);
+
+    //the size is not computed until requested
+    await playExpect(volumesPage.collectUsageDataButton).toBeVisible();
+    await playExpect.poll(async () => await volumesPage.getVolumeSize(sizeVolumeName)).toBe('N/A');
+
+    //gather the sizes and check the volume reports the size of the data written in it
+    //a pending background refresh can reset the size to N/A, so gather again on each attempt
+    await playExpect(async () => {
+      volumesPage = await volumesPage.gatherVolumeSizes();
+      await playExpect
+        .poll(
+          async () => {
+            const size = await volumesPage.getVolumeSize(sizeVolumeName);
+            return size.endsWith(' MB') ? Number.parseFloat(size) : 0;
+          },
+          { timeout: 5_000 },
+        )
+        .toBeGreaterThanOrEqual(sizeVolumeDataInMB);
+    }).toPass({ timeout: 60_000 });
+
+    //delete the volume
+    volumesPage = await volumesPage.deleteVolume(sizeVolumeName);
+    await playExpect
+      .poll(async () => await volumesPage.waitForVolumeDelete(sizeVolumeName), { timeout: 35_000 })
       .toBeTruthy();
   });
 });
