@@ -29,7 +29,12 @@
     "default": "https://registry.podman-desktop.io/api/extensions.json"
   },
   "extensions": {
-    "remote": [],
+    "remote": [
+      {
+        "name": "apple-container",
+        "oci": "ghcr.io/podman-desktop/extension-apple-container@sha256:45e24bbf6cf5e85279ecc521a887bdffc6f1ede8eea2eb6cce42f4d4db35d96a"
+      }
+    ],
     "developmentDocumentation": "https://podman-desktop.io/docs/extensions/developing"
   },
   "helpMenu": {
