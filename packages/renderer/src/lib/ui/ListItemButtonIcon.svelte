@@ -1,14 +1,12 @@
 <script lang="ts">
 import type { IconDefinition } from '@fortawesome/fontawesome-common-types';
-import { DropdownMenu, tooltip as tooltipAttachment } from '@podman-desktop/ui-svelte';
+import { DropdownMenu, LoadingIcon, tooltip as tooltipAttachment } from '@podman-desktop/ui-svelte';
 import { onDestroy } from 'svelte';
 import type { Unsubscriber } from 'svelte/store';
 
 import type { ContextUI } from '/@/lib/context/context';
 import { ContextKeyExpr } from '/@/lib/context/contextKey';
 import { context as storeContext } from '/@/stores/context';
-
-import LoadingIcon from './LoadingIcon.svelte';
 
 interface Props {
   title: string;

@@ -1,8 +1,6 @@
 <script lang="ts">
 import { faDownload } from '@fortawesome/free-solid-svg-icons';
-import { ErrorMessage } from '@podman-desktop/ui-svelte';
-
-import LoadingIcon from '/@/lib/ui/LoadingIcon.svelte';
+import { ErrorMessage, LoadingIcon } from '@podman-desktop/ui-svelte';
 
 interface Extension {
   id: string;

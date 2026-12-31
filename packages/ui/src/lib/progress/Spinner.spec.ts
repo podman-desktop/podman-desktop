@@ -83,3 +83,12 @@ describe('spinner SVG structure', () => {
     expect(g.children.length).toBe(8);
   });
 });
+
+test('surrounds an icon with 12 graduated pins', () => {
+  render(Spinner, { variant: 'icon-surround' });
+  const status = screen.getByRole('status', { name: 'Loading' });
+  const pins = status.querySelectorAll('line');
+  expect(pins).toHaveLength(12);
+  expect(new Set(Array.from(pins, pin => pin.getAttribute('opacity'))).size).toBe(12);
+  expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+});

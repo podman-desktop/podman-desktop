@@ -18,10 +18,21 @@
 
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import spinnerSourcecode from '@podman-desktop/ui-svelte/Spinner?raw';
+import Spinner from '@podman-desktop/ui-svelte/Spinner';
 import type { Directive } from 'micromark-extension-directive';
+import { mount, unmount } from 'svelte';
 
-let spinnerHtmlCode: string | undefined = undefined;
+let spinnerMarkup: string | undefined;
+
+function getSpinnerCode(): string {
+  if (spinnerMarkup === undefined) {
+    const target = document.createElement('div');
+    const spinner = mount(Spinner, { target, props: { size: '16px' } });
+    spinnerMarkup = target.innerHTML;
+    unmount(spinner).catch(console.error);
+  }
+  return spinnerMarkup;
+}
 
 /**
  * Allow to generate a custom button markdown directive
@@ -34,7 +45,7 @@ let spinnerHtmlCode: string | undefined = undefined;
  * @this {import('micromark-util-types').CompileContext}
  * @type {import('micromark-extension-directive').Handle}
  */
-export function button(d: Directive): void {
+export function button(d: Directive): false | undefined {
   // Make sure it's not part of a text directive
   if (d.type !== 'textDirective') {
     return false;
@@ -88,18 +99,5 @@ export function button(d: Directive): void {
     this.raw(d.label ?? '');
     this.tag('</a>');
   }
-}
-
-// Grab the html code from the Spinner Component rather than copying the definition there
-export function getSpinnerCode(): string {
-  // if not yet defined, retrieve the html code from the component
-  if (!spinnerHtmlCode) {
-    // remove the first part of the string that containers <script>....</script> part
-    spinnerHtmlCode = spinnerSourcecode.replace(/<script.*\/script>/gs, '');
-
-    // replace the size
-    spinnerHtmlCode = spinnerHtmlCode.replaceAll('{size}', '16px');
-    spinnerHtmlCode = spinnerHtmlCode.replaceAll('{label}', 'Loading');
-  }
-  return spinnerHtmlCode;
+  return undefined;
 }

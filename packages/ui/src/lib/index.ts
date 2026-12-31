@@ -39,6 +39,7 @@ import Page from './layouts/Page.svelte';
 import Link from './link/Link.svelte';
 import Modal from './modal/Modal.svelte';
 import LinearProgress from './progress/LinearProgress.svelte';
+import LoadingIcon from './progress/LoadingIcon.svelte';
 import ProgressBar from './progress/ProgressBar.svelte';
 import Spinner from './progress/Spinner.svelte';
 import EmptyScreen from './screen/EmptyScreen.svelte';
@@ -83,6 +84,7 @@ export {
   LinearProgress,
   Link,
   ListOrganizer,
+  LoadingIcon,
   Modal,
   NavPage,
   NumberInput,
