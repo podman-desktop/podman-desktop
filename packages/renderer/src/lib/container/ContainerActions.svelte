@@ -21,7 +21,13 @@ import { withConfirmation } from '/@/lib/dialogs/messagebox-utils';
 import FlatMenu from '/@/lib/ui/FlatMenu.svelte';
 import ListItemButtonIcon from '/@/lib/ui/ListItemButtonIcon.svelte';
 import { handleNavigation } from '/@/navigation';
-import { containersInfos, setContainerActionError, setContainerStatus } from '/@/stores/containers';
+import {
+  containersInfos,
+  fetchContainers,
+  pendingContainerStarts,
+  setContainerActionError,
+  setContainerStatus,
+} from '/@/stores/containers';
 import { context } from '/@/stores/context';
 
 import { ContainerGroupInfoTypeUI, type ContainerInfoUI } from './ContainerInfoUI';
@@ -70,25 +76,54 @@ function handleError(errorMessage: string): void {
   setContainerActionError(container.engineId, container.id, errorMessage);
 }
 
+// max time to wait for the containers refresh: the listing waits for all the engines, one of them may never answer
+const REFRESH_TIMEOUT_MS = 5_000;
+
+let startInProgress = $derived(pendingContainerStarts.has(getStartKey()));
+
+function getStartKey(): string {
+  return `${container.engineId}:${container.id}`;
+}
+
+// The containers store is only refreshed ~1.5s after the engine events. Once the start request is done, the button
+// would look idle (and clickable) while the container is already running: refresh the store right away.
+async function refreshContainers(): Promise<void> {
+  // handle the error on the refresh itself, so a failure happening after the timeout is still logged
+  const refresh = fetchContainers().catch((error: unknown) => {
+    console.error('Unable to refresh the containers', error);
+  });
+  await Promise.race([refresh, new Promise<void>(resolve => setTimeout(resolve, REFRESH_TIMEOUT_MS))]);
+}
+
 async function startContainer(): Promise<void> {
+  const startKey = getStartKey();
+  if (pendingContainerStarts.has(startKey)) return;
+  pendingContainerStarts.add(startKey);
   inProgress(true, 'STARTING');
   try {
     await window.startContainer(container.engineId, container.id);
+    await refreshContainers();
   } catch (error) {
     handleError(String(error));
   } finally {
     inProgress(false);
+    pendingContainerStarts.delete(startKey);
   }
 }
 
 async function unpauseContainer(): Promise<void> {
+  const startKey = getStartKey();
+  if (pendingContainerStarts.has(startKey)) return;
+  pendingContainerStarts.add(startKey);
   inProgress(true, 'STARTING');
   try {
     await window.unpauseContainer(container.engineId, container.id);
+    await refreshContainers();
   } catch (error) {
     handleError(String(error));
   } finally {
     inProgress(false);
+    pendingContainerStarts.delete(startKey);
   }
 }
 
@@ -181,7 +216,7 @@ let ActionsStyle = $derived(dropdownMenu ? DropdownMenu : FlatMenu);
   onClick={container.state === 'PAUSED' ? unpauseContainer : startContainer}
   hidden={container.state === 'RUNNING' || container.state === 'STOPPING'}
   detailed={detailed}
-  inProgress={container.actionInProgress && container.state === 'STARTING'}
+  inProgress={startInProgress || (container.actionInProgress && container.state === 'STARTING')}
   icon={faPlay}/>
 
 <ListItemButtonIcon

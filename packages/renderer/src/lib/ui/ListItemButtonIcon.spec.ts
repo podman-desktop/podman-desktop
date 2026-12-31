@@ -196,6 +196,26 @@ test('expect button to have inline-flex when hidden is false', async () => {
   expect(listItemButton).toHaveClass('inline-flex');
 });
 
+test.each([
+  { enabled: true, inProgress: false, ariaDisabled: 'false', ariaBusy: 'false' },
+  { enabled: true, inProgress: true, ariaDisabled: 'true', ariaBusy: 'true' },
+  { enabled: false, inProgress: false, ariaDisabled: 'true', ariaBusy: 'false' },
+])(
+  'expect aria-disabled $ariaDisabled and aria-busy $ariaBusy when enabled is $enabled and inProgress is $inProgress',
+  ({ enabled, inProgress, ariaDisabled, ariaBusy }) => {
+    render(ListItemButtonIcon, {
+      title: 'Start Container',
+      icon: faRocket,
+      enabled,
+      inProgress,
+    });
+
+    const listItemButton = screen.getByRole('button', { name: 'Start Container' });
+    expect(listItemButton).toHaveAttribute('aria-disabled', ariaDisabled);
+    expect(listItemButton).toHaveAttribute('aria-busy', ariaBusy);
+  },
+);
+
 test('expect button to show the title as tooltip on hover instead of a native title', async () => {
   render(ListItemButtonIcon, {
     title: 'Delete Container',
