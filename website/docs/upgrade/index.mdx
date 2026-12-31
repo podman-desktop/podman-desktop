@@ -18,7 +18,7 @@ When a newer version is available, Podman Desktop displays the **Update Podman D
 
 If you select **Don't show again**, Podman Desktop sets `preferences.update.reminder` to `never` and no longer shows the dialog at startup. The **Version** entry in the status bar shows a warning-triangle icon when an update is available.
 
-You can control whether checks run at all with `preferences.update.appUpdate` (boolean, default `true`). When set to `false`, Podman Desktop does not check for application updates and hides the update entry. See [Settings reference](/docs/configuration/settings-reference) for the full list of settings.
+You can control whether checks run at all with `preferences.update.appUpdate` (boolean, default `true`). When set to `false`, Podman Desktop does not check for application updates and hides the update entry. Restart Podman Desktop after changing this setting so the change takes effect. See [Settings reference](/docs/configuration/settings-reference) for the full list of settings.
 
 :::note
 This check requires internet access. On a host with no network connection, Podman Desktop cannot reach GitHub Releases and no update dialog is shown. This is expected for fully offline hosts. The updater runs identically for standard and air-gapped variants. It is the host network, not the installer variant, that determines whether a check succeeds.
