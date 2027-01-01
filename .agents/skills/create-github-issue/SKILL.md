@@ -202,6 +202,10 @@ https://github.com/<owner>/<repo>/blob/<commit-sha>/<path>#L<start>-L<end>
   `HEAD`, not a short SHA, a branch name like `main`, or an unpushed
   local commit) and make sure the line numbers match that commit
   (`#L<line>` for a single line, `#L<start>-L<end>` for a range).
+- **Add `?plain=1` for Markdown files** — when linking to lines in a
+  Markdown file, insert `?plain=1` before `#L...` (for example,
+  `README.md?plain=1#L14`) so GitHub highlights the source lines instead
+  of opening the rendered view; keep the standard format for other files.
 - **Put each permalink on its own line** — leave it as a bare URL with
   nothing else on the line (no `[text](url)` markdown link, backticks,
   list bullet, or surrounding prose) so GitHub renders the code snippet.
