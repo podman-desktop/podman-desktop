@@ -73,6 +73,7 @@ import { ApiSenderType } from '@desktop-framework/api/api-sender';
 import type { IConfigurationNode } from '@desktop-framework/api/configuration';
 import type {
   ContainerCreateMountOption,
+  ContainerCreateNamedVolume,
   ContainerCreateNetNSOption,
   ContainerCreateOptions as PodmanContainerCreateOptions,
   ContainerCreatePortMappingOption,
@@ -2645,6 +2646,7 @@ export class ContainerProviderRegistry {
     }, {});
 
     let updatedMounts: Array<ContainerCreateMountOption> | undefined;
+    const namedVolumes: Array<ContainerCreateNamedVolume> = [];
     if (options.HostConfig?.Mounts || options.HostConfig?.Binds) {
       updatedMounts = [];
       for (const optionMount of options.HostConfig.Mounts ?? []) {
@@ -2658,6 +2660,11 @@ export class ContainerProviderRegistry {
         });
       }
       for (const bind of options.HostConfig?.Binds ?? []) {
+        const namedVolume = this.getNamedVolumeFromBind(bind);
+        if (namedVolume) {
+          namedVolumes.push(namedVolume);
+          continue;
+        }
         const options = this.getContainerCreateMountOptionFromBind(bind);
         if (options) {
           updatedMounts.push(options);
@@ -2737,6 +2744,7 @@ export class ContainerProviderRegistry {
       hostname: options.Hostname,
       image: options.Image,
       mounts: updatedMounts,
+      volumes: namedVolumes.length > 0 ? namedVolumes : undefined,
       user: options.User,
       labels: options.Labels,
       work_dir: options.WorkingDir,
@@ -2766,6 +2774,20 @@ export class ContainerProviderRegistry {
 
     const container = await engine.libpodApi.createPodmanContainer(podmanOptions);
     return engine.api?.getContainer(container.Id);
+  }
+
+  // a bind source can also be the name of a volume, which LibPod expects in `volumes` and not in `mounts`.
+  // Names have at least two characters, so the drive letter of a Windows path is not one.
+  protected getNamedVolumeFromBind(bind: string): ContainerCreateNamedVolume | undefined {
+    const [source, destination, flags] = bind.split(':');
+    if (!source || !destination || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(source)) {
+      return undefined;
+    }
+    return {
+      Name: source,
+      Dest: destination,
+      ...(flags && { Options: flags.split(',') }),
+    };
   }
 
   getContainerCreateMountOptionFromBind(bind: string): ContainerCreateMountOption | undefined {

@@ -5900,6 +5900,46 @@ describe('createContainerLibPod', () => {
       }),
     );
   });
+
+  test('sends a bind with a volume name as a named volume when a secret is mounted', async () => {
+    const dockerAPI = new Dockerode({ protocol: 'http', host: 'localhost' });
+
+    const libpod = new LibpodDockerode();
+    libpod.enhancePrototypeWithLibPod();
+    containerRegistry.addInternalProvider('podman1', {
+      name: 'podman',
+      id: 'podman1',
+      api: dockerAPI,
+      libpodApi: dockerAPI,
+      connection: {
+        type: 'podman',
+      },
+    } as unknown as InternalContainerProvider);
+
+    const createPodmanContainerMock = vi
+      .spyOn(dockerAPI as unknown as LibPod, 'createPodmanContainer')
+      .mockResolvedValue({ Id: 'id', Warnings: [] });
+    vi.spyOn(dockerAPI, 'getContainer').mockReturnValue({} as unknown as Dockerode.Container);
+
+    await containerRegistry.createContainer('podman1', {
+      Image: 'image',
+      start: false,
+      Secrets: [{ Source: 'MySecret', Target: '/tmp/secret' }],
+      HostConfig: {
+        Binds: ['MyVolume:/data', 'cache:/cache:ro,z', '/host/path:/host'],
+      },
+    });
+
+    expect(createPodmanContainerMock).toHaveBeenCalledOnce();
+    const podmanOptions = createPodmanContainerMock.mock.calls[0]?.[0];
+    expect(podmanOptions?.volumes).toEqual([
+      { Name: 'MyVolume', Dest: '/data' },
+      { Name: 'cache', Dest: '/cache', Options: ['ro', 'z'] },
+    ]);
+    expect(podmanOptions?.mounts).toEqual([
+      expect.objectContaining({ Type: 'bind', Source: '/host/path', Destination: '/host' }),
+    ]);
+  });
 });
 
 describe('getContainerCreateMountOptionFromBind', () => {
