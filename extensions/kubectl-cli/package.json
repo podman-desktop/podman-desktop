@@ -160,7 +160,7 @@
   },
   "devDependencies": {
     "@types/semver": "^7.8.0",
-    "adm-zip": "^0.6.1",
+    "adm-zip": "^0.7.2",
     "mkdirp": "^3.0.1",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
