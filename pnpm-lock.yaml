@@ -819,8 +819,8 @@ importers:
         specifier: ^8.0.0
         version: 8.0.0
       proxy:
-        specifier: ^4.1.1
-        version: 4.1.1(supports-color@8.1.1)
+        specifier: ^4.2.0
+        version: 4.2.0(supports-color@8.1.1)
       semver:
         specifier: ^7.8.6
         version: 7.8.6
@@ -10439,8 +10439,8 @@ packages:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
 
-  proxy@4.1.1:
-    resolution: {integrity: sha512-D7mWWWaleW9xhw8ideeNGt3QXV/6ieNHpBB/uRh9HHueZ31v1z4/KEK7kMWVOll03wEylfN5LZG3Pbjv/2HJzQ==}
+  proxy@4.2.0:
+    resolution: {integrity: sha512-OVaMTmW63Lse7C6dG6ivjoalMldantSWDg3pI3Ob85Vd6yfiZq4c3Z3nBCryaMfqyvbPHMvyPV+J/h8ZmpoJ/w==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -23139,7 +23139,7 @@ snapshots:
       forwarded: 0.2.0
       ipaddr.js: 1.9.1
 
-  proxy@4.1.1(supports-color@8.1.1):
+  proxy@4.2.0(supports-color@8.1.1):
     dependencies:
       args: 5.0.3
       debug: 4.4.3(supports-color@8.1.1)
