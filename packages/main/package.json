@@ -58,7 +58,7 @@
     "minimist": "^1.2.8",
     "moment": "^2.31.0",
     "os-locale": "^8.0.0",
-    "proxy": "^4.1.1",
+    "proxy": "^4.2.0",
     "semver": "^7.8.6",
     "stream-json": "^3.9.1",
     "tar": "^8.2.2",
