@@ -70,7 +70,8 @@ identify the root cause. This adds valuable context to the issue:
    messages, search the codebase for related code
 2. Read the relevant source files to understand the current behavior
 3. Summarize your findings in the bug description — include:
-   - Which file(s) and function(s) are likely involved
+   - Which file(s) and function(s) are likely involved, cited with GitHub
+     permalinks (see Citing code below)
    - What the current code does vs what the user expects
    - A brief root-cause hypothesis if one is apparent
 
@@ -186,6 +187,25 @@ content derived from the user's description.
 For bug reports, include any code-analysis findings from Step 3 in the
 appropriate section (typically "Bug description" or "Additional context").
 
+### Citing code
+
+Whenever an issue cites repository files or code (for example, in bug
+report code analysis or task descriptions), link to them with GitHub
+permalinks instead of plain file paths, section names, or branch links:
+
+```
+https://github.com/<owner>/<repo>/blob/<commit-sha>/<path>#L<start>-L<end>
+```
+
+- **Use a full commit SHA from the target repo** — use the full SHA of
+  a commit pushed to `<owner>/<repo>` (typically the default branch
+  `HEAD`, not a short SHA, a branch name like `main`, or an unpushed
+  local commit) and make sure the line numbers match that commit
+  (`#L<line>` for a single line, `#L<start>-L<end>` for a range).
+- **Put each permalink on its own line** — leave it as a bare URL with
+  nothing else on the line (no `[text](url)` markdown link, backticks,
+  list bullet, or surrounding prose) so GitHub renders the code snippet.
+
 ## Label Guidance
 
 ### Domain labels
@@ -237,3 +257,6 @@ create` in the same turn as presenting the draft.
    repo's actual template — do not substitute your own.
 9. **Never suggest `/inreview` or `/reviewed` domain labels.** These are
    for PR review workflow and must not appear on issues.
+10. **Cite repo code with permalinks.** When referencing files or code in
+    the target repository, use full-SHA GitHub permalinks as bare URLs on
+    their own lines so GitHub renders the snippets (see Citing code).
