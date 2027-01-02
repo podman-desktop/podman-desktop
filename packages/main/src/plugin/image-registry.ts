@@ -42,6 +42,7 @@ import { isMac, isWindows } from '/@/util.js';
 import { Certificates } from './certificates.js';
 import { Emitter } from './events/emitter.js';
 import { Proxy } from './proxy.js';
+import { getProxyUrl } from './proxy-resolver.js';
 import { Telemetry } from './telemetry/telemetry.js';
 import { Disposable } from './types/disposable.js';
 import { decompressZstd } from './util/zstd.js';
@@ -72,9 +73,6 @@ export class ImageRegistry {
   readonly onDidUnregisterRegistry: containerDesktopAPI.Event<containerDesktopAPI.Registry> =
     this._onDidUnregisterRegistry.event;
 
-  private proxySettings: containerDesktopAPI.ProxySettings | undefined;
-  private proxyEnabled: boolean;
-
   constructor(
     @inject(ApiSenderType)
     private apiSender: ApiSenderType,
@@ -84,20 +82,7 @@ export class ImageRegistry {
     private certificates: Certificates,
     @inject(Proxy)
     private proxy: Proxy,
-  ) {
-    this.proxy.onDidUpdateProxy(settings => {
-      this.proxySettings = settings;
-    });
-
-    this.proxy.onDidStateChange(state => {
-      this.proxyEnabled = state;
-    });
-
-    this.proxyEnabled = this.proxy.isEnabled();
-    if (this.proxyEnabled) {
-      this.proxySettings = this.proxy.proxy;
-    }
-  }
+  ) {}
 
   extractRegistryServerFromImage(imageName: string): string | undefined {
     // check if image is a valid identifier for dockerhub
@@ -355,20 +340,18 @@ export class ImageRegistry {
 
     const ca = this.certificates.getAllCertificates();
 
-    if (this.proxyEnabled) {
-      // pick the proxy matching the target protocol, like the global fetch override does
-      const secure = options.url ? new URL(options.url).protocol === 'https:' : true;
-      const proxyUrl = secure ? this.proxySettings?.httpsProxy : this.proxySettings?.httpProxy;
-      if (proxyUrl) {
-        return {
-          dispatcher: new ProxyAgent({
-            uri: proxyUrl,
-            requestTls: { ca, rejectUnauthorized: false },
-            proxyTls: { ca },
-          }),
-          headers: options?.headers,
-        } as RequestInit;
-      }
+    // pick the proxy matching the target protocol, like the global fetch override does
+    const secure = options.url ? new URL(options.url).protocol === 'https:' : true;
+    const proxyUrl = getProxyUrl(this.proxy, secure);
+    if (proxyUrl) {
+      return {
+        dispatcher: new ProxyAgent({
+          uri: proxyUrl,
+          requestTls: { ca, rejectUnauthorized: false },
+          proxyTls: { ca },
+        }),
+        headers: options?.headers,
+      } as RequestInit;
     }
 
     return {

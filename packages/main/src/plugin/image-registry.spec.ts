@@ -68,8 +68,6 @@ const certificates: Certificates = {
   getAllCertificates: vi.fn(),
 } as unknown as Certificates;
 const proxy: Proxy = {
-  onDidStateChange: vi.fn(),
-  onDidUpdateProxy: vi.fn(),
   isEnabled: pxoxyIsEnabledMock,
   proxy: proxyGetProxyMock,
 } as unknown as Proxy;
@@ -1403,6 +1401,28 @@ test('getOptions selects the proxy matching the target protocol', () => {
   // an http target must not fall back to the https proxy
   const insecure = imageRegistry.getOptions({ url: 'http://registry.local/v2/', insecure: true }) as RequestInit;
   expect(insecure.dispatcher).not.toBeInstanceOf(ProxyAgent);
+});
+
+test('getOptions reflects live proxy changes without recreating ImageRegistry', () => {
+  pxoxyIsEnabledMock.mockReturnValue(false);
+  proxyGetProxyMock.mockReturnValue(undefined);
+  imageRegistry = new ImageRegistry(apiSender, telemetry, certificates, proxy);
+
+  const before = imageRegistry.getOptions({ url: 'https://registry.local/v2/', insecure: true }) as RequestInit;
+  expect(before.dispatcher).not.toBeInstanceOf(ProxyAgent);
+
+  pxoxyIsEnabledMock.mockReturnValue(true);
+  proxyGetProxyMock.mockReturnValue({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: 'http://127.0.0.1:8877',
+    noProxy: undefined,
+  });
+  const after = imageRegistry.getOptions({ url: 'https://registry.local/v2/', insecure: true }) as RequestInit;
+  expect(after.dispatcher).toBeInstanceOf(ProxyAgent);
+
+  pxoxyIsEnabledMock.mockReturnValue(false);
+  const disabled = imageRegistry.getOptions({ url: 'https://registry.local/v2/', insecure: true }) as RequestInit;
+  expect(disabled.dispatcher).not.toBeInstanceOf(ProxyAgent);
 });
 
 test('getOptions returns empty for non-insecure mode', () => {

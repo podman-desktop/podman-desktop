@@ -152,6 +152,13 @@ export class Proxy {
   }
 
   async setProxy(proxy: ProxySettings | undefined): Promise<void> {
+    const enabledChanged = await this.applyProxy(proxy);
+    if (enabledChanged) {
+      this._onDidStateChange.fire(this.isEnabled());
+    }
+  }
+
+  private async applyProxy(proxy: ProxySettings | undefined): Promise<boolean> {
     let newProxy = proxy;
     if (newProxy && this.proxyState === ProxyState.PROXY_MANUAL) {
       newProxy.httpProxy = ensureURL(newProxy.httpProxy);
@@ -159,6 +166,8 @@ export class Proxy {
     } else if (this.proxyState === ProxyState.PROXY_SYSTEM) {
       newProxy = await getProxySettingsFromSystem(this);
     }
+
+    const wasEnabled = this.isEnabled();
 
     // update
     this.proxySettings = newProxy;
@@ -173,6 +182,8 @@ export class Proxy {
     await proxyConfiguration.update('http', newProxy?.httpProxy);
     await proxyConfiguration.update('https', newProxy?.httpsProxy);
     await proxyConfiguration.update('no', newProxy?.noProxy);
+
+    return this.isEnabled() !== wasEnabled;
   }
 
   get proxy(): ProxySettings | undefined {
@@ -183,7 +194,7 @@ export class Proxy {
     return (
       this.proxyState !== ProxyState.PROXY_DISABLED &&
       this.proxySettings !== undefined &&
-      (this.proxySettings.httpProxy !== undefined || this.proxySettings.httpsProxy !== undefined)
+      (Boolean(this.proxySettings.httpProxy) || Boolean(this.proxySettings.httpsProxy))
     );
   }
 
@@ -195,7 +206,7 @@ export class Proxy {
     await proxyConfiguration.update('enabled', state);
 
     if (state === ProxyState.PROXY_SYSTEM) {
-      await this.setProxy(undefined);
+      await this.applyProxy(undefined);
     }
     // notify
     this._onDidStateChange.fire(this.isEnabled());
