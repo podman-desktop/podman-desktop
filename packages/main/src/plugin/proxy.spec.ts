@@ -152,6 +152,7 @@ test('check change from manual to system without proxy send event', async () => 
   proxy?.onDidStateChange(stateListener);
   proxy?.onDidUpdateProxy(settingsListener);
   await proxy?.setState(ProxyState.PROXY_SYSTEM);
+  expect(stateListener).toHaveBeenCalledTimes(1);
   expect(stateListener).toHaveBeenCalledWith(false);
   expect(settingsListener).not.toHaveBeenCalled();
 });
@@ -173,8 +174,99 @@ test('check change from manual to system with proxy send event', async () => {
     noProxy: undefined,
   });
   await proxy?.setState(ProxyState.PROXY_SYSTEM);
+  expect(stateListener).toHaveBeenCalledTimes(1);
   expect(stateListener).toHaveBeenCalledWith(true);
   expect(settingsListener).toHaveBeenCalledWith({ httpProxy: 'https://127.0.0.1:8081' });
+});
+
+test('check change from system without proxy to manual emits enabled state when proxy URLs are set', async () => {
+  const stateListener = vi.fn();
+  const settingsListener = vi.fn();
+  proxy?.onDidStateChange(stateListener);
+  proxy?.onDidUpdateProxy(settingsListener);
+
+  await proxy?.setState(ProxyState.PROXY_MANUAL);
+  expect(stateListener).toHaveBeenNthCalledWith(1, false);
+
+  await proxy?.setProxy({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: 'http://127.0.0.1:8877',
+    noProxy: '',
+  });
+  expect(settingsListener).toHaveBeenCalledWith({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: 'http://127.0.0.1:8877',
+    noProxy: '',
+  });
+  expect(stateListener).toHaveBeenCalledTimes(2);
+  expect(stateListener).toHaveBeenNthCalledWith(2, true);
+  expect(proxy?.isEnabled()).toBe(true);
+});
+
+test('check change from disabled with empty settings to manual emits enabled state only after URLs are set', async () => {
+  await proxy?.setState(ProxyState.PROXY_DISABLED);
+  await proxy?.setProxy({
+    httpProxy: '',
+    httpsProxy: '',
+    noProxy: '',
+  });
+
+  const stateListener = vi.fn();
+  proxy?.onDidStateChange(stateListener);
+
+  await proxy?.setState(ProxyState.PROXY_MANUAL);
+  expect(proxy?.isEnabled()).toBe(false);
+  expect(stateListener).toHaveBeenNthCalledWith(1, false);
+
+  await proxy?.setProxy({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: '',
+    noProxy: '',
+  });
+  expect(proxy?.isEnabled()).toBe(true);
+  expect(stateListener).toHaveBeenCalledTimes(2);
+  expect(stateListener).toHaveBeenNthCalledWith(2, true);
+});
+
+test('check clearing manual proxy URLs emits disabled state', async () => {
+  await proxy?.setState(ProxyState.PROXY_MANUAL);
+  await proxy?.setProxy({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: undefined,
+    noProxy: undefined,
+  });
+
+  const stateListener = vi.fn();
+  proxy?.onDidStateChange(stateListener);
+
+  await proxy?.setProxy({
+    httpProxy: '',
+    httpsProxy: '',
+    noProxy: 'localhost',
+  });
+  expect(proxy?.isEnabled()).toBe(false);
+  expect(stateListener).toHaveBeenCalledTimes(1);
+  expect(stateListener).toHaveBeenCalledWith(false);
+});
+
+test('check updating manual proxy URLs while already enabled does not emit duplicate state change', async () => {
+  await proxy?.setState(ProxyState.PROXY_MANUAL);
+  await proxy?.setProxy({
+    httpProxy: 'http://127.0.0.1:8877',
+    httpsProxy: undefined,
+    noProxy: undefined,
+  });
+
+  const stateListener = vi.fn();
+  proxy?.onDidStateChange(stateListener);
+
+  await proxy?.setProxy({
+    httpProxy: 'http://127.0.0.1:9999',
+    httpsProxy: undefined,
+    noProxy: undefined,
+  });
+  expect(proxy?.isEnabled()).toBe(true);
+  expect(stateListener).not.toHaveBeenCalled();
 });
 
 describe.each([
