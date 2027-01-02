@@ -188,6 +188,24 @@ test('watch a file in a directory being a symlink to another directory', async (
   });
 });
 
+test('should not throw when the underlying watcher emits an error', async () => {
+  const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  watcher = new FileSystemWatcherImpl(path.join(rootdir, 'file.txt'));
+
+  const readyListener = vi.fn();
+  watcher.onReady(readyListener);
+  await vi.waitFor(async () => {
+    expect(readyListener).toHaveBeenCalled();
+  });
+
+  // chokidar reports errors from scanning a directory (e.g. lstat failing with EINVAL
+  // on a Google Drive streaming folder on Windows) through the 'error' event
+  const error = Object.assign(new Error('EINVAL: invalid argument, lstat'), { code: 'EINVAL' });
+  expect(() => watcher?.watcher?.emit('error', error)).not.toThrow();
+  expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('Error while watching'), error);
+  consoleWarnSpy.mockRestore();
+});
+
 // related to https://github.com/paulmillr/chokidar/issues/1391
 // and https://github.com/paulmillr/chokidar/issues/1391
 test.runIf(os.platform() === 'darwin')('Watch a directory with a lot of files', async () => {

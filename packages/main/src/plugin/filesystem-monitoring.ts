@@ -65,6 +65,12 @@ export class FileSystemWatcherImpl implements containerDesktopAPI.FileSystemWatc
       this._onReady.fire();
     });
 
+    // without a listener, an 'error' event (e.g. lstat failing with EINVAL on a Windows
+    // cloud storage mount point) is thrown as an uncaught exception in the main process
+    this.watcher.on('error', (error: unknown) => {
+      console.warn(`Error while watching ${path}`, error);
+    });
+
     this.watcher.on('add', (addedPath: string) => {
       const uri: containerDesktopAPI.Uri = Uri.file(addedPath);
       this._onDidCreate.fire(uri);
