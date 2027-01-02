@@ -65,30 +65,19 @@ type BuildOutput = BuildOutputItem[];
 let formattedBuildArgs: Record<string, string> = {};
 let buildArgKeyInputs = $state<Array<HTMLInputElement | undefined>>([]);
 let buildArgsFieldset = $state<HTMLFieldSetElement>();
-let pendingBuildArgFocus = $state<number>();
 
 function addBuildArg(): void {
   buildImageInfo.buildArgs = [...buildImageInfo.buildArgs, { key: '', value: '' }];
 }
 
 function deleteBuildArg(index: number): void {
-  buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
-  pendingBuildArgFocus = Math.max(0, index - 1);
-}
-
-$effect(() => {
-  if (pendingBuildArgFocus === undefined) {
-    return;
-  }
-
-  const focusIndex = pendingBuildArgFocus;
-  pendingBuildArgFocus = undefined;
-  if (buildImageInfo.buildArgs.length > 0) {
-    buildArgKeyInputs[focusIndex]?.focus();
+  if (buildImageInfo.buildArgs.length > 1) {
+    buildArgKeyInputs[Math.max(0, index - 1)]?.focus();
   } else {
-    buildArgsFieldset?.querySelector<HTMLButtonElement>('button')?.focus();
+    buildArgsFieldset?.querySelector<HTMLButtonElement>(':scope > button')?.focus();
   }
-});
+  buildImageInfo.buildArgs = buildImageInfo.buildArgs.filter((_, i) => i !== index);
+}
 
 function getTerminalCallback(): BuildImageCallback {
   const imageRegexp = RegExp(/docker:\/\/(?<imageName>.*?):\s/);
@@ -457,7 +446,7 @@ let hasInvalidFields = $derived(
             <BuildTargetDropdown bind:target={buildImageInfo.target} containerFilePath={buildImageInfo.containerFilePath} />
           {/if}
 
-          <fieldset bind:this={buildArgsFieldset} class="mt-4 min-w-0">
+          <fieldset bind:this={buildArgsFieldset} class="mt-4 first:mt-0 min-w-0">
             <legend class="mb-2 font-semibold text-(--pd-content-card-header-text)">Build arguments</legend>
             {#each buildImageInfo.buildArgs as buildArg, index (index)}
               <div class="flex flex-row items-center space-x-2 mb-2">
@@ -475,7 +464,7 @@ let hasInvalidFields = $derived(
                   class="grow"
                   required />
                 <Button
-                  on:click={deleteBuildArg.bind(undefined, index)}
+                  on:click={(): void => deleteBuildArg(index)}
                   icon={faMinusCircle}
                   disabled={buildImageInfo.buildArgs.length === 1 && buildArg.key === '' && buildArg.value === ''}
                   aria-label="Delete build argument {index + 1}" />

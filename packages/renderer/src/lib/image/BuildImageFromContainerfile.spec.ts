@@ -495,9 +495,8 @@ test('Expect build to include build arguments', async () => {
 
   setRoute('/images/build/advanced');
 
-  const addArgButtons = await screen.findAllByRole('button', { name: 'Add build argument' });
-  expect(addArgButtons).toHaveLength(1);
-  const addArgButton = addArgButtons[0];
+  const addArgButton = await screen.findByRole('button', { name: 'Add build argument' });
+  expect(addArgButton).toBeInTheDocument();
   await userEvent.click(addArgButton);
 
   // Expect "Key" input to exist
